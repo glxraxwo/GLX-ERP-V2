@@ -7,9 +7,11 @@ const settingsApi = {
     update: async (data) => (await api.put('/settings', data)).data,
 };
 
-export const useSettings = () => useQuery({
+// options lets callers skip the fetch (e.g. public SMS-link pages with no login).
+export const useSettings = (options = {}) => useQuery({
     queryKey: ['settings'],
     queryFn: settingsApi.get,
+    ...options,
 });
 
 export const useUpdateSettings = () => {

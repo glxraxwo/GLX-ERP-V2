@@ -29,7 +29,9 @@ export default function PayslipDetailPage({ isPublicView = false }) {
     const [smsModalOpen, setSmsModalOpen] = useState(false);
 
     // Queries
-    const { data: settingsData } = useSettings();
+    // /settings needs login; skip it for visitors on the public payslip link
+    const isLoggedIn = useAuthStore((s) => s.isAuthenticated);
+    const { data: settingsData } = useSettings({ enabled: !!isLoggedIn });
     const systemSettings = settingsData?.data || {};
     const companyName = systemSettings.companyName || 'GLX INDUSTRIES';
     const companyAddress = (systemSettings.companyAddress && systemSettings.companyAddress.trim()) || 'No.14, Negambo Road, Thudella, Ja-Ela, Sri Lanka';

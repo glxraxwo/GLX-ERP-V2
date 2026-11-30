@@ -90,6 +90,16 @@ api.interceptors.response.use(
         const status = error.response?.status;
         const message = error.response?.data?.message || error.message || 'An unexpected error occurred';
 
+        // Customer-facing pages opened from SMS links (no login needed).
+        // A 401 here must never clear the session or send the visitor to /login.
+        const path = window.location.pathname || '';
+        const isPublicPage = path.startsWith('/public/') || path.startsWith('/payslip/share/');
+        const isPublicApi = String(error.config?.url || '').includes('/public/');
+
+        if (status === 401 && (isPublicPage || isPublicApi)) {
+            return Promise.reject(error);
+        }
+
         if (status === 401) {
             localStorage.removeItem('token');
             localStorage.removeItem('user');

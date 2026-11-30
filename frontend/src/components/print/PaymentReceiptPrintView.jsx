@@ -171,9 +171,13 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
         methodDetails = `Txn Ref: ${payment.transactionReference || 'N/A'}${payment.bankName ? ` (${payment.bankName})` : ''}`;
     }
 
-    // Fallback: Fetch company settings internally if not passed or empty
-    const { data: internalSettingsData } = useSettings();
-    const resolvedCompany = (companyInfo && (companyInfo.companyName || companyInfo.bossSignature || companyInfo.companySeal))
+    // Fallback: Fetch company settings internally if not passed or empty.
+    // Only when logged in: /settings needs auth, and the public receipt page
+    // (SMS link) already passes companyInfo.
+    const hasCompanyInfo = !!(companyInfo && (companyInfo.companyName || companyInfo.bossSignature || companyInfo.companySeal));
+    const isLoggedIn = useAuthStore((s) => s.isAuthenticated);
+    const { data: internalSettingsData } = useSettings({ enabled: !hasCompanyInfo && !!isLoggedIn });
+    const resolvedCompany = hasCompanyInfo
         ? companyInfo
         : (internalSettingsData?.data || companyInfo || {});
 
