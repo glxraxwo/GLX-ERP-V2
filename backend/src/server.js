@@ -334,10 +334,15 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
     const actualCustomerPhone = (customerPhone || phone || '').trim();
     let customerDispatched = false;
     let managerDispatched = false;
+    const failures = [];
+
+    if (sendToCustomer && !actualCustomerPhone) {
+        failures.push('Customer: no phone number given');
+    }
 
     // 1. Send to Customer if selected
     if (sendToCustomer && actualCustomerPhone) {
-        await sendPublicDocumentSms(
+        const customerResult = await sendPublicDocumentSms(
             doc, 
             actualCustomerPhone, 
             documentType || (doc.documentType || 'quotation'), 
@@ -345,7 +350,10 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
             customMessage,
             { skipManagerDuplicate: true }
         );
-        customerDispatched = true;
+        customerDispatched = customerResult?.status === 'sent';
+        if (!customerDispatched) {
+            failures.push(`Customer (${actualCustomerPhone}): ${customerResult?.error || 'SMS failed'}`);
+        }
 
         if (saveToCustomer === true) {
             try {
@@ -369,7 +377,9 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
         const settings = await Settings.findOne();
         const actualManagerPhone = (managerPhone || settings?.managerSmsPhone || '').trim();
 
-        if (actualManagerPhone) {
+        if (!actualManagerPhone) {
+            failures.push('Manager: no manager phone number');
+        } else {
             const token = doc.publicToken;
             const link = `${hostOrigin}/public/documents/${token}`;
             const docCode = doc.quoteNumber || doc.quotationCode || doc.invoiceNumber || doc._id.toString();
@@ -380,49 +390,36 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
                 ? `[Manager Copy - ${docTypeTitle}] ${customMessage}`
                 : `[Manager Copy] ${docTypeTitle} ${docCode} (${clientName}) sent for Review: ${link}`;
 
-            const { SMS_USER_ID, SMS_API_KEY, SMS_SENDER_ID, SMS_GATEWAY_URL } = process.env;
-            const { formatSmsContact } = await import('./services/smsService.js');
-            const formattedManager = formatSmsContact(actualManagerPhone);
-            let status = 'sent';
-
-            if (SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL && formattedManager) {
-                try {
-                    const response = await fetch(SMS_GATEWAY_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            user_id: SMS_USER_ID,
-                            api_key: SMS_API_KEY,
-                            sender_id: SMS_SENDER_ID,
-                            contact: formattedManager,
-                            message: managerMsg
-                        })
-                    });
-                    const data = await response.json();
-                    if (response.status !== 200 || !data.success) {
-                        status = 'failed';
-                    }
-                } catch (err) {
-                    status = 'failed';
-                }
-            } else {
-                console.log(`[SMS Gateway Simulated Manager Direct] To: ${formattedManager || actualManagerPhone} | Msg: ${managerMsg}`);
-            }
+            const { sendSmsViaGateway } = await import('./services/smsService.js');
+            const managerResult = await sendSmsViaGateway(actualManagerPhone, managerMsg);
 
             const SmsLog = (await import('./models/SmsLog.js')).default;
             await SmsLog.create({
                 supplierName: `Manager (${docTypeTitle})`,
                 supplierPhone: actualManagerPhone,
                 message: managerMsg,
-                status: status
+                status: managerResult.status,
+                errorMessage: managerResult.error || null
             });
-            managerDispatched = true;
+            managerDispatched = managerResult.status === 'sent';
+            if (!managerDispatched) {
+                failures.push(`Manager (${actualManagerPhone}): ${managerResult.error || 'SMS failed'}`);
+            }
         }
     }
 
     const messages = [];
     if (customerDispatched) messages.push(`Customer (${actualCustomerPhone})`);
     if (managerDispatched) messages.push('Manager');
+
+    if (failures.length > 0) {
+        // Tell the user the real reason instead of a fake "sent" message
+        return res.status(422).json({
+            success: false,
+            sent: messages,
+            message: `${messages.length ? `Sent to ${messages.join(' & ')}. ` : ''}SMS NOT sent - ${failures.join(' | ')}`
+        });
+    }
 
     if (messages.length > 0) {
         res.json({ success: true, message: `SMS dispatched successfully to ${messages.join(' & ')}!` });

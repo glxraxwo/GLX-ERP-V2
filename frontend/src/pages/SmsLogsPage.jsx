@@ -159,6 +159,11 @@ export default function SmsLogsPage() {
                                             {log.status === 'sent' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
                                             {log.status === 'sent' ? 'Sent' : 'Failed'}
                                         </span>
+                                        {log.status !== 'sent' && log.errorMessage && (
+                                            <div className="mt-1 max-w-[220px] mx-auto whitespace-normal text-[11px] leading-snug text-red-600 dark:text-red-400" title={log.errorMessage}>
+                                                {log.errorMessage}
+                                            </div>
+                                        )}
                                     </td>
                                 </tr>
                             ))

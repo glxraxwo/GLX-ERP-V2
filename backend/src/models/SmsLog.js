@@ -7,6 +7,7 @@ const smsLogSchema = new mongoose.Schema({
   message:       { type: String, required: true },
   grnId:         { type: mongoose.Schema.Types.ObjectId, ref: 'GoodsReceiptNote' },
   status:        { type: String, enum: ['sent', 'failed'], default: 'sent' },
+  errorMessage:  { type: String, default: null }, // why it failed (gateway reply, missing phone, gateway not configured)
   deletedAt:     { type: Date, default: null }
 }, { timestamps: true });
 

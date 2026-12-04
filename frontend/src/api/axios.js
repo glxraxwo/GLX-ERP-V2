@@ -84,6 +84,17 @@ api.interceptors.response.use(
         if (String(response.config?.method).toLowerCase() === 'put' && /\/settings\/?$/.test(String(response.config?.url || '').split('?')[0])) {
             clearManagerPhoneCache();
         }
+        // Payment saved: tell the user whether the receipt SMS really went to the customer
+        const sms = response.data && typeof response.data === 'object' ? response.data.sms : null;
+        if (sms && typeof sms === 'object' && sms.status) {
+            import('react-hot-toast').then(({ default: toast }) => {
+                if (sms.status === 'sent') {
+                    toast.success(`Receipt SMS sent to ${sms.phone || 'customer'}`, { id: 'receipt-sms' });
+                } else {
+                    toast.error(`Receipt SMS NOT sent: ${sms.error || 'unknown error'}`, { id: 'receipt-sms', duration: 8000 });
+                }
+            }).catch(() => {});
+        }
         return response;
     },
     (error) => {

@@ -92,6 +92,89 @@ export const formatSmsContact = (phone) => {
 };
 
 /**
+ * Send one SMS through the SMSlenz gateway and report what really happened.
+ * Returns { status: 'sent' | 'failed', error: string | null }.
+ * - Missing gateway settings in the server .env  -> 'failed' (nothing can go out)
+ * - Bad phone number                              -> 'failed'
+ * - Gateway says no / non-JSON / network error    -> 'failed' with the gateway's reason
+ */
+export const sendSmsViaGateway = async (phone, message) => {
+    const { SMS_USER_ID, SMS_API_KEY, SMS_SENDER_ID, SMS_GATEWAY_URL } = process.env;
+    const contact = formatSmsContact(phone);
+    if (!contact) {
+        return { status: 'failed', error: `Invalid phone number "${phone || ''}"` };
+    }
+    if (!message || !String(message).trim()) {
+        return { status: 'failed', error: 'Empty SMS message' };
+    }
+    if (!(SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL)) {
+        console.warn(`[SMS Gateway] NOT CONFIGURED - SMS not sent. To: ${contact} | Msg: ${message}`);
+        return { status: 'failed', error: 'SMS gateway is not configured on the server (SMS_USER_ID / SMS_API_KEY / SMS_SENDER_ID / SMS_GATEWAY_URL missing in backend .env)' };
+    }
+    try {
+        const response = await fetch(SMS_GATEWAY_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+                user_id: SMS_USER_ID,
+                api_key: SMS_API_KEY,
+                sender_id: SMS_SENDER_ID,
+                contact,
+                message: String(message)
+            })
+        });
+        const raw = await response.text();
+        let data = {};
+        try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw.slice(0, 200) }; }
+        const ok = response.ok && (data.success === true || data.status === 'success' || data.status === true);
+        if (ok) {
+            console.log(`[SMS Gateway] Sent to ${contact}. Campaign: ${data.data?.campaign_id || '-'} Balance: ${data.data?.sms_credit_balance ?? '-'}`);
+            return { status: 'sent', error: null };
+        }
+        const reason = data.message || data.error || `Gateway HTTP ${response.status}`;
+        console.error(`[SMS Gateway] Failed for ${contact}: ${reason}`);
+        return { status: 'failed', error: String(reason) };
+    } catch (err) {
+        console.error(`[SMS Gateway] Request error for ${contact}:`, err.message);
+        return { status: 'failed', error: `Could not reach SMS gateway: ${err.message}` };
+    }
+};
+
+/**
+ * Write an SmsLog row without ever throwing.
+ */
+const logSms = async ({ name, phone, message, status, error, grnId }) => {
+    try {
+        await SmsLog.create({
+            supplierName: name || 'Valued Party',
+            supplierPhone: phone || 'N/A',
+            message: message || '(empty)',
+            status,
+            errorMessage: error || null,
+            ...(grnId ? { grnId } : {})
+        });
+    } catch (err) {
+        console.error('[SMS Service] Failed to save SmsLog:', err.message);
+    }
+};
+
+/**
+ * Manager copy for the current request, honouring the "send to manager?" answer.
+ */
+const sendManagerDuplicate = async (managerMsg, options = {}) => {
+    try {
+        if (!shouldSendManagerCopy(options)) return;
+        const Settings = mongoose.model('Settings');
+        const settings = await Settings.findOne();
+        if (!settings?.managerSmsPhone) return;
+        const result = await sendSmsViaGateway(settings.managerSmsPhone, managerMsg);
+        await logSms({ name: 'Manager (Copy)', phone: settings.managerSmsPhone, message: managerMsg, ...result });
+    } catch (err) {
+        console.error('[SMS Service] Manager copy failed:', err.message);
+    }
+};
+
+/**
  * Construct and send (simulate) a confirmation SMS to the supplier after GRN QA approval.
  * Writes a record to the database SmsLog.
  */
@@ -329,80 +412,27 @@ export const sendPublicDocumentSms = async (doc, clientPhone, documentType, host
         const token = doc.publicToken;
         const link = `${hostOrigin}/public/documents/${token}`;
         const docCode = doc.quoteNumber || doc.quotationCode || doc.invoiceNumber || doc._id.toString();
-        const clientName = doc.customerName || doc.vehicleOwner || 'Valued Customer';
+        const clientName = doc.customerName || doc.customerSnapshot?.name || doc.vehicleOwner || 'Valued Customer';
         const docTypeTitle = (documentType === 'estimate' ? 'Estimate' : (documentType === 'invoice' ? 'Invoice' : 'Quotation'));
-        
+
         let message = customMessage || `Dear ${clientName}, here is the link to view your GLX Industries ${docTypeTitle} (${docCode}): ${link}`;
         if (customMessage && !customMessage.includes('/public/documents/') && !customMessage.includes(token)) {
             message = `${customMessage.trim()} ${link}`;
         }
-        
-        // Send SMS to client
-        let formattedContact = formatSmsContact(clientPhone);
-        let status = 'sent';
-        
-        const { SMS_USER_ID, SMS_API_KEY, SMS_SENDER_ID, SMS_GATEWAY_URL } = process.env;
-        
-        if (SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL && formattedContact) {
-            console.log(`[SMS Gateway] Dispatched Document Link SMS to: ${formattedContact}`);
-            try {
-                const response = await fetch(SMS_GATEWAY_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        user_id: SMS_USER_ID,
-                        api_key: SMS_API_KEY,
-                        sender_id: SMS_SENDER_ID,
-                        contact: formattedContact,
-                        message: message
-                    })
-                });
-                const data = await response.json();
-                if (response.status !== 200 || !data.success) {
-                    status = 'failed';
-                }
-            } catch (err) {
-                status = 'failed';
-            }
-        } else {
-            console.log(`[SMS Gateway Simulated Document Link] To: ${clientPhone} | Msg: ${message}`);
-        }
-        
-        // Log original SMS
-        await SmsLog.create({
-            supplierName: clientName,
-            supplierPhone: clientPhone,
-            message: message,
-            status: status
-        });
 
-        // Send duplicate copy to Manager
-        const Settings = mongoose.model('Settings');
-        const settings = await Settings.findOne();
-        if (shouldSendManagerCopy(options) && settings && settings.managerSmsPhone) {
-            let managerContact = formatSmsContact(settings.managerSmsPhone);
-            const managerMsg = `[Manager Copy] Document link sent to ${clientPhone} (${clientName}): ${link}`;
-            
-            if (SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL && managerContact) {
-                console.log(`[SMS Gateway] Duplicate Copy sent to Manager: ${managerContact}`);
-                await fetch(SMS_GATEWAY_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        user_id: SMS_USER_ID,
-                        api_key: SMS_API_KEY,
-                        sender_id: SMS_SENDER_ID,
-                        contact: managerContact,
-                        message: managerMsg
-                    })
-                }).catch(err => console.error('[SMS Service] Manager copy failed:', err.message));
-            } else {
-                console.log(`[SMS Gateway Simulated Manager Duplicate] To: ${settings.managerSmsPhone} | Msg: ${managerMsg}`);
-            }
+        // Send SMS to client
+        const result = await sendSmsViaGateway(clientPhone, message);
+        await logSms({ name: clientName, phone: clientPhone, message, ...result });
+
+        // Send duplicate copy to Manager (only when the user said yes / not asked)
+        if (result.status === 'sent') {
+            await sendManagerDuplicate(`[Manager Copy] Document link sent to ${clientPhone} (${clientName}): ${link}`, options);
         }
-        
+
+        return { ...result, phone: clientPhone };
     } catch (err) {
         console.error('[SMS Service] Failed to send document share SMS:', err.message);
+        return { status: 'failed', error: err.message, phone: clientPhone };
     }
 };
 
@@ -650,82 +680,16 @@ export const sendProjectDeliveredSms = async (project, clientPhone) => {
 };
 
 /**
- * Dispatch SMS helper with gateway call, database logging, and manager duplicate copy
+ * Dispatch SMS helper with gateway call, database logging, and manager duplicate copy.
+ * Returns { status, error, phone }.
  */
 export const dispatchSmsNotification = async ({ contactPhone, recipientName, message, options = {} }) => {
-    let formattedContact = formatSmsContact(contactPhone);
-    let status = 'sent';
-    const { SMS_USER_ID, SMS_API_KEY, SMS_SENDER_ID, SMS_GATEWAY_URL } = process.env;
-
-    if (SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL && formattedContact) {
-        console.log(`[SMS Gateway] Dispatched SMS to: ${formattedContact}`);
-        try {
-            const response = await fetch(SMS_GATEWAY_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user_id: SMS_USER_ID,
-                    api_key: SMS_API_KEY,
-                    sender_id: SMS_SENDER_ID,
-                    contact: formattedContact,
-                    message: message
-                })
-            });
-            const data = await response.json();
-            if (response.status === 200 && (data.success || data.status === 'success')) {
-                console.log(`[SMS Gateway] Sent successfully to ${formattedContact}:`, data);
-            } else {
-                console.error(`[SMS Gateway] Failed response for ${formattedContact}:`, data);
-                status = 'failed';
-            }
-        } catch (err) {
-            console.error('[SMS Gateway] Failed request:', err.message);
-            status = 'failed';
-        }
-    } else {
-        console.log(`[SMS Gateway Simulated] To: ${contactPhone || 'N/A'} (formatted: ${formattedContact || 'null'}) | Msg: ${message}`);
-        if (!contactPhone || !formattedContact) status = 'failed';
+    const result = await sendSmsViaGateway(contactPhone, message);
+    await logSms({ name: recipientName, phone: contactPhone, message, ...result });
+    if (result.status === 'sent') {
+        await sendManagerDuplicate(`[Manager Copy] Alert sent to ${contactPhone || 'client'} (${recipientName}): ${message}`, options);
     }
-
-    try {
-        await SmsLog.create({
-            supplierName: recipientName || 'Valued Party',
-            supplierPhone: contactPhone || '0770000000',
-            message: message,
-            status: status
-        });
-    } catch (err) {
-        console.error('[SMS Service] Failed to save SmsLog:', err.message);
-    }
-
-    // Manager duplicate copy
-    try {
-        const Settings = mongoose.model('Settings');
-        const settings = await Settings.findOne();
-        if (shouldSendManagerCopy(options) && settings && settings.managerSmsPhone) {
-            let managerContact = formatSmsContact(settings.managerSmsPhone);
-            const managerMsg = `[Manager Copy] Alert sent to ${contactPhone || 'client'} (${recipientName}): ${message}`;
-            if (SMS_USER_ID && SMS_API_KEY && SMS_SENDER_ID && SMS_GATEWAY_URL && managerContact) {
-                fetch(SMS_GATEWAY_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        user_id: SMS_USER_ID,
-                        api_key: SMS_API_KEY,
-                        sender_id: SMS_SENDER_ID,
-                        contact: managerContact,
-                        message: managerMsg
-                    })
-                }).catch(e => console.error('[SMS Service] Manager copy failed:', e.message));
-            } else {
-                console.log(`[SMS Gateway Simulated Manager Duplicate] To: ${settings.managerSmsPhone} | Msg: ${managerMsg}`);
-            }
-        }
-    } catch (err) {
-        // ignore manager copy errors
-    }
-
-    return status;
+    return { ...result, phone: contactPhone };
 };
 
 /**
@@ -773,7 +737,7 @@ export const sendInvoiceCreationSms = async (invoice, hostOrigin = '') => {
  */
 export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
     try {
-        if (!payment) return;
+        if (!payment) return { status: 'failed', error: 'No payment' };
         let clientPhone = payment.customerPhone || payment.contactNumber || '';
         let clientName = payment.partyName || '';
 
@@ -886,7 +850,7 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
 
         if (!clientPhone) {
             console.warn('[SMS Service] No phone number available for payment receipt SMS:', payment.paymentNumber || payment._id);
-            return;
+            return { status: 'failed', error: 'No customer phone number found for this receipt', phone: null };
         }
 
         // Clean hostOrigin & handle comma-separated FRONTEND_URL in .env
@@ -921,13 +885,14 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
         // Compact, clean professional SMS message
         const message = `Dear ${clientName}, ${paymentTypeLabel} of Rs. ${amount} received via ${methodText}${allocText}. Receipt: ${payment.paymentNumber || 'N/A'}.${link ? ' View receipt: ' + link : ''} Thank you!`;
 
-        await dispatchSmsNotification({
+        return await dispatchSmsNotification({
             contactPhone: clientPhone,
             recipientName: clientName,
             message
         });
     } catch (error) {
         console.error('[SMS Service] Failed in sendPaymentReceiptSms:', error.message);
+        return { status: 'failed', error: error.message };
     }
 };
 
