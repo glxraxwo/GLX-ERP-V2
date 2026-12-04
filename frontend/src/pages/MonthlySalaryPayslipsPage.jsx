@@ -14,6 +14,7 @@ import { useSettings } from '../features/settings/useSettings';
 import NormalPayslipModal from '../components/NormalPayslipModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
 import PaySalaryModal from '../components/PaySalaryModal';
+import SalaryPaymentsRecords from '../components/hr/SalaryPaymentsRecords';
 
 const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -39,6 +40,7 @@ export default function MonthlySalaryPayslipsPage() {
     const [paySalaryEmp, setPaySalaryEmp] = useState(null);
     const [isPaySalaryModalOpen, setIsPaySalaryModalOpen] = useState(false);
     const [paidPaymentIdForPayslip, setPaidPaymentIdForPayslip] = useState(null);
+    const [viewPaidPayment, setViewPaidPayment] = useState(null); // salary slip of an already-paid record
 
     const { data: settingsData } = useSettings();
     const settings = settingsData?.data || {};
@@ -807,6 +809,27 @@ Thank you for your hard work!`;
             </div>
 
             {/* Normal / Executive Payslip Modal */}
+            {/* 5. Paid Salary Records: search, filters, download, edit, delete */}
+            <SalaryPaymentsRecords
+                selectedYear={selectedYear}
+                selectedMonth={selectedMonth}
+                companyName={settings.companyName || 'GLX INDUSTRIES'}
+                onViewSlip={(payment) => setViewPaidPayment(payment)}
+            />
+
+            {viewPaidPayment && (
+                <NormalPayslipModal
+                    isOpen={true}
+                    onClose={() => setViewPaidPayment(null)}
+                    employeeId={viewPaidPayment.employeeId?._id || viewPaidPayment.employeeId}
+                    employee={typeof viewPaidPayment.employeeId === 'object' ? viewPaidPayment.employeeId : null}
+                    startDate={viewPaidPayment.periodStartDate}
+                    endDate={viewPaidPayment.periodEndDate}
+                    includeEpfEtf={Boolean(viewPaidPayment.includeEpfEtf)}
+                    paymentId={viewPaidPayment._id}
+                />
+            )}
+
             {activePayslipEmp && (
                 <NormalPayslipModal
                     isOpen={isPayslipModalOpen}

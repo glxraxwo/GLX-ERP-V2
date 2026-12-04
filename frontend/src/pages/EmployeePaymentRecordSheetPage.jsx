@@ -165,6 +165,9 @@ const formatTimeAsYouType = (val) => {
     return `${digits.slice(0, 2)}:${digits.slice(2, 4)}`;
 };
 
+// Helper: true when a typed time is complete (e.g. "09:30", "18:00", or "8:30")
+const isCompleteTime = (val) => /^([01]\d|2[0-3]):[0-5]\d$/.test(val) || /^[3-9]:[0-5]\d$/.test(val);
+
 // Helper: Normalize user time inputs (e.g. "8" -> "08:00", "8:30" -> "08:30", "1700" -> "17:00")
 const normalizeTimeString = (val, fallback = '08:00') => {
     if (!val || typeof val !== 'string') return fallback;
@@ -991,6 +994,27 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Handle in-place row editing with AUTO-POLICY EVALUATION
     // Focus grid cell helper for spreadsheet keyboard responsiveness
+    // Focus a grid cell directly after React has re-rendered
+    const focusCellDirect = (r, c) => {
+        setTimeout(() => {
+            const target = document.querySelector(`[data-grid-cell="true"][data-row="${r}"][data-col="${c}"]`);
+            if (target && !target.disabled) {
+                target.focus();
+                if (target.type !== 'checkbox' && typeof target.select === 'function') target.select();
+            }
+        }, 30);
+    };
+
+    // After OUT is complete: jump to the next day that can be filled (skips saved/locked and PAID days).
+    // A ticked day -> its IN box; an unticked day -> its tick box (tick it and the cursor goes to IN).
+    const focusNextFillableRow = (fromIndex) => {
+        for (let j = fromIndex + 1; j < rows.length; j++) {
+            if (isRowLocked(rows[j])) continue;
+            focusCellDirect(j, rows[j].isTicked ? 1 : 0);
+            return;
+        }
+    };
+
     const focusGridCell = (rowIndex, colIndex, preferredDirection = 'next') => {
         let r = Math.max(0, Math.min(rowIndex, rows.length - 1));
         let c = colIndex;
@@ -2822,7 +2846,11 @@ export default function EmployeePaymentRecordSheetPage() {
                                                 type="checkbox"
                                                 disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
                                                 checked={isEmployeeActive && Boolean(row.isTicked)}
-                                                onChange={(e) => isEmployeeActive && handleRowChange(idx, 'isTicked', e.target.checked)}
+                                                onChange={(e) => {
+                                                    if (!isEmployeeActive) return;
+                                                    handleRowChange(idx, 'isTicked', e.target.checked);
+                                                    if (e.target.checked && !isRowLocked(row)) focusCellDirect(idx, 1); // ticked -> type IN time
+                                                }}
                                                 data-grid-cell="true"
                                                 data-row={idx}
                                                 data-col={0}
@@ -2872,6 +2900,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                                     if (!isEmployeeActive) return;
                                                     const formatted = formatTimeAsYouType(e.target.value);
                                                     handleRowChange(idx, 'inTime', formatted);
+                                                    if (isCompleteTime(formatted) && !isRowLocked(row)) focusCellDirect(idx, 2); // IN done -> OUT
                                                 }}
                                                 onBlur={(e) => {
                                                     if (!isEmployeeActive || !row.isTicked) return;
@@ -2911,6 +2940,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                                     if (!isEmployeeActive) return;
                                                     const formatted = formatTimeAsYouType(e.target.value);
                                                     handleRowChange(idx, 'outTime', formatted);
+                                                    if (isCompleteTime(formatted) && !isRowLocked(row)) focusNextFillableRow(idx); // OUT done -> next day
                                                 }}
                                                 onBlur={(e) => {
                                                     if (!isEmployeeActive || !row.isTicked) return;

@@ -1,9 +1,11 @@
+import mongoose from 'mongoose';
 import asyncHandler from 'express-async-handler';
 import Employee from '../models/Employee.js';
 import Attendance from '../models/Attendance.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import Settings from '../models/Settings.js';
 import SalaryPayment from '../models/SalaryPayment.js';
+import { createAuditLog } from '../utils/auditLogger.js';
 import { formatHoursHM, minutesToHours, payForHours, roundHoursToMinute } from '../utils/timeFormat.js';
 
 // Helper: Format Date to YYYY-MM-DD
@@ -1627,12 +1629,18 @@ export const undoSalaryPayment = asyncHandler(async (req, res) => {
         res.status(404);
         throw new Error('Salary payment record not found');
     }
-    const latest = await SalaryPayment.findOne({ employeeId: payment.employeeId, deletedAt: null })
-        .sort({ paymentDate: -1, createdAt: -1 });
-    if (!latest || String(latest._id) !== String(payment._id)) {
-        res.status(400);
-        throw new Error('Only the latest salary payment can be undone.');
+    // The paysheet "Undo" button only undoes the latest payment.
+    // The Salary Payments list (?anyPayment=true) may delete any payment: only that payment's own days/advances are released.
+    const anyPayment = String(req.query.anyPayment || '') === 'true';
+    if (!anyPayment) {
+        const latest = await SalaryPayment.findOne({ employeeId: payment.employeeId, deletedAt: null })
+            .sort({ paymentDate: -1, createdAt: -1 });
+        if (!latest || String(latest._id) !== String(payment._id)) {
+            res.status(400);
+            throw new Error('Only the latest salary payment can be undone.');
+        }
     }
+    const previousData = payment.toObject();
 
     await Attendance.updateMany(
         { settledPaymentId: payment._id },
@@ -1646,20 +1654,286 @@ export const undoSalaryPayment = asyncHandler(async (req, res) => {
     }
     payment.deletedAt = new Date();
     payment.status = 'cancelled';
+    if (req.body?.reason || req.query.reason) {
+        payment.notes = `${payment.notes ? payment.notes + ' | ' : ''}Deleted: ${req.body?.reason || req.query.reason}`;
+    }
     await payment.save({ validateBeforeSave: false });
 
-    // Move the employee's "last paid" marker back to the previous payment (if any)
-    const previous = await SalaryPayment.findOne({ employeeId: payment.employeeId, deletedAt: null })
-        .sort({ paymentDate: -1, createdAt: -1 });
-    await Employee.updateOne({ _id: payment.employeeId }, {
-        $set: {
-            lastSalarySettlementDate: previous ? previous.paymentDate : null,
-            lastSalarySettlementDateString: previous ? previous.periodEndDate : null,
-            lastSalaryPaymentId: previous ? previous._id : null
-        }
+    // Move the employee's "last paid" marker back to the remaining payments (if any)
+    await refreshEmployeeSettlementMarker(payment.employeeId);
+
+    await createAuditLog({
+        action: 'DELETE',
+        module: 'SalaryPayment',
+        documentId: payment._id,
+        documentCode: payment.voucherNumber,
+        description: `Deleted salary payment ${payment.voucherNumber} of ${payment.employeeName} (Rs. ${Number(payment.netSalary || 0).toLocaleString()}, ${payment.periodStartDate} to ${payment.periodEndDate})`,
+        previousData,
+        req
     });
 
-    res.json({ success: true, message: 'Salary payment undone. Those days are unpaid again.' });
+    res.json({ success: true, message: 'Salary payment deleted. Those days are unpaid again.' });
+});
+
+// Recalculate the employee's "last paid" marker from the payments that are still active
+const refreshEmployeeSettlementMarker = async (employeeId) => {
+    const latestByPayDate = await SalaryPayment.findOne({ employeeId, deletedAt: null })
+        .sort({ paymentDate: -1, createdAt: -1 });
+    const latestByPeriod = await SalaryPayment.findOne({ employeeId, deletedAt: null })
+        .sort({ periodEndDate: -1, createdAt: -1 });
+    await Employee.updateOne({ _id: employeeId }, {
+        $set: {
+            lastSalarySettlementDate: latestByPayDate ? latestByPayDate.paymentDate : null,
+            lastSalarySettlementDateString: latestByPeriod ? latestByPeriod.periodEndDate : null,
+            lastSalaryPaymentId: latestByPayDate ? latestByPayDate._id : null
+        }
+    });
+};
+
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * @desc    List ALL salary payments with search & filters (Salary Payments list)
+ * @route   GET /api/hr/manual-attendance/salary-payments
+ * @query   search, employeeId, departmentId, staffType (monthly|hourly), paymentMethod, status (paid|deleted|all),
+ *          from, to (YYYY-MM-DD, on paymentDateString), periodMonth (YYYY-MM, period overlaps month),
+ *          minAmount, maxAmount (net), sortBy (date|amount|name), sortDir (asc|desc), page, limit
+ * @access  Private (hr.employees.view)
+ */
+export const listSalaryPayments = asyncHandler(async (req, res) => {
+    const {
+        search = '', employeeId, departmentId, staffType, paymentMethod,
+        status = 'paid', from, to, periodMonth, minAmount, maxAmount,
+        sortBy = 'date', sortDir = 'desc'
+    } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit, 10) || 100));
+
+    const filter = {};
+    if (status === 'paid') filter.deletedAt = null;
+    else if (status === 'deleted') filter.deletedAt = { $ne: null };
+
+    if (paymentMethod && paymentMethod !== 'all') filter.paymentMethod = paymentMethod;
+
+    if (from || to) {
+        filter.paymentDateString = {};
+        if (from) filter.paymentDateString.$gte = from;
+        if (to) filter.paymentDateString.$lte = to;
+    }
+
+    if (periodMonth && /^\d{4}-\d{2}$/.test(periodMonth)) {
+        const [py, pm] = periodMonth.split('-').map(Number);
+        const lastDay = new Date(py, pm, 0).getDate();
+        const mStart = `${periodMonth}-01`;
+        const mEnd = `${periodMonth}-${String(lastDay).padStart(2, '0')}`;
+        // Pay period overlaps the chosen month
+        filter.periodStartDate = { $lte: mEnd };
+        filter.periodEndDate = { $gte: mStart };
+    }
+
+    if (minAmount !== undefined && minAmount !== '' || maxAmount !== undefined && maxAmount !== '') {
+        filter.netSalary = {};
+        if (minAmount !== undefined && minAmount !== '') filter.netSalary.$gte = Number(minAmount);
+        if (maxAmount !== undefined && maxAmount !== '') filter.netSalary.$lte = Number(maxAmount);
+    }
+
+    // Employee-based filters (department / staff type / chosen employee)
+    let employeeIdSet = null;
+    const empFilter = {};
+    if (departmentId && departmentId !== 'all') empFilter.departmentId = departmentId;
+    if (staffType === 'monthly') empFilter.paymentType = 'monthly';
+    else if (staffType === 'hourly') empFilter.paymentType = { $ne: 'monthly' };
+    if (Object.keys(empFilter).length > 0) {
+        const emps = await Employee.find(empFilter).select('_id').lean();
+        employeeIdSet = emps.map(e => String(e._id));
+    }
+    if (employeeId && employeeId !== 'all') {
+        employeeIdSet = employeeIdSet ? employeeIdSet.filter(id => id === String(employeeId)) : [String(employeeId)];
+    }
+
+    const term = String(search || '').trim();
+    if (term) {
+        const rx = new RegExp(escapeRegex(term), 'i');
+        const matchedEmps = await Employee.find({
+            $or: [{ firstName: rx }, { lastName: rx }, { fullName: rx }, { employeeCode: rx }, { payrollNumber: rx }, { phone: rx }, { nic: rx }]
+        }).select('_id').lean();
+        filter.$or = [
+            { employeeName: rx },
+            { employeeCode: rx },
+            { voucherNumber: rx },
+            { reference: rx },
+            { notes: rx },
+            { employeeId: { $in: matchedEmps.map(e => e._id) } }
+        ];
+    }
+    if (employeeIdSet) {
+        employeeIdSet = employeeIdSet.filter(id => mongoose.isValidObjectId(id));
+        filter.employeeId = { $in: employeeIdSet };
+    }
+
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const sort = sortBy === 'amount' ? { netSalary: dir, paymentDate: -1 }
+        : sortBy === 'name' ? { employeeName: dir, paymentDate: -1 }
+            : sortBy === 'period' ? { periodEndDate: dir, createdAt: -1 }
+                : { paymentDate: dir, createdAt: dir };
+
+    const [total, payments, totalsAgg] = await Promise.all([
+        SalaryPayment.countDocuments(filter),
+        SalaryPayment.find(filter)
+            .sort(sort)
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate({
+                path: 'employeeId',
+                select: 'firstName lastName fullName employeeCode payrollNumber phone paymentType departmentId designationId status',
+                populate: [{ path: 'departmentId', select: 'name' }, { path: 'designationId', select: 'title' }]
+            })
+            .populate('bankAccountId', 'bankName accountNumber accountName')
+            .populate('paidBy', 'name firstName lastName')
+            .lean(),
+        SalaryPayment.aggregate([
+            { $match: filter.employeeId ? { ...filter, employeeId: { $in: employeeIdSet.map(id => new mongoose.Types.ObjectId(id)) } } : filter },
+            {
+                $group: {
+                    _id: null,
+                    count: { $sum: 1 },
+                    gross: { $sum: '$grossSalary' },
+                    basic: { $sum: '$basicSalary' },
+                    otCommission: { $sum: '$otCommission' },
+                    advance: { $sum: '$totalAdvance' },
+                    deductions: { $sum: '$totalDeductions' },
+                    epf: { $sum: '$epfEmployeeDeduction' },
+                    net: { $sum: '$netSalary' }
+                }
+            }
+        ])
+    ]);
+
+    res.json({
+        success: true,
+        data: payments,
+        totals: totalsAgg[0] || { count: 0, gross: 0, basic: 0, otCommission: 0, advance: 0, deductions: 0, epf: 0, net: 0 },
+        pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) }
+    });
+});
+
+/**
+ * @desc    Edit a salary payment (pay date, method, bank, reference, notes, amounts)
+ *          The pay period and settled days are NOT changed here: to change the period, delete and pay again.
+ * @route   PUT /api/hr/manual-attendance/salary-payment/:id
+ * @access  Private (hr.payroll.manage)
+ */
+export const updateSalaryPayment = asyncHandler(async (req, res) => {
+    const payment = await SalaryPayment.findById(req.params.id);
+    if (!payment || payment.deletedAt) {
+        res.status(404);
+        throw new Error('Salary payment record not found (or it was deleted)');
+    }
+    const previousData = payment.toObject();
+    const body = req.body || {};
+    const changes = {};
+    const setField = (key, value) => {
+        const oldVal = payment[key] instanceof Date ? payment[key].toISOString() : (payment[key] == null ? null : String(payment[key]));
+        const newVal = value instanceof Date ? value.toISOString() : (value == null ? null : String(value));
+        if (oldVal !== newVal) {
+            changes[key] = { from: payment[key], to: value };
+            payment[key] = value;
+        }
+    };
+
+    // Payment date
+    if (body.paymentDate) {
+        const ds = String(body.paymentDate).slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) {
+            res.status(400);
+            throw new Error('Payment date must be YYYY-MM-DD');
+        }
+        if (ds !== payment.paymentDateString) {
+            const [y, m, d] = ds.split('-').map(Number);
+            setField('paymentDate', new Date(y, m - 1, d, 12, 0, 0));
+            setField('paymentDateString', ds);
+        }
+    }
+
+    // Method & bank
+    if (body.paymentMethod !== undefined) {
+        if (!['cash', 'bank_transfer', 'cheque'].includes(body.paymentMethod)) {
+            res.status(400);
+            throw new Error('Payment method must be cash, bank_transfer or cheque');
+        }
+        setField('paymentMethod', body.paymentMethod);
+    }
+    if (payment.paymentMethod === 'cash') {
+        if (payment.bankAccountId) setField('bankAccountId', undefined);
+    } else if (body.bankAccountId !== undefined) {
+        setField('bankAccountId', body.bankAccountId || undefined);
+    }
+    if (body.reference !== undefined) setField('reference', String(body.reference || ''));
+    if (body.notes !== undefined) setField('notes', String(body.notes || ''));
+
+    // Amounts
+    const numKeys = ['basicSalary', 'otCommission', 'totalAdvance', 'totalDeductions', 'epfEmployeeDeduction'];
+    let amountsChanged = false;
+    numKeys.forEach(k => {
+        if (body[k] !== undefined && body[k] !== null && body[k] !== '') {
+            const v = round2(body[k]);
+            if (v < 0) {
+                res.status(400);
+                throw new Error(`${k} cannot be negative`);
+            }
+            if (v !== round2(payment[k])) {
+                setField(k, v);
+                amountsChanged = true;
+            }
+        }
+    });
+    if (amountsChanged) {
+        // Employer EPF/ETF follow the basic salary at the same rate as before
+        const oldBasic = Number(previousData.basicSalary) || 0;
+        if (changes.basicSalary && oldBasic > 0) {
+            const ratio = (Number(payment.basicSalary) || 0) / oldBasic;
+            setField('epfEmployerContribution', round2((previousData.epfEmployerContribution || 0) * ratio));
+            setField('etfEmployerContribution', round2((previousData.etfEmployerContribution || 0) * ratio));
+        }
+        setField('grossSalary', round2((payment.basicSalary || 0) + (payment.otCommission || 0)));
+        if (payment.includeEpfEtf === false && (payment.epfEmployeeDeduction || 0) > 0) {
+            setField('includeEpfEtf', true);
+        }
+    }
+    const calculatedNet = round2(Math.max(0, (payment.grossSalary || 0) - (payment.totalAdvance || 0) - (payment.totalDeductions || 0) - (payment.epfEmployeeDeduction || 0)));
+    if (body.netSalary !== undefined && body.netSalary !== null && body.netSalary !== '') {
+        const v = round2(body.netSalary);
+        if (v < 0) {
+            res.status(400);
+            throw new Error('Net salary cannot be negative');
+        }
+        setField('netSalary', v);
+    } else if (amountsChanged) {
+        setField('netSalary', calculatedNet);
+    }
+
+    if (Object.keys(changes).length === 0) {
+        return res.json({ success: true, message: 'Nothing changed.', data: payment });
+    }
+
+    await payment.save();
+
+    // Keep the employee's "last paid on" date right if the pay date moved
+    if (changes.paymentDate) await refreshEmployeeSettlementMarker(payment.employeeId);
+
+    await createAuditLog({
+        action: 'UPDATE',
+        module: 'SalaryPayment',
+        documentId: payment._id,
+        documentCode: payment.voucherNumber,
+        description: `Edited salary payment ${payment.voucherNumber} of ${payment.employeeName}: ${Object.keys(changes).join(', ')}`,
+        changes,
+        previousData,
+        req
+    });
+
+    res.json({ success: true, message: `Salary payment ${payment.voucherNumber} updated.`, data: payment });
 });
 
 /**
