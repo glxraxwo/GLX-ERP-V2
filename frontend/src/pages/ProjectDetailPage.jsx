@@ -13,6 +13,7 @@ import Table from '../components/ui/Table';
 import Textarea from '../components/ui/Textarea';
 import ProductAutocompleteSelect from '../components/ui/ProductAutocompleteSelect';
 import api from '../api/axios';
+import { formatHoursHM, minutesToHours, payForMinutes } from '../utils/timeFormat';
 
 const statusVariants = {
     active: 'info',
@@ -94,16 +95,16 @@ export default function ProjectDetailPage() {
                 const breakdown = proj.assignedEmployees.map(emp => {
                     const empLogs = logs.filter(l => (l.employeeId?._id || l.employeeId) === emp._id);
                     const totalMins = empLogs.reduce((sum, l) => sum + (l.totalWorkedMinutes || 0), 0);
-                    const workedHours = +(totalMins / 60).toFixed(2);
+                    const workedHours = minutesToHours(totalMins); // exact real time
                     
                     let cost = 0;
                     let rateText = '';
                     if (emp.basicWageRate && emp.basicWageRate > 0) {
-                        cost = workedHours * emp.basicWageRate;
+                        cost = payForMinutes(totalMins, emp.basicWageRate);
                         rateText = `LKR ${emp.basicWageRate}/hr (Hourly)`;
                     } else if (emp.basicSalary && emp.basicSalary > 0) {
                         const hourlyRate = emp.basicSalary / (26 * 8);
-                        cost = workedHours * hourlyRate;
+                        cost = payForMinutes(totalMins, hourlyRate);
                         rateText = `LKR ${hourlyRate.toFixed(2)}/hr (Monthly Fixed)`;
                     } else {
                         rateText = 'No rate configured';
@@ -359,7 +360,7 @@ export default function ProjectDetailPage() {
         { key: 'employeeCode', label: 'EMP Code', render: (r) => <span className="font-mono text-xs">{r.employeeCode}</span> },
         { key: 'employeeName', label: 'Employee Name', render: (r) => <span className="font-medium">{r.employeeName}</span> },
         { key: 'rateText', label: 'Wage Rate' },
-        { key: 'workedHours', label: 'Hours Worked', render: (r) => `${r.workedHours} hrs` },
+        { key: 'workedHours', label: 'Hours Worked', render: (r) => formatHoursHM(r.workedHours) },
         { key: 'calculatedCost', label: 'Labor Cost', render: (r) => <span className="font-semibold text-slate-800">{fmt(r.calculatedCost)}</span> }
     ];
 

@@ -150,7 +150,7 @@ export default function MonthlySalaryPayslipsPage() {
             }
 
             const mSalary = Number(emp.monthlySalary || emp.basicSalary || 0);
-            const minSal = Number(emp.minimumSalary || 0);
+            const minSal = Number(emp.minimumSalary || emp.basicSalary || 0);
 
             let basicSalary = 0;
             let otCommission = 0;

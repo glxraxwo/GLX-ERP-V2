@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Plus, Trash2, ShieldAlert, Check, Sparkles, Percent, Clock, AlertCircle, Save, Users, User, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
+import DurationInput from './ui/DurationInput';
+import { formatMinutesHM } from '../utils/timeFormat';
 
 // Helper to check if two policy scopes overlap (ALL vs specific employees or shared employees)
 const doScopesOverlap = (scopeA, scopeB) => {
@@ -791,11 +793,9 @@ export default function SalaryPoliciesModal({
                                             <>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="text-gray-700">If hours worked exceed</span>
-                                                    <input
-                                                        type="number"
-                                                        step="0.5"
-                                                        value={pol.thresholdMinutes ? pol.thresholdMinutes / 60 : 9}
-                                                        onChange={(e) => handlePolicyChange(idx, 'thresholdMinutes', Number(e.target.value) * 60)}
+                                                    <DurationInput
+                                                        minutes={pol.thresholdMinutes || 540}
+                                                        onChangeMinutes={(mins) => handlePolicyChange(idx, 'thresholdMinutes', mins)}
                                                         className={`w-16 px-2 py-0.5 text-center font-bold border rounded ${
                                                             duplicateConflict
                                                                 ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50 text-rose-900 font-extrabold'
@@ -818,7 +818,7 @@ export default function SalaryPoliciesModal({
                                                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-1 rounded mt-1">
                                                         <AlertCircle size={14} className="shrink-0 text-rose-600" />
                                                         <span>
-                                                            පැය {duplicateConflict.minutes / 60} සඳහා නීතියක් Rule #{duplicateConflict.otherIndex + 1} හි දැනටමත් ඇත. Duplicate hours/minutes දැමිය නොහැක!
+                                                            {formatMinutesHM(duplicateConflict.minutes)} සඳහා නීතියක් Rule #{duplicateConflict.otherIndex + 1} හි දැනටමත් ඇත. Duplicate hours/minutes දැමිය නොහැක!
                                                         </span>
                                                     </div>
                                                 )}
@@ -829,11 +829,9 @@ export default function SalaryPoliciesModal({
                                             <>
                                                 <div className="flex flex-wrap items-center gap-2">
                                                     <span className="text-gray-700">If hours worked are at least</span>
-                                                    <input
-                                                        type="number"
-                                                        step="0.5"
-                                                        value={pol.thresholdMinutes ? pol.thresholdMinutes / 60 : 8.5}
-                                                        onChange={(e) => handlePolicyChange(idx, 'thresholdMinutes', Number(e.target.value) * 60)}
+                                                    <DurationInput
+                                                        minutes={pol.thresholdMinutes || 510}
+                                                        onChangeMinutes={(mins) => handlePolicyChange(idx, 'thresholdMinutes', mins)}
                                                         className={`w-16 px-2 py-0.5 text-center font-bold border rounded ${
                                                             duplicateConflict
                                                                 ? 'border-rose-500 ring-2 ring-rose-200 bg-rose-50 text-rose-900 font-extrabold'
@@ -846,7 +844,7 @@ export default function SalaryPoliciesModal({
                                                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-1 rounded mt-1">
                                                         <AlertCircle size={14} className="shrink-0 text-rose-600" />
                                                         <span>
-                                                            පැය {duplicateConflict.minutes / 60} සඳහා නීතියක් Rule #{duplicateConflict.otherIndex + 1} හි දැනටමත් ඇත. Duplicate hours/minutes දැමිය නොහැක!
+                                                            {formatMinutesHM(duplicateConflict.minutes)} සඳහා නීතියක් Rule #{duplicateConflict.otherIndex + 1} හි දැනටමත් ඇත. Duplicate hours/minutes දැමිය නොහැක!
                                                         </span>
                                                     </div>
                                                 )}

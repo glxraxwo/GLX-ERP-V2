@@ -1,3 +1,4 @@
+import { payForHours } from '../utils/timeFormat.js';
 /**
  * Sri Lanka Payroll Calculator
  *
@@ -91,7 +92,7 @@ export const calculatePayslip = ({
 
     // Overtime earnings
     const otHours = Number(attendance.overtimeHours) || 0;
-    const otAmount = +(otHours * overtimeRate).toFixed(2);
+    const otAmount = payForHours(otHours, overtimeRate); // minute-accurate OT pay
 
     // Build earnings list
     const allEarnings = [];
@@ -177,4 +178,4 @@ export const calculatePayslip = ({
         loanDeducted: +loanDeducted.toFixed(2),
         netPay,
     };
-};
+};

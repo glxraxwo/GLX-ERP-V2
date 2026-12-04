@@ -105,4 +105,5 @@ export const manualAttendanceApi = {
     paySalary: async (data) => (await api.post('/hr/manual-attendance/pay-salary', data)).data,
     getSalaryPayments: async (employeeId) => (await api.get(`/hr/manual-attendance/salary-payments/${employeeId}`)).data,
     getSalaryPaymentVoucher: async (id) => (await api.get(`/hr/manual-attendance/salary-payment/${id}`)).data,
+    undoSalaryPayment: async (id) => (await api.delete(`/hr/manual-attendance/salary-payment/${id}`)).data,
 };

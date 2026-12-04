@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { Trophy, Star, Clock, Calendar, RefreshCw, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { formatHoursHM } from '../utils/timeFormat';
 
 const RANK_STYLES = [
     { bg: 'from-yellow-400 to-amber-500',  border: 'border-yellow-300', text: 'text-yellow-900',  badge: '🥇', size: 'text-7xl' },
@@ -103,7 +104,7 @@ export default function EmployeeOfMonthPage() {
                                             </div>
                                             <div className={`flex items-center gap-2 text-sm ${i === 0 ? 'text-white/80' : style.text} opacity-80`}>
                                                 <Clock size={14} />
-                                                <span>{emp.totalOTHours} hrs OT</span>
+                                                <span>{formatHoursHM(emp.totalOTHours || 0)} OT</span>
                                             </div>
                                             {emp.avgBatchEfficiency != null && (
                                                 <div className={`flex items-center gap-2 text-sm ${i === 0 ? 'text-white/80' : style.text} opacity-80`}>
@@ -142,7 +143,7 @@ export default function EmployeeOfMonthPage() {
                                             {emp.employeeCode && <p className="text-xs text-gray-400 font-mono">{emp.employeeCode}</p>}
                                         </td>
                                         <td className="px-5 py-4 text-right font-bold text-gray-900">{emp.daysPresent}</td>
-                                        <td className="px-5 py-4 text-right text-gray-700">{emp.totalOTHours} hrs</td>
+                                        <td className="px-5 py-4 text-right text-gray-700">{formatHoursHM(emp.totalOTHours || 0)}</td>
                                         <td className="px-5 py-4 text-right text-gray-700">
                                             {emp.avgBatchEfficiency != null ? `${emp.avgBatchEfficiency}%` : '—'}
                                         </td>

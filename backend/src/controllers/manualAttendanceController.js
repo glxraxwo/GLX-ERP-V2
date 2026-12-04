@@ -4,6 +4,7 @@ import Attendance from '../models/Attendance.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import Settings from '../models/Settings.js';
 import SalaryPayment from '../models/SalaryPayment.js';
+import { formatHoursHM, minutesToHours, payForHours, roundHoursToMinute } from '../utils/timeFormat.js';
 
 // Helper: Format Date to YYYY-MM-DD
 const formatDateStr = (d) => {
@@ -30,7 +31,7 @@ export const calculateWorkingHours = (inTimeStr, outTimeStr, unpaidBreakMinutes 
     }
 
     const netMinutes = Math.max(0, (outMin - inMin) - (unpaidBreakMinutes || 0));
-    return Number((netMinutes / 60).toFixed(2));
+    return minutesToHours(netMinutes); // exact real time (7h 20m = 440 min), not rounded to 2 decimals
 };
 
 // Helper: Day name in uppercase
@@ -161,11 +162,12 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
             const reason = deduction !== 0 ? (existing.deductionReason || '') : '';
             let hours = existing.payableHours !== undefined ? existing.payableHours : calculateWorkingHours(inTime, outTime);
 
-            // Method 1: If late penalty was applied, credit hours from defaultOnTime
-            if (deduction < 0 && reason && reason.startsWith('Late')) {
-                hours = calculateWorkingHours(defaultOnTime, outTime);
+            // Late rows: hours are the real time worked (IN -> OUT); the late fine is only the flat deduction
+            const isLateRow = deduction < 0 && reason && reason.startsWith('Late');
+            if (isLateRow) {
+                hours = calculateWorkingHours(inTime, outTime);
             }
-            const daySalary = existing.daySalary !== undefined ? existing.daySalary : (isTicked ? Number((hours * hourlyRate).toFixed(2)) : 0);
+            const daySalary = (existing.daySalary !== undefined && !isLateRow) ? existing.daySalary : (isTicked ? payForHours(hours, hourlyRate) : 0);
 
             return {
                 employeeId: emp._id,
@@ -189,7 +191,7 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
             // New record for this date (auto-tick only active employees)
             const isTicked = isEmpActive;
             const hours = isTicked ? calculateWorkingHours(defaultOnTime, defaultOffTime) : 0;
-            const daySalary = isTicked ? Number((hours * hourlyRate).toFixed(2)) : 0;
+            const daySalary = isTicked ? payForHours(hours, hourlyRate) : 0;
 
             return {
                 employeeId: emp._id,
@@ -274,9 +276,9 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
         const isTicked = isEmpActive ? Boolean(row.isTicked) : false;
         const inTimeStr = row.inTime || defaultOnTime;
         const outTimeStr = row.outTime || defaultOffTime;
-        const hours = (isEmpActive && isTicked) ? (Number(row.hours) || calculateWorkingHours(inTimeStr, outTimeStr)) : 0;
+        const hours = (isEmpActive && isTicked) ? roundHoursToMinute(Number(row.hours) || calculateWorkingHours(inTimeStr, outTimeStr)) : 0;
         const hourlyRate = Number(row.hourlyRate) || 260;
-        const daySalary = (isEmpActive && isTicked) ? (Number(row.daySalary) || Number((hours * hourlyRate).toFixed(2))) : 0;
+        const daySalary = (isEmpActive && isTicked) ? (Number(row.daySalary) || payForHours(hours, hourlyRate)) : 0;
         const advance = isEmpActive ? (Number(row.advance) || 0) : 0;
         const deduction = isEmpActive ? (Number(row.deduction) || 0) : 0;
         const reason = (isEmpActive && deduction !== 0) ? (row.reason || '') : (isEmpActive ? '' : 'INACTIVE_LOCKED');
@@ -526,10 +528,12 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             const deduction = isTicked ? (att.dailyDeduction || 0) : 0;
             const reason = deduction !== 0 ? (att.deductionReason || '') : '';
             let hours = isTicked ? (att.payableHours !== undefined ? att.payableHours : calculateWorkingHours(inTime, outTime)) : 0;
-            if (isTicked && deduction < 0 && reason && reason.startsWith('Late')) {
-                hours = calculateWorkingHours(defaultShiftOn, outTime);
+            // Late rows: hours are the real time worked (IN -> OUT); the late fine is only the flat deduction
+            const isLateRow = isTicked && deduction < 0 && reason && reason.startsWith('Late');
+            if (isLateRow) {
+                hours = calculateWorkingHours(inTime, outTime);
             }
-            const daySalary = isTicked ? (att.daySalary !== undefined ? att.daySalary : Number((hours * hourlyRate).toFixed(2))) : 0;
+            const daySalary = isTicked ? ((att.daySalary !== undefined && !isLateRow) ? att.daySalary : payForHours(hours, hourlyRate)) : 0;
             const advance = Math.max(Number(att.dailyAdvance) || 0, Number(advanceMap.get(dateStr)) || 0);
 
             if (isTicked) {
@@ -537,7 +541,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             } else {
                 totalLeave += 1;
             }
-            totalHours += hours;
+            totalHours += roundHoursToMinute(hours);
             totalSalary += daySalary;
             totalAdvance += advance;
             totalDeduction += deduction;
@@ -554,6 +558,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
                 deduction,
                 reason,
                 attendanceId: att._id,
+                // Only days that were saved with something filled in count as saved (and get locked on the sheet)
+                isSaved: Boolean(att.isManualSheetSaved) && (isTicked || Number(att.dailyAdvance) > 0 || deduction !== 0),
                 isSettled: Boolean(att.isSettled),
                 settledDate: att.settledDate || null,
                 settledDateString: att.settledDateString || null,
@@ -640,11 +646,12 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     let unsettledDeduction = 0;
 
     rows.forEach(r => {
-        const isAlreadySettled = r.isSettled || (lastSettledDateStr && r.date <= lastSettledDateStr);
+        // Use each day's own PAID flag (an older unpaid month must still be counted)
+        const isAlreadySettled = Boolean(r.isSettled);
         if (!isAlreadySettled) {
             if (r.isTicked) {
                 unsettledDays += 1;
-                unsettledHours += Number(r.hours) || 0;
+                unsettledHours += roundHoursToMinute(Number(r.hours) || 0);
                 unsettledSalary += Number(r.daySalary) || 0;
                 unsettledDeduction += Number(r.deduction) || 0;
             }
@@ -699,7 +706,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         totals: {
             totalLeave,
             totalDays,
-            totalHours: Number(totalHours.toFixed(2)),
+            totalHours: roundHoursToMinute(totalHours),
+            totalHoursText: formatHoursHM(totalHours),
             totalSalary: effectiveTotalSalary,
             basicSalary: Number(basicSalary.toFixed(2)),
             otCommission: Number(otCommission.toFixed(2)),
@@ -713,9 +721,10 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         lastSalarySettlementDate: employee.lastSalarySettlementDate || null,
         lastSalaryPaymentId: employee.lastSalaryPaymentId || null,
         unsettledTotals: {
-            totalLeave: rows.filter(r => !r.isTicked && (!lastSettledDateStr || r.date > lastSettledDateStr)).length,
+            totalLeave: rows.filter(r => !r.isTicked && !r.isSettled).length,
             totalDays: unsettledDays,
-            totalHours: Number(unsettledHours.toFixed(2)),
+            totalHours: roundHoursToMinute(unsettledHours),
+            totalHoursText: formatHoursHM(unsettledHours),
             totalSalary: Number(effectiveUnsettledSalary.toFixed(2)),
             basicSalary: Number(basicSalary.toFixed(2)),
             otCommission: Number(otCommission.toFixed(2)),
@@ -797,8 +806,8 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         const isTicked = Boolean(row.isTicked);
         const inTimeStr = row.inTime || '08:00';
         const outTimeStr = row.outTime || '18:00';
-        const hours = isTicked ? (Number(row.hours) || calculateWorkingHours(inTimeStr, outTimeStr)) : 0;
-        const daySalary = isTicked ? (Number(row.daySalary) || Number((hours * hourlyRate).toFixed(2))) : 0;
+        const hours = isTicked ? roundHoursToMinute(Number(row.hours) || calculateWorkingHours(inTimeStr, outTimeStr)) : 0;
+        const daySalary = isTicked ? (Number(row.daySalary) || payForHours(hours, hourlyRate)) : 0;
         const advance = Number(row.advance) || 0;
         const deduction = Number(row.deduction) || 0;
         const reason = deduction !== 0 ? (row.reason || '') : '';
@@ -1053,14 +1062,14 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
 
     attendances.forEach(att => {
         const hrs = att.payableHours || 0;
-        totalHours += hrs;
+        totalHours += roundHoursToMinute(hrs);
         // Prioritize employee's registered hourly rate unless daySalary was locked via saved manual sheet with matching rate
         const effectiveRate = (att.isManualSheetSaved && att.hourlyRateApplied && Math.abs(att.hourlyRateApplied - hourlyRate) < 0.01)
             ? att.hourlyRateApplied
             : hourlyRate;
         const dSal = (att.isManualSheetSaved && att.daySalary !== undefined && att.daySalary > 0 && Math.abs(att.hourlyRateApplied - hourlyRate) < 0.01)
             ? att.daySalary
-            : Number((hrs * effectiveRate).toFixed(2));
+            : payForHours(hrs, effectiveRate);
         totalEarnedSalary += dSal;
         totalAdvance += att.dailyAdvance || 0;
         if (att.dailyDeduction < 0) {
@@ -1178,7 +1187,8 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
         },
         earnings: {
             basicSalary: Number(basicSalary.toFixed(2)),
-            totalHours: Number(totalHours.toFixed(2)),
+            totalHours: roundHoursToMinute(totalHours),
+            totalHoursText: formatHoursHM(totalHours),
             overtimePayment,
             commission,
             otherAllowances,
@@ -1395,11 +1405,27 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     const payDateStr = formatDateStr(payDate);
 
-    // 1. Fetch attendances in period
-    const attendances = await Attendance.find({
+    // Only settle up to the LAST day that actually has work / advance / deduction filled in.
+    // Otherwise paying would also close all the empty future days of the period, and the
+    // next days could never start again from 0.
+    const lastFilled = await Attendance.findOne({
         employeeId: employee._id,
         dateString: { $gte: periodStartDate, $lte: periodEndDate },
-        isTicked: true
+        isSettled: { $ne: true },
+        $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }]
+    }).sort({ dateString: -1 }).select('dateString');
+    if (!lastFilled) {
+        res.status(400);
+        throw new Error('There are no unpaid worked days in this period to pay.');
+    }
+    const settleEndDate = lastFilled.dateString < periodEndDate ? lastFilled.dateString : periodEndDate;
+
+    // 1. Fetch attendances in period (unpaid days only)
+    const attendances = await Attendance.find({
+        employeeId: employee._id,
+        dateString: { $gte: periodStartDate, $lte: settleEndDate },
+        isTicked: true,
+        isSettled: { $ne: true }
     });
 
     const hourlyRate = getEmployeeRegisteredRate(employee, settings?.defaultHourlyRate || 260);
@@ -1413,13 +1439,13 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     attendances.forEach(att => {
         workingDays += 1;
         const hrs = att.payableHours || 0;
-        totalHours += hrs;
+        totalHours += roundHoursToMinute(hrs);
         const effectiveRate = (att.isManualSheetSaved && att.hourlyRateApplied && Math.abs(att.hourlyRateApplied - hourlyRate) < 0.01)
             ? att.hourlyRateApplied
             : hourlyRate;
         const dSal = (att.isManualSheetSaved && att.daySalary !== undefined && att.daySalary > 0 && Math.abs(att.hourlyRateApplied - hourlyRate) < 0.01)
             ? att.daySalary
-            : Number((hrs * effectiveRate).toFixed(2));
+            : payForHours(hrs, effectiveRate);
         totalEarnedSalary += dSal;
         totalAdvanceFromAtt += Number(att.dailyAdvance) || 0;
         if (att.dailyDeduction < 0) {
@@ -1450,7 +1476,7 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     activeAdvances.forEach(adv => {
         const d = adv.date || adv.createdAt;
         const dateKey = formatDateStr(d);
-        if (dateKey >= periodStartDate && dateKey <= periodEndDate) {
+        if (dateKey >= periodStartDate && dateKey <= settleEndDate) {
             advanceFromCollection += (adv.amount || 0);
             advanceIds.push(adv._id);
         }
@@ -1514,11 +1540,12 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         employeeCode: employee.employeeCode || 'EMP',
         employeeName: employee.fullName || `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || employee.displayName || 'Employee',
         periodStartDate,
-        periodEndDate,
+        periodEndDate: settleEndDate,
         paymentDate: payDate,
         paymentDateString: payDateStr,
         workingDays,
-        totalHours: Number(totalHours.toFixed(2)),
+        totalHours: roundHoursToMinute(totalHours),
+        totalHoursText: formatHoursHM(totalHours),
         hourlyRateApplied: hourlyRate,
         basicSalary,
         otCommission,
@@ -1546,7 +1573,8 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     await Attendance.updateMany(
         {
             employeeId: employee._id,
-            dateString: { $gte: periodStartDate, $lte: periodEndDate }
+            dateString: { $gte: periodStartDate, $lte: settleEndDate },
+            isSettled: { $ne: true }
         },
         {
             $set: {
@@ -1574,7 +1602,10 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
 
     // 7. Update Employee settlement tracker
     employee.lastSalarySettlementDate = payDate;
-    employee.lastSalarySettlementDateString = periodEndDate;
+    // Keep the latest paid-up-to date (paying an older unpaid month must not move it backwards)
+    employee.lastSalarySettlementDateString = (employee.lastSalarySettlementDateString && employee.lastSalarySettlementDateString > settleEndDate)
+        ? employee.lastSalarySettlementDateString
+        : settleEndDate;
     employee.lastSalaryPaymentId = salaryPayment._id;
     await employee.save();
 
@@ -1583,6 +1614,52 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         message: `Salary payment of Rs. ${finalNet.toLocaleString()} for ${employee.firstName} ${employee.lastName || ''} marked as paid successfully!`,
         salaryPayment
     });
+});
+
+/**
+ * @desc    Undo (cancel) the LATEST salary payment of an employee: its days become unpaid again
+ * @route   DELETE /api/hr/manual-attendance/salary-payment/:id
+ * @access  Private (hr.payroll.manage)
+ */
+export const undoSalaryPayment = asyncHandler(async (req, res) => {
+    const payment = await SalaryPayment.findById(req.params.id);
+    if (!payment || payment.deletedAt) {
+        res.status(404);
+        throw new Error('Salary payment record not found');
+    }
+    const latest = await SalaryPayment.findOne({ employeeId: payment.employeeId, deletedAt: null })
+        .sort({ paymentDate: -1, createdAt: -1 });
+    if (!latest || String(latest._id) !== String(payment._id)) {
+        res.status(400);
+        throw new Error('Only the latest salary payment can be undone.');
+    }
+
+    await Attendance.updateMany(
+        { settledPaymentId: payment._id },
+        { $set: { isSettled: false, settledDate: null, settledDateString: null, settledPaymentId: null } }
+    );
+    if (payment.advanceIds && payment.advanceIds.length > 0) {
+        await SalaryAdvance.updateMany(
+            { _id: { $in: payment.advanceIds } },
+            { $set: { isDeducted: false, deductedSalaryPaymentId: null } }
+        );
+    }
+    payment.deletedAt = new Date();
+    payment.status = 'cancelled';
+    await payment.save({ validateBeforeSave: false });
+
+    // Move the employee's "last paid" marker back to the previous payment (if any)
+    const previous = await SalaryPayment.findOne({ employeeId: payment.employeeId, deletedAt: null })
+        .sort({ paymentDate: -1, createdAt: -1 });
+    await Employee.updateOne({ _id: payment.employeeId }, {
+        $set: {
+            lastSalarySettlementDate: previous ? previous.paymentDate : null,
+            lastSalarySettlementDateString: previous ? previous.periodEndDate : null,
+            lastSalaryPaymentId: previous ? previous._id : null
+        }
+    });
+
+    res.json({ success: true, message: 'Salary payment undone. Those days are unpaid again.' });
 });
 
 /**

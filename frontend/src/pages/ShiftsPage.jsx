@@ -12,6 +12,7 @@ import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useShifts, useCreateShift, useUpdateShift, useDeleteShift } from '../features/hr/useHr';
+import { formatMinutesHM } from '../utils/timeFormat';
 
 export default function ShiftsPage() {
     const { data, isLoading } = useShifts();
@@ -46,7 +47,7 @@ export default function ShiftsPage() {
         { key: 'code', label: 'Code' },
         { key: 'timing', label: 'Timing', render: (r) => `${r.startTime} - ${r.endTime}` },
         { key: 'break', label: 'Break', render: (r) => `${r.breakMinutes} min` },
-        { key: 'working', label: 'Working', render: (r) => `${(r.workingMinutes / 60).toFixed(1)} hrs` },
+        { key: 'working', label: 'Working', render: (r) => formatMinutesHM(r.workingMinutes || 0) },
         { key: 'grace', label: 'Grace', render: (r) => `${r.graceMinutes} min` },
         {
             key: 'actions', label: '', width: '100px', render: (r) => (
@@ -101,4 +102,4 @@ export default function ShiftsPage() {
                 loading={deleteM.isPending} />
         </div>
     );
-}
+}

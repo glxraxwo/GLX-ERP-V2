@@ -14,6 +14,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import { usePermission } from '../hooks/usePermission';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import { formatHoursHM } from '../utils/timeFormat';
 
 export default function DailyPayrollPage() {
     const navigate = useNavigate();
@@ -504,7 +505,7 @@ export default function DailyPayrollPage() {
                                                     </span>
                                                 </td>
                                                 <td className="p-3 font-mono font-bold text-gray-800 dark:text-slate-200">
-                                                    {w.units} {w.payType === 'hourly' ? 'hrs' : 'day(s)'}
+                                                    {w.payType === 'hourly' ? formatHoursHM(w.units) : `${w.units} day(s)`}
                                                 </td>
                                                 <td className="p-3 font-mono font-bold text-slate-900 dark:text-white">
                                                     {fmt(w.baseWage)}
@@ -609,7 +610,7 @@ export default function DailyPayrollPage() {
                                             <td className="p-3 font-mono font-bold text-blue-700">{h.voucherNumber}</td>
                                             <td className="p-3">{new Date(h.date).toLocaleDateString('en-GB')}</td>
                                             <td className="p-3 font-bold text-gray-900">{h.employeeName} ({h.employeeCode})</td>
-                                            <td className="p-3 font-mono">{h.units} {h.payType === 'hourly' ? 'hrs' : 'days'}</td>
+                                            <td className="p-3 font-mono">{h.payType === 'hourly' ? formatHoursHM(h.units) : `${h.units} days`}</td>
                                             <td className="p-3 font-mono font-bold text-emerald-700">{fmt(h.netPaid)}</td>
                                             <td className="p-3 uppercase font-bold text-[10px] text-gray-600">{h.paymentMethod}</td>
                                             <td className="p-3">
@@ -836,7 +837,7 @@ export default function DailyPayrollPage() {
                                                 <td className="p-3 font-bold text-gray-900">{p.employeeName} ({p.employeeCode})</td>
                                                 <td className="p-3 text-gray-500">{p.department}</td>
                                                 <td className="p-3 text-center font-semibold">{p.daysWorked} days</td>
-                                                <td className="p-3 text-right font-mono font-bold text-blue-700">{p.workedHours} hrs</td>
+                                                <td className="p-3 text-right font-mono font-bold text-blue-700">{formatHoursHM(p.workedHours)}</td>
                                                 <td className="p-3 text-right font-mono text-gray-600">Rs. {p.hourlyRate}/hr</td>
                                                 <td className="p-3 text-right font-mono font-semibold text-gray-900">{fmt(p.grossWage)}</td>
                                                 <td className="p-3 text-right font-mono font-bold text-rose-600">
@@ -880,7 +881,7 @@ export default function DailyPayrollPage() {
                             <div className="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 text-emerald-900 flex justify-between items-center">
                                 <div>
                                     <p className="text-xs font-bold uppercase">Base Rate / Calculation</p>
-                                    <p className="text-[11px] text-emerald-700">{singlePayoutWorker.units || 1} {singlePayoutWorker.payType === 'hourly' ? 'hours' : 'days'} @ {fmt(singlePayoutWorker.rate)}</p>
+                                    <p className="text-[11px] text-emerald-700">{singlePayoutWorker.payType === 'hourly' ? formatHoursHM(singlePayoutWorker.units || 1) : `${singlePayoutWorker.units || 1} days`} @ {fmt(singlePayoutWorker.rate)}</p>
                                 </div>
                                 <span className="text-xl font-black font-mono">{fmt(singlePayoutWorker.baseWage || singlePayoutWorker.rate)}</span>
                             </div>

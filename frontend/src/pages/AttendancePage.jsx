@@ -16,6 +16,7 @@ import Modal from '../components/ui/Modal';
 import EmptyState from '../components/ui/EmptyState';
 import api from '../api/axios';
 import { useAttendance, useBulkMarkAttendance, useEmployees, useDepartments } from '../features/hr/useHr';
+import { formatHoursHM, formatMinutesHM, minutesToHours, payForMinutes } from '../utils/timeFormat';
 
 const statusVariant = {
     present: 'success', absent: 'danger', half_day: 'warning',
@@ -98,10 +99,10 @@ export default function AttendancePage() {
 
             const saved = res.data?.data;
             const workedMinutes = saved?.totalWorkedMinutes || 0;
-            const workedHours = (workedMinutes / 60).toFixed(2);
-            const calculatedSalary = saved?.earnedSalary || (workedMinutes / 60 * manualModalRecord.hourlyRate).toFixed(2);
+            const workedHours = formatMinutesHM(workedMinutes);
+            const calculatedSalary = saved?.earnedSalary || payForMinutes(workedMinutes, manualModalRecord.hourlyRate);
 
-            toast.success(`Saved attendance for ${manualModalRecord.employeeName}! (${workedHours} hrs - Rs. ${Number(calculatedSalary).toLocaleString()})`);
+            toast.success(`Saved attendance for ${manualModalRecord.employeeName}! (${workedHours} - Rs. ${Number(calculatedSalary).toLocaleString()})`);
             setManualModalRecord(null);
             refetchAttendance();
         } catch (err) {
@@ -146,7 +147,7 @@ export default function AttendancePage() {
             checkInTime: existingAtt?.checkInTime || null,
             checkOutTime: existingAtt?.checkOutTime || null,
             totalWorkedMinutes: existingAtt?.totalWorkedMinutes || 0,
-            earnedSalary: existingAtt?.earnedSalary || (existingAtt?.totalWorkedMinutes ? Number(((existingAtt.totalWorkedMinutes / 60) * (emp.hourlyRate || emp.labourRate || 260)).toFixed(2)) : (existingAtt?.checkInTime && !existingAtt?.checkOutTime ? Number(((Math.max(0, Math.floor((new Date() - new Date(existingAtt.checkInTime)) / (1000 * 60))) / 60) * (emp.hourlyRate || emp.labourRate || 260)).toFixed(2)) : 0)),
+            earnedSalary: existingAtt?.earnedSalary || (existingAtt?.totalWorkedMinutes ? payForMinutes(existingAtt.totalWorkedMinutes, emp.hourlyRate || emp.labourRate || 260) : (existingAtt?.checkInTime && !existingAtt?.checkOutTime ? payForMinutes(Math.max(0, Math.floor((new Date() - new Date(existingAtt.checkInTime)) / (1000 * 60))), emp.hourlyRate || emp.labourRate || 260) : 0)),
             lateMinutes: existingAtt?.lateMinutes || 0,
             overtimeMinutes: existingAtt?.overtimeMinutes || 0,
             overtimeAmount: existingAtt?.overtimeAmount || 0,
@@ -200,13 +201,13 @@ export default function AttendancePage() {
 
             const saved = res.data?.data;
             const workedMinutes = saved?.totalWorkedMinutes || 0;
-            const workedHours = (workedMinutes / 60).toFixed(2);
-            const calculatedSalary = saved?.earnedSalary || (workedMinutes / 60 * record.hourlyRate).toFixed(2);
+            const workedHours = formatMinutesHM(workedMinutes);
+            const calculatedSalary = saved?.earnedSalary || payForMinutes(workedMinutes, record.hourlyRate);
 
             toast.success(
                 <div>
                     <p className="font-bold text-sm">Clocked OUT {record.employeeName}!</p>
-                    <p className="text-xs">Worked: <strong>{workedHours} hrs</strong> | Salary: <strong>Rs. {Number(calculatedSalary).toLocaleString()}</strong></p>
+                    <p className="text-xs">Worked: <strong>{workedHours}</strong> | Salary: <strong>Rs. {Number(calculatedSalary).toLocaleString()}</strong></p>
                 </div>,
                 { duration: 5000 }
             );
@@ -290,7 +291,7 @@ export default function AttendancePage() {
         }
         if (!r.checkInTime || !r.checkOutTime) {
             if (r.status === 'half_day') {
-                const sal = 4 * r.hourlyRate;
+                const sal = payForMinutes(240, r.hourlyRate);
                 return { hours: 4, salary: sal, isAbsent: false };
             }
             return { hours: 0, salary: 0, isAbsent: false };
@@ -298,8 +299,8 @@ export default function AttendancePage() {
         const [inH, inM] = r.checkInTime.split(':').map(Number);
         const [outH, outM] = r.checkOutTime.split(':').map(Number);
         const diffM = Math.max(0, (outH * 60 + outM) - (inH * 60 + inM));
-        const hours = +(diffM / 60).toFixed(1);
-        const salary = +(hours * r.hourlyRate).toFixed(2);
+        const hours = minutesToHours(diffM); // exact real time
+        const salary = payForMinutes(diffM, r.hourlyRate);
         return { hours, salary, isAbsent: false };
     };
 
@@ -402,15 +403,15 @@ export default function AttendancePage() {
             key: 'lateStatus', label: 'Late / Penalty', render: (r) => (
                 r.waivedLatePenalty ? (
                     <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60" title={r.latePenaltyReason}>
-                        Late ({r.lateMinutes || 0}m) — Waived (Shift Covered)
+                        Late ({formatMinutesHM(r.lateMinutes || 0)}) — Waived (Shift Covered)
                     </span>
                 ) : r.latePenaltyHours > 0 ? (
                     <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60" title={r.latePenaltyReason}>
-                        Late ({r.lateMinutes || 0}m) — {r.latePenaltyHours}h Cut (-{fmtCurrency(r.latePenaltyAmount)})
+                        Late ({formatMinutesHM(r.lateMinutes || 0)}) — {formatHoursHM(r.latePenaltyHours)} Cut (-{fmtCurrency(r.latePenaltyAmount)})
                     </span>
                 ) : r.lateMinutes > 0 ? (
                     <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
-                        Late {r.lateMinutes}m (Grace)
+                        Late {formatMinutesHM(r.lateMinutes)} (Grace)
                     </span>
                 ) : (
                     <span className="text-gray-400 dark:text-slate-500 text-xs">—</span>
@@ -441,7 +442,7 @@ export default function AttendancePage() {
             key: 'worked', label: 'Worked Time', render: (r) => (
                 r.totalWorkedMinutes > 0 ? (
                     <span className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                        {(r.totalWorkedMinutes / 60).toFixed(1)} hrs
+                        {formatMinutesHM(r.totalWorkedMinutes)}
                     </span>
                 ) : (
                     r.checkInTime && !r.checkOutTime ? (
@@ -911,7 +912,7 @@ export default function AttendancePage() {
                                                                 {fmtCurrency(wageStats.salary)}
                                                             </span>
                                                             <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                                                                {wageStats.hours} hrs
+                                                                {formatHoursHM(wageStats.hours)}
                                                             </p>
                                                         </div>
                                                     ) : (
@@ -1061,7 +1062,7 @@ export default function AttendancePage() {
                                         const [inH, inM] = manualCheckIn.split(':').map(Number);
                                         const [outH, outM] = manualCheckOut.split(':').map(Number);
                                         const diffM = (outH * 60 + outM) - (inH * 60 + inM);
-                                        return diffM > 0 ? ` ${(diffM / 60).toFixed(1)} hrs` : ' 0 hrs';
+                                        return diffM > 0 ? ` ${formatMinutesHM(diffM)}` : ' 0h 0m';
                                     })()}
                                 </span>
                                 <span className="font-bold text-indigo-900 dark:text-indigo-200">
@@ -1070,7 +1071,7 @@ export default function AttendancePage() {
                                         const [inH, inM] = manualCheckIn.split(':').map(Number);
                                         const [outH, outM] = manualCheckOut.split(':').map(Number);
                                         const diffM = Math.max(0, (outH * 60 + outM) - (inH * 60 + inM));
-                                        const sal = (diffM / 60) * manualModalRecord.hourlyRate;
+                                        const sal = payForMinutes(diffM, manualModalRecord.hourlyRate);
                                         return ` Rs. ${sal.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                                     })()}
                                 </span>

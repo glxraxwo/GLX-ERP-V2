@@ -15,6 +15,7 @@ import { recalculateProjectFinancials } from './projectController.js';
 import { calculatePayslip } from '../services/payrollCalculator.js';
 import PdfPrinter from 'pdfkit-table';
 import { sendPayslipSms } from '../services/smsService.js';
+import { formatHoursHM, minutesToHours, payForHours, payForMinutes } from '../utils/timeFormat.js';
 
 /**
  * Helper: calculate scheduled salary payment date based on settings
@@ -176,7 +177,7 @@ const getEmployeeMonthAttendance = async (employeeId, year, month) => {
         }
     });
 
-    const totalWorkedHours = +(totalWorkedMinutes / 60).toFixed(2);
+    const totalWorkedHours = minutesToHours(totalWorkedMinutes); // exact real time
 
     // Get approved leaves in this period
     const approvedLeaves = await LeaveRequest.find({
@@ -205,8 +206,10 @@ const getEmployeeMonthAttendance = async (employeeId, year, month) => {
         leaveDays,
         unpaidLeaveDays,
         unauthorizedLeaveDays,
-        overtimeHours: +(overtimeMinutes / 60).toFixed(2),
+        overtimeHours: minutesToHours(overtimeMinutes),
+        overtimeMinutes,
         totalWorkedHours,
+        totalWorkedMinutes,
         totalLatePenalties: +totalLatePenalties.toFixed(2),
     };
 };
@@ -254,7 +257,7 @@ export const processPayroll = asyncHandler(async (req, res) => {
 
         let basic = emp.basicSalary;
         if (isHourly) {
-            basic = (emp.basicWageRate || 0) * (attendance.totalWorkedHours || 0);
+            basic = payForHours(attendance.totalWorkedHours || 0, emp.basicWageRate || 0);
         } else if (isDaily) {
             // Basic salary is daily rate * days present
             basic = (emp.basicSalary || 0) * (attendance.daysPresent || 0);
@@ -684,7 +687,7 @@ export const downloadPayrollSheet = asyncHandler(async (req, res) => {
     const tableData = payroll.payslips.map(ps => ({
         employeeCode: ps.employeeCode || 'EMP',
         employeeName: ps.employeeName || '—',
-        presentWorked: `${ps.daysPresent || 0}d / ${ps.overtimeHours || 0}h OT`,
+        presentWorked: `${ps.daysPresent || 0}d / ${formatHoursHM(ps.overtimeHours || 0)} OT`,
         basicSalary: (ps.basicSalary || 0).toFixed(2),
         grossEarnings: (ps.grossEarnings || 0).toFixed(2),
         epfEmployee: (ps.epfEmployeeContribution || 0).toFixed(2),
@@ -820,9 +823,9 @@ export const getDailyPayrollSummary = asyncHandler(async (req, res) => {
             attStatus = att.status || 'absent';
             const rawWorkedHours = att.totalWorkedHours !== undefined && att.totalWorkedHours !== null
                 ? att.totalWorkedHours
-                : (att.totalWorkedMinutes ? +(att.totalWorkedMinutes / 60).toFixed(2) : (attStatus === 'present' || attStatus === 'late' ? 8 : (attStatus === 'half_day' ? 4 : 0)));
+                : (att.totalWorkedMinutes ? minutesToHours(att.totalWorkedMinutes) : (attStatus === 'present' || attStatus === 'late' ? 8 : (attStatus === 'half_day' ? 4 : 0)));
             workedHours = Math.max(0, rawWorkedHours);
-            otHours = Math.max(0, +( (att.overtimeMinutes || 0) / 60 ).toFixed(2));
+            otHours = Math.max(0, minutesToHours(att.overtimeMinutes || 0));
             if (isHourly) {
                 units = workedHours;
             } else {
@@ -832,7 +835,7 @@ export const getDailyPayrollSummary = asyncHandler(async (req, res) => {
 
         const baseWage = att?.earnedSalary && att.earnedSalary > 0
             ? att.earnedSalary
-            : Math.max(0, +(rate * units).toFixed(2));
+            : Math.max(0, isHourly ? payForHours(units, rate) : +(rate * units).toFixed(2));
 
         const pendingAdvance = advanceMap.get(emp._id.toString()) || 0;
         const advancePercentage = baseWage > 0 ? +((pendingAdvance / baseWage) * 100).toFixed(1) : 0;
@@ -928,7 +931,7 @@ export const processDailyPayout = asyncHandler(async (req, res) => {
             bankAccountId: bankAccountId || undefined,
             paymentStatus: 'Paid',
             date: payoutDate,
-            notes: `Daily Wage Payout for ${employeeName} (${units} ${payType === 'hourly' ? 'hrs' : 'days'})`,
+            notes: `Daily Wage Payout for ${employeeName} (${payType === 'hourly' ? formatHoursHM(units) : `${units} days`})`,
             projectId: projectId || undefined,
             createdBy: req.user._id
         });
@@ -1139,7 +1142,7 @@ export const getPeriodPayrollSummary = asyncHandler(async (req, res) => {
             if (att.earnedSalary && att.earnedSalary > 0) {
                 totalEarnedSalary += att.earnedSalary;
             } else if (att.totalWorkedMinutes > 0) {
-                totalEarnedSalary += (att.totalWorkedMinutes / 60) * hourlyRate;
+                totalEarnedSalary += payForMinutes(att.totalWorkedMinutes, hourlyRate);
             }
         });
 
@@ -1152,7 +1155,7 @@ export const getPeriodPayrollSummary = asyncHandler(async (req, res) => {
         });
 
         const totalAdvanceDeduction = advances.reduce((sum, adv) => sum + (adv.amount || 0), 0);
-        const workedHours = +(totalWorkedMinutes / 60).toFixed(2);
+        const workedHours = minutesToHours(totalWorkedMinutes);
         const grossWage = +totalEarnedSalary.toFixed(2);
         const netPayable = Math.max(0, +(grossWage - totalAdvanceDeduction).toFixed(2));
         const advancePercentage = grossWage > 0 ? +((totalAdvanceDeduction / grossWage) * 100).toFixed(1) : 0;
@@ -1165,7 +1168,7 @@ export const getPeriodPayrollSummary = asyncHandler(async (req, res) => {
                 department: emp.departmentId?.name || '',
                 daysPresent,
                 workedHours,
-                overtimeHours: +(overtimeMinutes / 60).toFixed(2),
+                overtimeHours: minutesToHours(overtimeMinutes),
                 hourlyRate,
                 grossWage,
                 advancesCount: advances.length,
@@ -1194,4 +1197,4 @@ export const getPeriodPayrollSummary = asyncHandler(async (req, res) => {
         bankAccounts,
         data: periodData
     });
-});
+});

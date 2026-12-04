@@ -12,6 +12,7 @@ import LeaveStructure from '../models/LeaveStructure.js';
 import AttendancePolicy from '../models/AttendancePolicy.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import { sendPaymentSheetSms } from '../services/smsService.js';
+import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, payForMinutes } from '../utils/timeFormat.js';
 
 // ============================================================
 // DEPARTMENTS
@@ -485,7 +486,7 @@ export const markAttendance = asyncHandler(async (req, res) => {
         const diff = (new Date(att.checkOutTime) - new Date(att.checkInTime)) / 60000;
         att.totalWorkedMinutes = Math.max(0, Math.floor(diff));
         const rate = emp.hourlyRate || emp.basicWageRate || 260;
-        att.earnedSalary = Number(((att.totalWorkedMinutes / 60) * rate).toFixed(2));
+        att.earnedSalary = payForMinutes(att.totalWorkedMinutes, rate);
 
         // Shift start timestamp (default 08:00 AM)
         const shiftStart = new Date(att.date);
@@ -513,12 +514,12 @@ export const markAttendance = asyncHandler(async (req, res) => {
                 att.waivedLatePenalty = true;
                 att.latePenaltyHours = 0;
                 att.latePenaltyAmount = 0;
-                att.latePenaltyReason = `Waived: Late ${lateMins}m covered by full shift`;
+                att.latePenaltyReason = `Waived: Late ${formatMinutesHM(lateMins)} covered by full shift`;
             } else {
                 att.waivedLatePenalty = false;
                 att.latePenaltyHours = initialPenaltyHours;
-                att.latePenaltyAmount = Number((initialPenaltyHours * rate).toFixed(2));
-                att.latePenaltyReason = `Late ${lateMins}m (${initialPenaltyHours}h salary cut)`;
+                att.latePenaltyAmount = payForHours(initialPenaltyHours, rate);
+                att.latePenaltyReason = `Late ${formatMinutesHM(lateMins)} (${formatHoursHM(initialPenaltyHours)} salary cut)`;
             }
         } else {
             att.waivedLatePenalty = false;
@@ -663,11 +664,11 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
                 const diff = (new Date(att.checkOutTime) - new Date(att.checkInTime)) / 60000;
                 att.totalWorkedMinutes = Math.max(0, Math.floor(diff));
                 att.overtimeMinutes = Math.max(0, att.totalWorkedMinutes - 480);
-                att.earnedSalary = Number(((att.totalWorkedMinutes / 60) * rate).toFixed(2));
+                att.earnedSalary = payForMinutes(att.totalWorkedMinutes, rate);
             } else if (att.status === 'half_day') {
                 att.totalWorkedMinutes = 240; // 4 hours
                 att.overtimeMinutes = 0;
-                att.earnedSalary = Number((4 * rate).toFixed(2));
+                att.earnedSalary = payForMinutes(240, rate);
             } else {
                 att.totalWorkedMinutes = 0;
                 att.overtimeMinutes = 0;
@@ -1222,8 +1223,8 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
                 // Overtime
                 if (checkOut > shiftEnd) {
                     overtimeMinutes = Math.floor((checkOut - shiftEnd) / 60000);
-                    const otHours = overtimeMinutes / 60;
-                    overtimeAmount = Math.round(otHours * (policy.overtimeRatePerHour || 100));
+                    // Real-time OT: whole minutes x (rate per hour / 60)
+                    overtimeAmount = Math.round(payForMinutes(overtimeMinutes, policy.overtimeRatePerHour || 100));
                 }
             }
 
@@ -1590,7 +1591,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
 
     // Aggregate summary counters
     let overallDaysWorked = 0;
-    let overallHoursWorked = 0;
+    let overallMinutesWorked = 0;
     let overallAccruedEarnings = 0;
     let overallAdvancesIssued = 0;
     let overallAvailableAdvance = 0;
@@ -1605,7 +1606,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
 
         // Count worked days and hours
         let daysWorked = 0;
-        let hoursWorked = 0;
+        let minutesWorked = 0;
         let accruedDaySalaryTotal = 0;
         let totalDeductions = 0;
 
@@ -1614,8 +1615,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
             const isPresent = att.isTicked !== undefined ? att.isTicked : (att.status === 'present');
             if (isPresent) {
                 daysWorked++;
-                const hrs = att.payableHours || 0;
-                hoursWorked += hrs;
+                minutesWorked += hoursToMinutes(att.payableHours || 0);
                 const dSal = att.daySalary !== undefined ? att.daySalary : 0;
                 accruedDaySalaryTotal += dSal;
             }
@@ -1639,7 +1639,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
                 if (accruedDaySalaryTotal > 0) {
                     accruedGross = Number(accruedDaySalaryTotal.toFixed(2));
                 } else {
-                    accruedGross = Number((hoursWorked * hourlyRate).toFixed(2));
+                    accruedGross = payForMinutes(minutesWorked, hourlyRate);
                 }
             }
         }
@@ -1658,7 +1658,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
 
         if (isEmpActive) {
             overallDaysWorked += daysWorked;
-            overallHoursWorked += hoursWorked;
+            overallMinutesWorked += minutesWorked;
             overallAccruedEarnings += netAccrued;
             overallAdvancesIssued += periodAdvancesTotal;
             overallAvailableAdvance += availableAdvance;
@@ -1692,7 +1692,9 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
             },
             work: {
                 daysWorked,
-                hoursWorked: Number(hoursWorked.toFixed(2)),
+                hoursWorked: minutesToHours(minutesWorked),
+                minutesWorked,
+                hoursWorkedText: formatMinutesHM(minutesWorked),
                 totalDeductions: Number(totalDeductions.toFixed(2)),
             },
             earnings: {
@@ -1733,7 +1735,9 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
             totalEmployees: employees.length,
             activeEmployees: employees.filter(e => e.status === 'active').length,
             overallDaysWorked,
-            overallHoursWorked: Number(overallHoursWorked.toFixed(2)),
+            overallHoursWorked: minutesToHours(overallMinutesWorked),
+            overallMinutesWorked,
+            overallHoursWorkedText: formatMinutesHM(overallMinutesWorked),
             overallAccruedEarnings: Number(overallAccruedEarnings.toFixed(2)),
             overallAdvancesIssued: Number(overallAdvancesIssued.toFixed(2)),
             overallAvailableAdvance: Number(overallAvailableAdvance.toFixed(2)),
@@ -2230,17 +2234,16 @@ export const getEmployeePaymentSheet = asyncHandler(async (req, res) => {
                 
                 const hrs = Math.floor(totalSec / 3600);
                 const mins = Math.floor((totalSec % 3600) / 60);
-                const secs = totalSec % 60;
-                
-                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                workedHrs = totalSec / 3600;
+                // Real time in whole hours + minutes (seconds are dropped so pay matches the time shown)
+                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
+                workedHrs = minutesToHours(Math.floor(totalSec / 60));
             }
 
             dateMap[dateStr].inTime = inStr;
             dateMap[dateStr].outTime = outStr;
             dateMap[dateStr].hours = durationStr;
             dateMap[dateStr].hoursDecimal = workedHrs;
-            dateMap[dateStr].daySalary = +(workedHrs * hourlyRate).toFixed(2);
+            dateMap[dateStr].daySalary = payForHours(workedHrs, hourlyRate);
         }
     });
 
@@ -2382,17 +2385,16 @@ export const sendPaymentSheetLinkSms = asyncHandler(async (req, res) => {
                 
                 const hrs = Math.floor(totalSec / 3600);
                 const mins = Math.floor((totalSec % 3600) / 60);
-                const secs = totalSec % 60;
-                
-                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                workedHrs = totalSec / 3600;
+                // Real time in whole hours + minutes (seconds are dropped so pay matches the time shown)
+                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
+                workedHrs = minutesToHours(Math.floor(totalSec / 60));
             }
 
             dateMap[dateStr].inTime = inStr;
             dateMap[dateStr].outTime = outStr;
             dateMap[dateStr].hours = durationStr;
             dateMap[dateStr].hoursDecimal = workedHrs;
-            dateMap[dateStr].daySalary = +(workedHrs * hourlyRate).toFixed(2);
+            dateMap[dateStr].daySalary = payForHours(workedHrs, hourlyRate);
         }
     });
 
@@ -2510,17 +2512,16 @@ export const getPublicPayslip = asyncHandler(async (req, res) => {
                 
                 const hrs = Math.floor(totalSec / 3600);
                 const mins = Math.floor((totalSec % 3600) / 60);
-                const secs = totalSec % 60;
-                
-                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-                workedHrs = totalSec / 3600;
+                // Real time in whole hours + minutes (seconds are dropped so pay matches the time shown)
+                durationStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
+                workedHrs = minutesToHours(Math.floor(totalSec / 60));
             }
 
             dateMap[dateStr].inTime = inStr;
             dateMap[dateStr].outTime = outStr;
             dateMap[dateStr].hours = durationStr;
             dateMap[dateStr].hoursDecimal = workedHrs;
-            dateMap[dateStr].daySalary = +(workedHrs * hourlyRate).toFixed(2);
+            dateMap[dateStr].daySalary = payForHours(workedHrs, hourlyRate);
         }
     });
 

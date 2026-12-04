@@ -12,6 +12,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import CompleteProductionModal from '../features/production/CompleteProductionModal';
 import { useProductionOrder, useProductionAction } from '../features/production/useProduction';
 import { useAuthStore } from '../store/authStore';
+import { formatHoursHM } from '../utils/timeFormat';
 
 const statusVariant = {
     draft: 'default', planned: 'info', materials_reserved: 'info',
@@ -152,8 +153,8 @@ export default function ProductionOrderDetailPage() {
                                         <tr key={l._id}>
                                             <td className="px-4 py-3 text-sm capitalize">{l.laborType}</td>
                                             <td className="px-4 py-3 text-sm">{l.description || '—'}</td>
-                                            <td className="px-4 py-3 text-right text-sm">{l.plannedHours?.toFixed(2) || '—'} hrs</td>
-                                            <td className="px-4 py-3 text-right text-sm">{l.actualHours > 0 ? `${l.actualHours.toFixed(2)} hrs` : '—'}</td>
+                                            <td className="px-4 py-3 text-right text-sm">{l.plannedHours ? formatHoursHM(l.plannedHours) : '—'}</td>
+                                            <td className="px-4 py-3 text-right text-sm">{l.actualHours > 0 ? formatHoursHM(l.actualHours) : '—'}</td>
                                             <td className="px-4 py-3 text-right text-sm">{fmt(l.actualCost)}</td>
                                         </tr>
                                     ))}
@@ -304,4 +305,4 @@ export default function ProductionOrderDetailPage() {
             />
         </div>
     );
-}
+}

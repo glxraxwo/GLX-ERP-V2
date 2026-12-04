@@ -11,6 +11,7 @@ import Badge from '../../components/ui/Badge';
 import {
     useHeadcountReport, useAttendanceReport, useLeavePatternsReport, usePayrollSummaryReport,
 } from '../../features/reports/useReports';
+import { formatMinutesHM } from '../../utils/timeFormat';
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -88,8 +89,8 @@ export default function HrReportsPage() {
                         { key: 'late', label: 'Late' },
                         { key: 'leave', label: 'Leave' },
                         { key: 'halfDay', label: 'Half Day' },
-                        { key: 'lateMin', label: 'Late Min', render: (r) => r.totalLateMinutes },
-                        { key: 'otHours', label: 'OT Hours', render: (r) => `${(r.totalOvertimeMinutes / 60).toFixed(1)}` },
+                        { key: 'lateMin', label: 'Late Time', render: (r) => formatMinutesHM(r.totalLateMinutes || 0) },
+                        { key: 'otHours', label: 'OT Time', render: (r) => formatMinutesHM(r.totalOvertimeMinutes || 0) },
                     ]} data={att.byEmployee} />
                 </Card>
             )}
@@ -146,4 +147,4 @@ export default function HrReportsPage() {
             )}
         </div>
     );
-}
+}

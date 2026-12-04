@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, Eye, DollarSign, Calendar, Lock, AlertTriangle } from 'lucide-react';
 import api from '../../api/axios';
+import { formatMinutesHM } from '../../utils/timeFormat';
 
 export default function EmployeeEarningsView() {
   const [profile, setProfile] = useState(null);
@@ -33,7 +34,7 @@ export default function EmployeeEarningsView() {
             totalOTAmount,
             totalLatePenalty,
             totalEarlyPenalty,
-            totalWorkedHours: (totalWorkedMins / 60).toFixed(1),
+            totalWorkedHours: formatMinutesHM(totalWorkedMins),
             daysPresent: records.filter(r => r.status === 'present').length,
           });
         }
@@ -194,7 +195,7 @@ export default function EmployeeEarningsView() {
           </div>
           <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-200">
             <span className="text-slate-500">Total Worked Hours</span>
-            <span className="font-medium text-slate-700">{attendanceSummary?.totalWorkedHours || 0} Hours</span>
+            <span className="font-medium text-slate-700">{attendanceSummary?.totalWorkedHours || '0h'}</span>
           </div>
           <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-200">
             <span className="text-slate-500">Late Arrival Penalties</span>

@@ -3,6 +3,8 @@ import {
   Clock, Shield, Plus, Edit, Trash2, CheckCircle2, UserCheck, Users, AlertCircle, Save
 } from 'lucide-react';
 import api from '../api/axios';
+import { formatHoursHM, hoursToMinutes, minutesToHours } from '../utils/timeFormat';
+import DurationInput from '../components/ui/DurationInput';
 
 export default function AttendancePoliciesPage() {
   const [policies, setPolicies] = useState([]);
@@ -168,7 +170,7 @@ export default function AttendancePoliciesPage() {
                 <div className="flex justify-between border-b border-slate-200 pb-1.5">
                   <span className="text-slate-500">Standard Shift:</span>
                   <span className="font-semibold text-slate-700">
-                    {policy.shiftStartTime} - {policy.shiftEndTime} ({policy.standardWorkHours} hrs)
+                    {policy.shiftStartTime} - {policy.shiftEndTime} ({formatHoursHM(policy.standardWorkHours)})
                   </span>
                 </div>
 
@@ -284,11 +286,10 @@ export default function AttendancePoliciesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Standard Hours</label>
-                  <input
-                    type="number"
-                    value={formData.standardWorkHours}
-                    onChange={(e) => setFormData({ ...formData, standardWorkHours: Number(e.target.value) })}
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Standard Hours (h:mm)</label>
+                  <DurationInput
+                    minutes={hoursToMinutes(formData.standardWorkHours)}
+                    onChangeMinutes={(mins) => setFormData({ ...formData, standardWorkHours: minutesToHours(mins) })}
                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
                   />
                 </div>

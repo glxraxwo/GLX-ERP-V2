@@ -15,7 +15,8 @@ import NormalPayslipModal from '../components/NormalPayslipModal';
 import SalaryPoliciesModal from '../components/SalaryPoliciesModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
 import PaySalaryModal from '../components/PaySalaryModal';
-import { Plus, Wallet, CheckCircle2 } from 'lucide-react';
+import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
+import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 
 // Helper: Format Date to YYYY-MM-DD
 const formatDateStr = (d) => {
@@ -216,7 +217,7 @@ const calculateHoursFromTimes = (inStr, outStr) => {
 
     let diff = outMin - inMin;
     if (diff < 0) diff += 24 * 60; // Overnight shift
-    return Number((diff / 60).toFixed(2));
+    return minutesToHours(diff); // exact real time (e.g. 7h 20m = 440 min), never rounded to 2 decimals
 };
 
 // Default Policies Fallback
@@ -307,8 +308,8 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
             out: '',
             hours: 0,
             daySalary: 0,
-            deduction: cut,
-            reason: cut !== 0 ? (absentPol?.name || 'Absent') : ''
+            deduction: row.deductionEdited ? row.deduction : cut,
+            reason: row.deductionEdited ? (row.reason || '') : (cut !== 0 ? (absentPol?.name || 'Absent') : '')
         };
     }
 
@@ -326,7 +327,7 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
             in: inT,
             out: outT,
             hours: hrs,
-            daySalary: Number((hrs * hourlyRate).toFixed(2)),
+            daySalary: payForHours(hrs, hourlyRate),
             deduction: 0,
             reason: ''
         };
@@ -359,10 +360,10 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
         if (matchedLatePolicies.length > 0) {
             const matchedPol = matchedLatePolicies[0];
             if (matchedPol.waiveIfHoursCovered && hrs >= standardHrs) {
-                reasonParts.push(`Late ${lateMinutes}m (Covered)`);
+                reasonParts.push(`Late ${formatMinutesHM(lateMinutes)} (Covered)`);
             } else {
                 deduction -= Math.abs(matchedPol.deductionAmount);
-                reasonParts.push(`Late ${lateMinutes}m (-${matchedPol.deductionAmount})`);
+                reasonParts.push(`Late ${formatMinutesHM(lateMinutes)} (-${matchedPol.deductionAmount})`);
             }
         }
     }
@@ -382,7 +383,7 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
         if (matchedEarlyPolicies.length > 0) {
             const matchedPol = matchedEarlyPolicies[0];
             deduction -= Math.abs(matchedPol.deductionAmount);
-            reasonParts.push(`Early ${earlyMinutes}m (-${matchedPol.deductionAmount})`);
+            reasonParts.push(`Early ${formatMinutesHM(earlyMinutes)} (-${matchedPol.deductionAmount})`);
         }
     }
 
@@ -391,15 +392,13 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
     const minHoursPol = activePols.find(p => p.type === 'MIN_HOURS_FULL_PAY' && doesPolicyApplyToEmployee(p, currentEmployeeId));
     const meetsMinHours = minHoursPol && hrs >= (minHoursPol.thresholdMinutes / 60);
 
-    let finalHours = hrs;
-    if (hasLatePenalty) {
-        // Method 1: Credit full shift hours starting from shiftOnTime because late minutes are penalized via Deduction (-100)
-        finalHours = calculateHoursFromTimes(shiftOnTime, outT);
-    } else if (meetsMinHours) {
-        finalHours = standardHrs;
-    }
-
-    const daySalary = Number((finalHours * hourlyRate).toFixed(2));
+    // Hours are ALWAYS the real time worked (IN -> OUT), e.g. 09:30 -> 18:00 = 8h 30m.
+    // A late arrival is only charged through its flat Deduction; no extra hours are credited.
+    // MIN_HOURS_FULL_PAY keeps the real hours but pays the full shift day salary.
+    const finalHours = hrs;
+    const daySalary = meetsMinHours
+        ? payForHours(Math.max(hrs, standardHrs), hourlyRate)
+        : payForHours(hrs, hourlyRate);
 
     const finalReason = deduction !== 0
         ? (reasonParts.join(', ') || (row.reason && !row.reason.startsWith('Late') && !row.reason.startsWith('Early') && row.reason !== 'No Work' ? row.reason : ''))
@@ -411,8 +410,9 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
         outTime: outT,
         hours: finalHours,
         daySalary,
-        deduction,
-        reason: finalReason
+        // A deduction typed by the user is kept as-is; auto late/early rules only fill it when untouched
+        deduction: row.deductionEdited ? row.deduction : deduction,
+        reason: row.deductionEdited ? (row.reason || '') : finalReason
     };
 };
 
@@ -642,6 +642,23 @@ export default function EmployeePaymentRecordSheetPage() {
     const [customHourlyRate, setCustomHourlyRate] = useState(null);
     const [customTotalAdvance, setCustomTotalAdvance] = useState(null);
     const [rows, setRows] = useState([]);
+    // Days that were already SAVED open locked (read-only). Unsaved days stay editable.
+    // The Edit button unlocks the saved days; saving locks them again.
+    const [isSheetLocked, setIsSheetLocked] = useState(false);
+    const isSheetLockedRef = useRef(false);
+    useEffect(() => { isSheetLockedRef.current = isSheetLocked; }, [isSheetLocked]);
+    const lockLoadKeyRef = useRef('');
+    // Paid (settled) days are always locked; other saved days are locked until "Edit Saved Days"
+    const isRowLocked = (row) => Boolean(row && (row.isSettled || (isSheetLockedRef.current && row.isSaved)));
+    const blockIfRowLocked = (row) => {
+        if (isRowLocked(row)) {
+            toast.error(row.isSettled
+                ? 'This day is already paid (settled) and cannot be changed.'
+                : 'This day is already saved and locked. Click "Edit Saved Days" to change it.');
+            return true;
+        }
+        return false;
+    };
     const [isPayslipModalOpen, setIsPayslipModalOpen] = useState(false);
     const [isPoliciesModalOpen, setIsPoliciesModalOpen] = useState(false);
     const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
@@ -797,9 +814,17 @@ export default function EmployeePaymentRecordSheetPage() {
                 : (customHourlyRate !== null ? customHourlyRate : effectiveHourlyRate);
 
             setRows(sheetData.rows.map(r => {
-                if (!r.isTicked) return r;
-                return evaluateRowPolicy(r, defaultOn, defaultOff, rate, pols, selectedEmployeeId, sheetData.employee?.paymentType === 'monthly');
+                // Saved days keep the deduction & reason that were saved (they may have been edited by hand)
+                const row = r.isSaved ? { ...r, deductionEdited: true } : r;
+                if (!row.isTicked) return row;
+                return evaluateRowPolicy(row, defaultOn, defaultOff, rate, pols, selectedEmployeeId, sheetData.employee?.paymentType === 'monthly');
             }));
+            // Lock the sheet when it is opened (new employee / new date range) and it already has saved days
+            const loadKey = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
+            if (lockLoadKeyRef.current !== loadKey) {
+                lockLoadKeyRef.current = loadKey;
+                setIsSheetLocked(sheetData.rows.some(r => r.isSaved));
+            }
             if (sheetData.defaultOnTime) setOnTime(sheetData.defaultOnTime);
             if (sheetData.defaultOffTime) setOffTime(sheetData.defaultOffTime);
             if (sheetData.employee?.hourlyRate !== undefined && customHourlyRate === null) {
@@ -876,7 +901,8 @@ export default function EmployeePaymentRecordSheetPage() {
     const saveMutation = useMutation({
         mutationFn: (payload) => manualAttendanceApi.saveEmployeeSheet(payload),
         onSuccess: (res) => {
-            toast.success('Payment sheet & default shift details saved successfully!');
+            toast.success('Payment sheet saved. Saved days are now locked.');
+            setIsSheetLocked(true);
             queryClient.invalidateQueries(['employee-payment-sheet', selectedEmployeeId, startDate, endDate]);
             queryClient.invalidateQueries(['manual-attendance-daily']);
         },
@@ -884,6 +910,25 @@ export default function EmployeePaymentRecordSheetPage() {
             toast.error(err.response?.data?.message || err.message || 'Failed to save');
         }
     });
+
+    // Undo the latest salary payment (its days become unpaid again)
+    const undoPaymentMutation = useMutation({
+        mutationFn: (paymentId) => manualAttendanceApi.undoSalaryPayment(paymentId),
+        onSuccess: (res) => {
+            toast.success(res?.message || 'Salary payment undone.');
+            queryClient.invalidateQueries(['employee-payment-sheet', selectedEmployeeId, startDate, endDate]);
+            refetch();
+        },
+        onError: (err) => {
+            toast.error(err.response?.data?.message || err.message || 'Failed to undo payment');
+        }
+    });
+    const handleUndoLastPayment = () => {
+        const paymentId = sheetData?.lastSalaryPaymentId;
+        if (!paymentId) return;
+        if (!window.confirm(`Undo the last salary payment (paid up to ${sheetData.lastSalarySettlementDateString})? Those days will become unpaid again.`)) return;
+        undoPaymentMutation.mutate(paymentId);
+    };
 
     // Save Policies Mutation
     const savePoliciesMutation = useMutation({
@@ -899,8 +944,8 @@ export default function EmployeePaymentRecordSheetPage() {
         const rateVal = Number(newRate) || 0;
         setCustomHourlyRate(rateVal);
         setRows(prevRows => prevRows.map(r => {
-            if (!r.isTicked) return r;
-            const daySalary = Number((r.hours * rateVal).toFixed(2));
+            if (!r.isTicked || isRowLocked(r)) return r;
+            const daySalary = payForHours(r.hours, rateVal);
             return { ...r, daySalary };
         }));
     };
@@ -908,6 +953,7 @@ export default function EmployeePaymentRecordSheetPage() {
     // Apply Active Policies to ALL Rows
     const handleApplyPoliciesToAllRows = (policiesToApply = salaryPolicies) => {
         setRows(prevRows => prevRows.map(r => {
+            if (isRowLocked(r)) return r; // saved days stay as saved
             return evaluateRowPolicy(r, onTime, offTime, effectiveHourlyRate, policiesToApply, selectedEmployeeId, isMonthlyEmployee);
         }));
         toast.success('Policies applied to all days successfully!');
@@ -1187,6 +1233,7 @@ export default function EmployeePaymentRecordSheetPage() {
     }, [rows, isAdvanceModalOpen, isPayslipModalOpen, isPoliciesModalOpen]);
 
     const handleRowChange = (index, field, value) => {
+        if (blockIfRowLocked(rows[index])) return; // saved days are locked as a whole row (deduction included)
         if (!isEmployeeActive) {
             toast.error('This employee is inactive and locked. No modifications allowed.');
             return;
@@ -1198,6 +1245,7 @@ export default function EmployeePaymentRecordSheetPage() {
 
             if (field === 'isTicked') {
                 row.isTicked = Boolean(value);
+                row.deductionEdited = false; // ticking/unticking a day re-runs the automatic rules
                 if (row.isTicked) {
                     if (!row.inTime) row.inTime = onTime;
                     if (!row.outTime) row.outTime = offTime;
@@ -1221,10 +1269,11 @@ export default function EmployeePaymentRecordSheetPage() {
             } else if (field === 'hours') {
                 if (!row.isTicked) return prevRows; // Locked row: cannot edit
                 const val = String(value).trim();
-                const hrs = val === '' ? 0 : Number(val);
-                row.hours = isNaN(hrs) ? row.hours : hrs;
+                // Accept real time: "7:30", "7h 30m", "7.30" all mean 7 hours 30 minutes
+                const hrs = val === '' ? 0 : parseDurationToHours(val);
+                row.hours = (hrs === null || isNaN(hrs)) ? row.hours : hrs;
                 if (row.hours > 0) {
-                    row.daySalary = Number((row.hours * effectiveHourlyRate).toFixed(2));
+                    row.daySalary = payForHours(row.hours, effectiveHourlyRate);
                 } else {
                     row.daySalary = 0;
                 }
@@ -1240,7 +1289,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 row.advance = isNaN(num) ? row.advance : num;
                 setCustomTotalAdvance(null);
             } else if (field === 'deduction') {
-                if (!row.isTicked) return prevRows; // Locked row: cannot edit
+                row.deductionEdited = true; // typed by the user: auto late/early rules must not overwrite it
                 if (value === '' || value === '-') {
                     row.deduction = value;
                     if (row.reason && (row.reason.startsWith('Late') || row.reason.startsWith('Early'))) {
@@ -1254,7 +1303,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     }
                 }
             } else if (field === 'reason') {
-                if (!row.isTicked) return prevRows; // Locked row: cannot edit
+                row.deductionEdited = true;
                 row.reason = value;
             }
 
@@ -1277,6 +1326,7 @@ export default function EmployeePaymentRecordSheetPage() {
         setOffTime(validatedOff);
 
         setRows(prevRows => prevRows.map(r => {
+            if (isRowLocked(r)) return r; // saved days stay as saved
             const wasCustomIn = r.inTime && r.inTime !== '08:00' && r.inTime !== onTime && r.inTime !== validatedOn;
             const wasCustomOut = r.outTime && r.outTime !== '17:00' && r.outTime !== '18:00' && r.outTime !== offTime && r.outTime !== validatedOff;
 
@@ -1308,6 +1358,7 @@ export default function EmployeePaymentRecordSheetPage() {
         }
         const hrs = calculateHoursFromTimes(onTime, offTime) || 9;
         setRows(prevRows => prevRows.map(r => {
+            if (isRowLocked(r)) return r; // saved days stay as saved
             const raw = {
                 ...r,
                 isTicked: true,
@@ -1327,7 +1378,9 @@ export default function EmployeePaymentRecordSheetPage() {
             return {
                 totalLeave: rows.length,
                 totalDays: 0,
-                totalHours: '0.00',
+                totalHours: 0,
+                totalMinutes: 0,
+                totalHoursText: '0h',
                 totalSalary: 0,
                 totalAdvance: 0,
                 totalDeduction: 0,
@@ -1343,15 +1396,18 @@ export default function EmployeePaymentRecordSheetPage() {
 
         let totalLeave = 0;
         let totalDays = 0;
-        let totalHours = 0;
+        let totalMinutes = 0;
         let totalSalary = 0;
         let rowAdvanceSum = 0;
         let totalDeduction = 0;
 
         rows.forEach(r => {
+            // Days already paid (marked PAID) are not counted again: the new cycle starts from 0.
+            // Only the day's own PAID flag is used, so an unpaid older month still shows its totals.
+            if (r.isSettled) return;
             if (r.isTicked) {
                 totalDays++;
-                totalHours += Number(r.hours) || 0;
+                totalMinutes += hoursToMinutes(r.hours);
                 totalSalary += Number(r.daySalary) || 0;
             } else {
                 totalLeave++;
@@ -1407,7 +1463,9 @@ export default function EmployeePaymentRecordSheetPage() {
         return {
             totalLeave,
             totalDays,
-            totalHours: Number(totalHours.toFixed(2)),
+            totalHours: minutesToHours(totalMinutes),
+            totalMinutes,
+            totalHoursText: formatMinutesHM(totalMinutes),
             totalSalary: Number(finalTotalSalary.toFixed(2)),
             basicSalary: Number(basicSalary.toFixed(2)),
             otCommission: Number(otCommission.toFixed(2)),
@@ -1420,6 +1478,43 @@ export default function EmployeePaymentRecordSheetPage() {
             netSalary: Number(netSalary.toFixed(2))
         };
     }, [rows, customTotalAdvance, includeEpfEtf, epfEmployeeRate, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
+
+    // Last unpaid day that has something filled in (worked / advance / deduction).
+    // Pay settles only up to this day, so the days after it start again from 0.
+    const { payStartDate, payEndDate } = useMemo(() => {
+        const dates = rows.filter(r => r.date && !r.isSettled
+            && (r.isTicked || Number(r.advance) > 0 || Number(r.deduction) !== 0)).map(r => r.date).sort();
+        return { payStartDate: dates[0] || null, payEndDate: dates[dates.length - 1] || null };
+    }, [rows]);
+
+    // If every filled day on this sheet is already PAID, the slip shows that payment's real figures
+    const paidPaymentIdInSheet = useMemo(() => {
+        if (payEndDate) return null; // there are unpaid days -> show the live unpaid totals
+        const paid = rows.filter(r => r.isSettled && r.settledPaymentId).sort((a, b) => (a.date < b.date ? 1 : -1));
+        return paid.length ? paid[0].settledPaymentId : null;
+    }, [rows, payEndDate]);
+    const slipPaymentId = paidPaymentIdForPayslip || paidPaymentIdInSheet;
+
+    // Save the sheet first (so unsaved days are included), then open the Pay modal
+    const handleOpenPayModal = async () => {
+        if (!selectedEmployeeId || !isEmployeeActive) return;
+        if (!payEndDate) {
+            toast.error('There are no unpaid days to pay yet.');
+            return;
+        }
+        try {
+            await saveMutation.mutateAsync({
+                employeeId: selectedEmployeeId,
+                rows,
+                hourlyRate: effectiveHourlyRate,
+                onTime,
+                offTime
+            });
+        } catch {
+            return; // save error toast already shown
+        }
+        setIsPaySalaryModalOpen(true);
+    };
 
     const handleSave = () => {
         if (!selectedEmployeeId) {
@@ -2029,7 +2124,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         </div>
                         <div className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg text-center min-w-[75px]">
                             <span className="text-[9px] text-slate-500 font-semibold block uppercase">Total Hours</span>
-                            <span className="font-bold text-slate-900 font-mono text-xs">{dynamicTotals.totalHours}</span>
+                            <span className="font-bold text-slate-900 font-mono text-xs">{dynamicTotals.totalHoursText}</span>
                         </div>
                         <div className="bg-indigo-50/80 border border-indigo-200 px-2.5 py-1 rounded-lg text-center min-w-[95px]">
                             <span className="text-[9px] text-indigo-700 font-semibold block uppercase">Net Payable</span>
@@ -2099,8 +2194,8 @@ export default function EmployeePaymentRecordSheetPage() {
                         </button>
 
                         <button
-                            onClick={() => setIsPaySalaryModalOpen(true)}
-                            disabled={!selectedEmployeeId || !isEmployeeActive}
+                            onClick={handleOpenPayModal}
+                            disabled={!selectedEmployeeId || !isEmployeeActive || saveMutation.isPending}
                             className="px-3.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={isEmployeeActive ? "Pay salary to employee and settle current pay cycle" : "Employee is inactive - Salary payment locked"}
                         >
@@ -2200,7 +2295,16 @@ export default function EmployeePaymentRecordSheetPage() {
                         )}
                         <button
                             type="button"
-                            onClick={() => setIsPaySalaryModalOpen(true)}
+                            onClick={handleUndoLastPayment}
+                            disabled={undoPaymentMutation.isPending || !sheetData?.lastSalaryPaymentId}
+                            title="Cancel the last salary payment so those days become unpaid again"
+                            className="px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-lg font-bold text-xs transition shadow-2xs cursor-pointer disabled:opacity-40"
+                        >
+                            {undoPaymentMutation.isPending ? 'Undoing...' : 'Undo Last Payment'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleOpenPayModal}
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 transition shadow-2xs cursor-pointer"
                         >
                             <Wallet size={12} />
@@ -2278,7 +2382,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <tr className="border-b border-black">
                                     <td className="bg-[#BAC8E8]/40 font-bold px-2 py-1 w-36 border-r border-black uppercase text-gray-800">Days / Hours Worked</td>
                                     <td className="px-2 py-1 font-mono font-bold text-black">
-                                        {dynamicTotals.totalDays} Days &nbsp;|&nbsp; {dynamicTotals.totalHours} Hrs
+                                        {dynamicTotals.totalDays} Days &nbsp;|&nbsp; {dynamicTotals.totalHoursText}
                                         <span className="text-[8px] font-normal text-gray-600 ml-1">({dynamicTotals.totalLeave} Off)</span>
                                     </td>
                                 </tr>
@@ -2368,6 +2472,18 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                 </div>
 
+                                {isSheetLocked && rows.some(r => r.isSaved) && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setIsSheetLocked(false); toast.success('Saved days unlocked for editing. Click "Save Sheet" when done.'); }}
+                                    disabled={!selectedEmployeeId || !isEmployeeActive}
+                                    title="Saved days are locked. Click to edit them."
+                                    className="px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider text-white bg-amber-500 hover:bg-amber-600 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    <Lock size={14} />
+                                    Edit Saved Days
+                                </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={handleSave}
@@ -2425,7 +2541,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     )}
                     {/* 2. Shift & Date Range Control Deck (Clean 3-tile grid) */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                        {/* Tile A: Shift Hours */}
+                        {/* Tile A: Shift Hours (only changes days that are not locked) */}
                         <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5">
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
                                 Shift Working Hours
@@ -2608,7 +2724,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Hours</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-indigo-600 dark:text-indigo-400">{dynamicTotals.totalHours}</span>
+                            <span className="text-sm sm:text-base font-black font-mono text-indigo-600 dark:text-indigo-400">{dynamicTotals.totalHoursText}</span>
                             <span className="text-[8.5px] text-slate-400 block">worked</span>
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
@@ -2652,6 +2768,13 @@ export default function EmployeePaymentRecordSheetPage() {
                         <p className="font-semibold text-xs">Loading sheet rows...</p>
                     </div>
                 ) : (
+                    <>
+                    {isSheetLocked && rows.some(r => r.isSaved) && (
+                        <div className="print:hidden mb-2 flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold">
+                            <Lock size={14} className="shrink-0" />
+                            Days that are already saved are locked (shown with a lock), so they can't be changed by mistake. You can keep filling the other days. Click "Edit Saved Days" to change a saved day.
+                        </div>
+                    )}
                     <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)] border border-slate-200 rounded-2xl shadow-xs mb-3 relative">
                         <table className="w-full border-collapse text-xs font-sans">
                             <thead className="sticky top-0 z-20 bg-slate-100 shadow-xs border-b border-slate-300 select-none">
@@ -2685,16 +2808,19 @@ export default function EmployeePaymentRecordSheetPage() {
                                         className={`border-b border-slate-100 dark:border-slate-800/80 print:border-black transition-colors ${
                                             !isEmployeeActive 
                                                 ? 'bg-slate-100/60 dark:bg-slate-900/60 opacity-60 cursor-not-allowed select-none' 
+                                                : (row.isSettled || (isSheetLocked && row.isSaved))
+                                                    ? 'bg-amber-50/50 dark:bg-amber-950/20'
                                                 : !row.isTicked 
                                                     ? 'opacity-80' 
                                                     : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
                                         }`}
+                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Click "Edit Saved Days" to change it.' : undefined}
                                     >
                                         {/* 1. TICK (Checkbox) */}
                                         <td className="border-r border-slate-200 dark:border-slate-800 print:border-black bg-amber-50/40 dark:bg-amber-950/20 print:bg-[#FFF2CC] text-center p-1">
                                             <input
                                                 type="checkbox"
-                                                disabled={!isEmployeeActive}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
                                                 checked={isEmployeeActive && Boolean(row.isTicked)}
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'isTicked', e.target.checked)}
                                                 data-grid-cell="true"
@@ -2738,7 +2864,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={!isEmployeeActive || !row.isTicked}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive || !row.isTicked}
                                                 value={isEmployeeActive && row.isTicked ? (row.inTime || onTime) : ''}
                                                 placeholder={isEmployeeActive ? (onTime || '08:00') : '—'}
                                                 maxLength={5}
@@ -2777,7 +2903,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={!isEmployeeActive || !row.isTicked}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive || !row.isTicked}
                                                 value={isEmployeeActive && row.isTicked ? (row.outTime || offTime) : ''}
                                                 placeholder={isEmployeeActive ? (offTime || '18:00') : '—'}
                                                 maxLength={5}
@@ -2814,7 +2940,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         {/* 6. HOURS (Locked / Read-Only Calculated) */}
                                         <td className="border-r border-slate-200 dark:border-slate-800 print:border-black bg-slate-50/50 dark:bg-slate-900/40 print:bg-[#E2EFDA] p-1 text-center font-mono select-none cursor-not-allowed" title="Hours are auto-calculated from IN and OUT times">
                                             <span className="block py-0.5 text-[16px] font-mono font-semibold text-slate-900 dark:text-white print:text-black print:text-xs">
-                                                {isEmployeeActive && row.isTicked && row.hours > 0 ? row.hours : ''}
+                                                {isEmployeeActive && row.isTicked && row.hours > 0 ? formatHoursHM(row.hours) : ''}
                                             </span>
                                         </td>
 
@@ -2830,7 +2956,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={!isEmployeeActive}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
                                                 value={isEmployeeActive && row.advance > 0 ? row.advance : ''}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'advance', e.target.value)}
@@ -2858,7 +2984,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="text"
-                                                disabled={!isEmployeeActive}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
                                                 value={isEmployeeActive && row.deduction !== undefined && row.deduction !== null && row.deduction !== 0 ? row.deduction : ''}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'deduction', e.target.value)}
@@ -2901,7 +3027,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         <td className="bg-white dark:bg-slate-900 print:bg-[#E2EFDA] p-1">
                                             <input
                                                 type="text"
-                                                disabled={!isEmployeeActive}
+                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
                                                 value={isEmployeeActive ? (row.reason || '') : 'LOCKED'}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'reason', e.target.value)}
@@ -2925,6 +3051,7 @@ export default function EmployeePaymentRecordSheetPage() {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
 
                 {/* Executive Official Signatures Section */}
@@ -3251,13 +3378,13 @@ export default function EmployeePaymentRecordSheetPage() {
                 startDate={startDate}
                 endDate={endDate}
                 includeEpfEtf={includeEpfEtf}
-                dynamicTotals={paidPaymentIdForPayslip ? null : dynamicTotals}
+                dynamicTotals={slipPaymentId ? null : dynamicTotals}
                 employee={currentEmployee}
                 hourlyRate={effectiveHourlyRate}
-                paymentId={paidPaymentIdForPayslip}
+                paymentId={slipPaymentId}
                 onPayClick={() => {
                     setIsPayslipModalOpen(false);
-                    setIsPaySalaryModalOpen(true);
+                    handleOpenPayModal();
                 }}
             />
 
@@ -3266,19 +3393,12 @@ export default function EmployeePaymentRecordSheetPage() {
                 isOpen={isPaySalaryModalOpen}
                 onClose={() => setIsPaySalaryModalOpen(false)}
                 employee={currentEmployee}
-                startDate={sheetData?.lastSalarySettlementDateString ? (() => {
-                    const nextDay = new Date(sheetData.lastSalarySettlementDateString + 'T00:00:00.000Z');
-                    nextDay.setDate(nextDay.getDate() + 1);
-                    const nextDayStr = formatDateStr(nextDay);
-                    return nextDayStr <= endDate ? nextDayStr : startDate;
-                })() : startDate}
-                endDate={endDate}
-                dynamicTotals={sheetData?.unsettledTotals ? {
-                    ...dynamicTotals,
-                    ...sheetData.unsettledTotals
-                } : dynamicTotals}
+                startDate={payStartDate || startDate}
+                endDate={payEndDate || endDate}
+                dynamicTotals={dynamicTotals}
                 includeEpfEtf={includeEpfEtf}
                 onPaymentSuccess={(salaryPayment) => {
+                    setCustomTotalAdvance(null); // new cycle: advance starts from 0 again
                     setPaidPaymentIdForPayslip(salaryPayment._id);
                     setIsPayslipModalOpen(true);
                     refetch();

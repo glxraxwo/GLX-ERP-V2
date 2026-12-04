@@ -50,10 +50,10 @@ export default function NormalPayslipModal({
     // Resolve employee details
     const empFromProps = employee ? {
         name: employee.fullName || (employee.firstName ? `${employee.firstName} ${employee.lastName || ''}`.trim() : ''),
-        payrollNumber: employee.payrollNumber || employee.employeeCode || employee.employeeId || 'EMP-2026',
-        department: employee.departmentId?.name || employee.department || 'Operations',
-        designation: employee.designationId?.title || employee.designation || 'Staff',
-        accountNumber: employee.bankDetails?.accountNumber || employee.bankAccount || employee.accountNumber || '12345678900',
+        payrollNumber: employee.payrollNumber || employee.employeeCode || employee.employeeId || '-',
+        department: employee.departmentId?.name || employee.department || '-',
+        designation: employee.designationId?.title || employee.designation || '-',
+        accountNumber: employee.bankDetails?.accountNumber || employee.bankAccount || employee.accountNumber || '',
         hourlyRate: hourlyRate || employee.hourlyRate || 0,
         ...employee
     } : null;
@@ -61,12 +61,12 @@ export default function NormalPayslipModal({
     const emp = {
         ...(payslip.employee || {}),
         ...(empFromProps || {}),
-        accountNumber: empFromProps?.accountNumber || payslip.employee?.bankDetails?.accountNumber || payslip.employee?.bankAccount || '12345678900'
+        accountNumber: empFromProps?.accountNumber || payslip.employee?.bankDetails?.accountNumber || payslip.employee?.bankAccount || '-'
     };
 
     const hasDynamic = dynamicTotals !== null && dynamicTotals !== undefined && typeof dynamicTotals.totalSalary === 'number';
 
-    const earn = hasDynamic
+    const rawEarn = hasDynamic
         ? {
             basicSalary: dynamicTotals.basicSalary ?? 0,
             totalHours: dynamicTotals.totalHours ?? 0,
@@ -76,6 +76,18 @@ export default function NormalPayslipModal({
             otherAllowances: 0
         }
         : (payslip.earnings || {});
+
+    // Basic Salary on the slip = the basic salary entered when the employee was added (capped at what was earned).
+    // Anything earned above that basic is shown as OT / Commission. Total stays the same.
+    const employeeBasic = Number(emp.minimumSalary || emp.basicSalary || 0);
+    const earnedBasicPlusOt = Number(rawEarn.basicSalary || 0) + Number(rawEarn.overtimePayment || 0);
+    const earn = employeeBasic > 0
+        ? {
+            ...rawEarn,
+            basicSalary: Number(Math.min(employeeBasic, earnedBasicPlusOt).toFixed(2)),
+            overtimePayment: Number(Math.max(0, earnedBasicPlusOt - employeeBasic).toFixed(2))
+        }
+        : rawEarn;
 
     const ded = hasDynamic
         ? {
@@ -160,21 +172,21 @@ export default function NormalPayslipModal({
         doc.text('Employee Name:', 20, metaY);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(17, 24, 39);
-        doc.text(emp.name || 'Cahaya Dewi', 55, metaY);
+        doc.text(emp.name || '-', 55, metaY);
 
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(75, 85, 99);
         doc.text('Employee ID:', 20, metaY + 6);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(17, 24, 39);
-        doc.text(emp.payrollNumber || 'EMP-2026', 55, metaY + 6);
+        doc.text(emp.payrollNumber || '-', 55, metaY + 6);
 
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(75, 85, 99);
         doc.text('Department:', 20, metaY + 12);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(17, 24, 39);
-        doc.text(emp.department || 'Marketing', 55, metaY + 12);
+        doc.text(emp.department || '-', 55, metaY + 12);
 
         // Right Column
         doc.setFont('helvetica', 'normal');
@@ -182,7 +194,7 @@ export default function NormalPayslipModal({
         doc.text('Account Number:', 115, metaY);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(17, 24, 39);
-        doc.text(String(emp.accountNumber || '12345678900'), 150, metaY);
+        doc.text(String(emp.accountNumber || '-'), 150, metaY);
 
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(75, 85, 99);
@@ -204,9 +216,7 @@ export default function NormalPayslipModal({
 
         tableBody.push(['Basic Salary', Number(earn.basicSalary || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })]);
 
-        if (earn.overtimePayment > 0) {
-            tableBody.push(['Overtime (OT) Payment', Number(earn.overtimePayment).toLocaleString('en-US', { minimumFractionDigits: 2 })]);
-        }
+        tableBody.push(['OT / Commission', Number(earn.overtimePayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })]);
         if (earn.otherAllowances > 0) {
             tableBody.push(['Other Allowances', Number(earn.otherAllowances).toLocaleString('en-US', { minimumFractionDigits: 2 })]);
         }
@@ -249,7 +259,7 @@ export default function NormalPayslipModal({
                 0: { cellWidth: 110, halign: 'center' },
                 1: { cellWidth: 60, halign: 'center', fontStyle: 'bold' }
             },
-            head: [['Description', 'Amount ($)']],
+            head: [['Description', `Amount (${systemSettings.currencySymbol || 'Rs.'})`]],
             body: tableBody
         });
 
@@ -304,7 +314,7 @@ export default function NormalPayslipModal({
 
         doc.setFontSize(16);
         doc.setTextColor(17, 24, 39);
-        doc.text(`$${Number(net || 4000).toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 190, finalTableY + 12, { align: 'right' });
+        doc.text(`${systemSettings.currencySymbol || 'Rs.'}${Number(net || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`, 190, finalTableY + 12, { align: 'right' });
 
         // Solid Burgundy Thanks! Card
         const ribbonX = 120;
@@ -378,11 +388,11 @@ export default function NormalPayslipModal({
         const text = `*SALARY SLIP — ${companyName}*\n\n` +
             `*Employee Name:* ${emp.name}\n` +
             `*Employee ID:* ${emp.payrollNumber}\n` +
-            `*Department:* ${emp.department || 'Operations'}\n` +
+            `*Department:* ${emp.department || '-'}\n` +
             `*Pay Period:* ${startDate} to ${endDate}\n` +
             `━━━━━━━━━━━━━━━━━━━━\n` +
             `• Basic Salary: Rs. ${Number(earn.basicSalary || 0).toLocaleString()}\n` +
-            (earn.overtimePayment > 0 ? `• Housing / OT Allowance: Rs. ${Number(earn.overtimePayment).toLocaleString()}\n` : '') +
+            `• OT / Commission: Rs. ${Number(earn.overtimePayment || 0).toLocaleString()}\n` +
             (earn.otherAllowances > 0 ? `• Transport Allowance: Rs. ${Number(earn.otherAllowances).toLocaleString()}\n` : '') +
             (earn.commission > 0 ? `• Bonus: Rs. ${Number(earn.commission).toLocaleString()}\n` : '') +
             `━━━━━━━━━━━━━━━━━━━━\n` +
@@ -548,22 +558,22 @@ export default function NormalPayslipModal({
                             <div className="space-y-2">
                                 <div>
                                     <span className="text-gray-500">Employee Name: </span>
-                                    <strong className="text-gray-900 font-bold ml-1">{emp.name || 'Cahaya Dewi'}</strong>
+                                    <strong className="text-gray-900 font-bold ml-1">{emp.name || '-'}</strong>
                                 </div>
                                 <div>
                                     <span className="text-gray-500">Employee ID: </span>
-                                    <strong className="text-gray-900 font-bold font-mono ml-1">{emp.payrollNumber || 'EMP-2026'}</strong>
+                                    <strong className="text-gray-900 font-bold font-mono ml-1">{emp.payrollNumber || '-'}</strong>
                                 </div>
                                 <div>
                                     <span className="text-gray-500">Department: </span>
-                                    <strong className="text-gray-900 font-bold ml-1">{emp.department || 'Marketing'}</strong>
+                                    <strong className="text-gray-900 font-bold ml-1">{emp.department || '-'}</strong>
                                 </div>
                             </div>
 
                             <div className="space-y-2">
                                 <div>
                                     <span className="text-gray-500">Account Number: </span>
-                                    <strong className="text-gray-900 font-bold font-mono ml-1">{emp.accountNumber || '12345678900'}</strong>
+                                    <strong className="text-gray-900 font-bold font-mono ml-1">{emp.accountNumber || '-'}</strong>
                                 </div>
                                 <div>
                                     <span className="text-gray-500">Pay Period: </span>
@@ -606,17 +616,15 @@ export default function NormalPayslipModal({
                                         </td>
                                     </tr>
 
-                                    {/* Overtime payment only if present */}
-                                    {earn.overtimePayment > 0 && (
-                                        <tr>
-                                            <td className="py-3.5 px-6 text-center font-medium border-r border-gray-300">
-                                                Overtime (OT) Payment
-                                            </td>
-                                            <td className="py-3.5 px-6 text-center font-bold font-mono">
-                                                {Number(earn.overtimePayment).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                                            </td>
-                                        </tr>
-                                    )}
+                                    {/* OT / Commission: everything earned above the employee's basic salary */}
+                                    <tr>
+                                        <td className="py-3.5 px-6 text-center font-medium border-r border-gray-300">
+                                            OT / Commission
+                                        </td>
+                                        <td className="py-3.5 px-6 text-center font-bold font-mono">
+                                            {Number(earn.overtimePayment || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                        </td>
+                                    </tr>
 
                                     {/* Allowances only if present */}
                                     {earn.otherAllowances > 0 && (
@@ -706,7 +714,7 @@ export default function NormalPayslipModal({
                                         Total Earnings:
                                     </span>
                                     <span className="text-2xl sm:text-3xl font-black text-gray-900 font-mono tracking-tight">
-                                        {systemSettings.currencySymbol || '$'}{Number(net || 4000).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                        {systemSettings.currencySymbol || '$'}{Number(net || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                     </span>
                                 </div>
 

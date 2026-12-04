@@ -13,6 +13,7 @@ import { useSettings } from '../features/settings/useSettings';
 import { COMPANY_LOGO_BASE64 } from '../assets/companyLogoBase64';
 import ProtectedView from '../components/security/ProtectedView';
 import SendPayslipSmsModal from '../components/SendPayslipSmsModal';
+import { formatHoursHM } from '../utils/timeFormat';
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
@@ -77,10 +78,10 @@ export default function PayslipDetailPage({ isPublicView = false }) {
     const currencySymbol = systemSettings.currencySymbol || '$';
     const payPeriodLabel = payroll ? `${monthNames[(payroll?.periodMonth || 1) - 1]} ${payroll?.periodYear}` : 'March 2026';
     const payDateLabel = payroll?.periodEndDate ? new Date(payroll.periodEndDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'March 30, 2026';
-    const empName = employee ? `${employee.firstName} ${employee.lastName || ''}`.trim() : (ps?.employeeName || 'Cahaya Dewi');
-    const empCode = employee?.employeeCode || ps?.employeeCode || 'EMP-2026';
-    const empDept = employee?.department || 'Marketing';
-    const empAccount = employee?.bankDetails?.accountNumber || '12345678900';
+    const empName = employee ? `${employee.firstName} ${employee.lastName || ''}`.trim() : (ps?.employeeName || '-');
+    const empCode = employee?.employeeCode || ps?.employeeCode || '-';
+    const empDept = employee?.department || '-';
+    const empAccount = employee?.bankDetails?.accountNumber || '-';
 
     // Exactly two deduction amounts: Advance and Deduction
     const advanceAmount = Number(ps?.advanceDeducted || 0);
@@ -471,7 +472,7 @@ export default function PayslipDetailPage({ isPublicView = false }) {
                                 <div className="p-1 bg-white dark:bg-[#132238] rounded border border-gray-200 dark:border-slate-700"><p className="text-gray-500">Absent</p><p className="font-bold text-red-600">{ps?.daysAbsent || 0}</p></div>
                                 <div className="p-1 bg-white dark:bg-[#132238] rounded border border-gray-200 dark:border-slate-700"><p className="text-gray-500">Leave</p><p className="font-bold text-blue-600">{ps?.leaveDays || 0}</p></div>
                                 <div className="p-1 bg-white dark:bg-[#132238] rounded border border-gray-200 dark:border-slate-700"><p className="text-gray-500">Uninformed</p><p className="font-bold text-amber-600">{ps?.uninformedLeaveDays || 0}</p></div>
-                                <div className="p-1 bg-white dark:bg-[#132238] rounded border border-gray-200 dark:border-slate-700"><p className="text-gray-500">OT Hrs</p><p className="font-bold">{ps?.overtimeHours || 0}</p></div>
+                                <div className="p-1 bg-white dark:bg-[#132238] rounded border border-gray-200 dark:border-slate-700"><p className="text-gray-500">OT Time</p><p className="font-bold">{formatHoursHM(ps?.overtimeHours || 0)}</p></div>
                             </div>
                         </div>
 

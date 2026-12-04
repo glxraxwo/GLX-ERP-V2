@@ -11,6 +11,7 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Badge from '../../components/ui/Badge';
 import { useShiftWiseReport } from '../../features/reports/useReports';
+import { formatHoursHM } from '../../utils/timeFormat';
 
 export default function ShiftReportingPage() {
     const navigate = useNavigate();
@@ -108,7 +109,7 @@ export default function ShiftReportingPage() {
                         </div>
                         <div className="bg-white dark:bg-[#111F33] p-3 rounded-lg border border-pink-100 dark:border-pink-900/50">
                             <span className="text-gray-500 text-xs block">Overtime Work</span>
-                            <span className="text-lg font-black text-pink-900">{hr.overtimeHours} hrs</span>
+                            <span className="text-lg font-black text-pink-900">{formatHoursHM(hr.overtimeHours || 0)}</span>
                             <span className="text-[10px] text-gray-400 block mt-0.5">Capped by monthly cutoffs</span>
                         </div>
                         <div className="bg-white dark:bg-[#111F33] p-3 rounded-lg border border-pink-100 dark:border-pink-900/50">

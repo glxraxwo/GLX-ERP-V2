@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import AddBankAccountButton from './finance/AddBankAccountButton';
 import { manualAttendanceApi } from '../features/hr/hrApi';
+import { formatHoursHM } from '../utils/timeFormat';
 
 export default function PaySalaryModal({
     isOpen,
@@ -161,7 +162,7 @@ export default function PaySalaryModal({
                         <div className="flex justify-between items-center text-slate-600 dark:text-slate-400 pb-1.5 border-b border-indigo-100/80 dark:border-slate-800 text-xs">
                             <span>Days & Hours Worked:</span>
                             <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                {totals.totalDays || 0} Days ({Number(totals.totalHours || 0).toFixed(2)}h)
+                                {totals.totalDays || 0} Days ({formatHoursHM(totals.totalHours || 0)})
                             </span>
                         </div>
 

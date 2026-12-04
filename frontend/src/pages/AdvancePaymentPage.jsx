@@ -15,6 +15,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import { advancesApi, departmentsApi } from '../features/hr/hrApi';
+import { formatHoursHM } from '../utils/timeFormat';
 
 const formatLocalDateStr = (d = new Date()) => {
     const year = d.getFullYear();
@@ -267,7 +268,7 @@ export default function AdvancePaymentPage() {
                     <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
                         <span className="font-bold text-slate-700 dark:text-slate-300">{summary.overallDaysWorked || 0} days</span>
                         <span>•</span>
-                        <span className="font-bold text-slate-700 dark:text-slate-300">{summary.overallHoursWorked || 0} hrs worked</span>
+                        <span className="font-bold text-slate-700 dark:text-slate-300">{formatHoursHM(summary.overallHoursWorked || 0)} worked</span>
                     </div>
                 </Card>
 
@@ -561,7 +562,7 @@ export default function AdvancePaymentPage() {
                                                         {isEmpActive ? work.daysWorked : 0} Days
                                                     </span>
                                                     <span className="text-slate-600 dark:text-slate-400 font-medium text-[11px]">
-                                                        ({isEmpActive ? work.hoursWorked : 0} hrs)
+                                                        ({formatHoursHM(isEmpActive ? work.hoursWorked : 0)})
                                                     </span>
                                                 </div>
                                                 {isEmpActive && work.totalDeductions > 0 && (
@@ -706,7 +707,7 @@ export default function AdvancePaymentPage() {
                                 <div className="flex items-center justify-between text-xs">
                                     <span className="text-slate-600 dark:text-slate-300">Worked in Month so far:</span>
                                     <span className="font-mono font-bold text-slate-900 dark:text-white">
-                                        {currentModalEmpRow?.work?.daysWorked || 0} Days ({currentModalEmpRow?.work?.hoursWorked || 0} hrs)
+                                        {currentModalEmpRow?.work?.daysWorked || 0} Days ({formatHoursHM(currentModalEmpRow?.work?.hoursWorked || 0)})
                                     </span>
                                 </div>
                                 <div className="flex items-center justify-between text-xs">

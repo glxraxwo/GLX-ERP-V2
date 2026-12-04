@@ -23,7 +23,8 @@ import {
     saveManualAttendancePolicies,
     payEmployeeSalary,
     getEmployeeSalaryPayments,
-    getSalaryPaymentVoucher
+    getSalaryPaymentVoucher,
+    undoSalaryPayment
 } from '../controllers/manualAttendanceController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requirePermission, requireAnyPermission } from '../middleware/permissionMiddleware.js';
@@ -31,6 +32,7 @@ import { uploadEmployeeDocument as uploadDoc } from '../middleware/uploadMiddlew
 import Attendance from '../models/Attendance.js';
 import Employee from '../models/Employee.js';
 import ProductionBatch from '../models/ProductionBatch.js';
+import { formatMinutesHM, minutesToHours } from '../utils/timeFormat.js';
 
 const router = express.Router();
 router.use(protect);
@@ -199,7 +201,9 @@ router.get('/employee-of-month', requirePermission('hr.employees.view'), async (
                 employeeCode:   n.employee?.employeeCode,
                 department:     n.employee?.department,
                 daysPresent:    n.daysPresent,
-                totalOTHours:   parseFloat((n.totalOTMins / 60).toFixed(1)),
+                totalOTHours:   minutesToHours(n.totalOTMins || 0),
+                totalOTMinutes: n.totalOTMins || 0,
+                totalOTText:    formatMinutesHM(n.totalOTMins || 0),
                 avgBatchEfficiency: avgEfficiency,
             };
         }));
@@ -264,5 +268,6 @@ router.route('/manual-attendance/policies')
 router.post('/manual-attendance/pay-salary', requirePermission('hr.payroll.manage'), payEmployeeSalary);
 router.get('/manual-attendance/salary-payments/:employeeId', requirePermission('hr.employees.view'), getEmployeeSalaryPayments);
 router.get('/manual-attendance/salary-payment/:id', requirePermission('hr.employees.view'), getSalaryPaymentVoucher);
+router.delete('/manual-attendance/salary-payment/:id', requirePermission('hr.payroll.manage'), undoSalaryPayment);
 
-export default router;
+export default router;

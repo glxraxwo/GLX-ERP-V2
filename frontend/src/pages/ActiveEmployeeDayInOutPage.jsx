@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { manualAttendanceApi, employeesApi } from '../features/hr/hrApi';
 import Button from '../components/ui/Button';
 import SalaryPoliciesModal from '../components/SalaryPoliciesModal';
+import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 
 // Format Date to YYYY-MM-DD
 const formatDateStr = (d) => {
@@ -125,7 +126,7 @@ const calculateHoursFromTimes = (inStr, outStr) => {
 
     let diff = outMin - inMin;
     if (diff < 0) diff += 24 * 60; // Overnight shift
-    return Number((diff / 60).toFixed(2));
+    return minutesToHours(diff); // exact real time, never rounded to 2 decimals
 };
 
 // Default Policies Fallback
@@ -252,10 +253,10 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
         if (matchedLatePolicies.length > 0) {
             const matchedPol = matchedLatePolicies[0];
             if (matchedPol.waiveIfHoursCovered && hrs >= standardHrs) {
-                reasonParts.push(`Late ${lateMinutes}m (Covered)`);
+                reasonParts.push(`Late ${formatMinutesHM(lateMinutes)} (Covered)`);
             } else {
                 deduction -= Math.abs(matchedPol.deductionAmount);
-                reasonParts.push(`Late ${lateMinutes}m (-${matchedPol.deductionAmount})`);
+                reasonParts.push(`Late ${formatMinutesHM(lateMinutes)} (-${matchedPol.deductionAmount})`);
             }
         }
     }
@@ -275,7 +276,7 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
         if (matchedEarlyPolicies.length > 0) {
             const matchedPol = matchedEarlyPolicies[0];
             deduction -= Math.abs(matchedPol.deductionAmount);
-            reasonParts.push(`Early ${earlyMinutes}m (-${matchedPol.deductionAmount})`);
+            reasonParts.push(`Early ${formatMinutesHM(earlyMinutes)} (-${matchedPol.deductionAmount})`);
         }
     }
 
@@ -284,15 +285,13 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
     const minHoursPol = activePols.find(p => p.type === 'MIN_HOURS_FULL_PAY' && doesPolicyApplyToEmployee(p, currentEmployeeId));
     const meetsMinHours = minHoursPol && hrs >= (minHoursPol.thresholdMinutes / 60);
 
-    let finalHours = hrs;
-    if (hasLatePenalty) {
-        // Method 1: Credit full shift hours starting from shiftOnTime because late penalty is charged in Deductions
-        finalHours = calculateHoursFromTimes(shiftOnTime, outT);
-    } else if (meetsMinHours) {
-        finalHours = standardHrs;
-    }
-
-    const daySalary = Number((finalHours * hourlyRate).toFixed(2));
+    // Hours are ALWAYS the real time worked (IN -> OUT), e.g. 09:30 -> 18:00 = 8h 30m.
+    // A late arrival is only charged through its flat Deduction; no extra hours are credited.
+    // MIN_HOURS_FULL_PAY keeps the real hours but pays the full shift day salary.
+    const finalHours = hrs;
+    const daySalary = meetsMinHours
+        ? payForHours(Math.max(hrs, standardHrs), hourlyRate)
+        : payForHours(hrs, hourlyRate);
 
     const finalReason = deduction !== 0
         ? (reasonParts.join(', ') || (row.reason && !row.reason.startsWith('Late') && !row.reason.startsWith('Early') && row.reason !== 'No Work' ? row.reason : ''))
@@ -472,11 +471,12 @@ export default function ActiveEmployeeDayInOutPage() {
                 row = evaluateRowPolicy(row, shiftOnTime, shiftOffTime, row.hourlyRate || 260, salaryPolicies, row.employeeId);
             } else if (field === 'hours') {
                 const val = String(value).trim();
-                const hrs = val === '' ? 0 : Number(val);
-                row.hours = isNaN(hrs) ? row.hours : hrs;
+                // Accept real time: "7:30", "7h 30m", "7.30" = 7 hours 30 minutes
+                const hrs = val === '' ? 0 : parseDurationToHours(val);
+                row.hours = (hrs === null || isNaN(hrs)) ? row.hours : hrs;
                 if (row.hours > 0) {
                     row.isTicked = true;
-                    row.daySalary = Number((row.hours * (row.hourlyRate || 260)).toFixed(2));
+                    row.daySalary = payForHours(row.hours, row.hourlyRate || 260);
                 } else {
                     row.daySalary = 0;
                 }
@@ -578,7 +578,7 @@ export default function ActiveEmployeeDayInOutPage() {
         let absentCount = 0;
         let activeStaffCount = 0;
         let inactiveStaffCount = 0;
-        let totalHours = 0;
+        let totalMinutes = 0;
         let totalSalary = 0;
         let totalAdvance = 0;
         let totalDeductions = 0;
@@ -596,7 +596,7 @@ export default function ActiveEmployeeDayInOutPage() {
 
             if (r.isTicked) {
                 presentCount++;
-                totalHours += Number(r.hours) || 0;
+                totalMinutes += hoursToMinutes(r.hours);
                 totalSalary += Number(r.daySalary) || 0;
             } else {
                 absentCount++;
@@ -611,7 +611,9 @@ export default function ActiveEmployeeDayInOutPage() {
             absentCount,
             activeStaffCount,
             inactiveStaffCount,
-            totalHours: Number(totalHours.toFixed(2)),
+            totalHours: minutesToHours(totalMinutes),
+            totalMinutes,
+            totalHoursText: formatMinutesHM(totalMinutes),
             totalSalary: Number(totalSalary.toFixed(2)),
             totalAdvance: Number(totalAdvance.toFixed(2)),
             totalDeductions: Number(totalDeductions.toFixed(2))
@@ -852,7 +854,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                 <Clock size={13} />
                             </div>
                         </div>
-                        <p className="text-base sm:text-lg font-black text-purple-600 mt-0.5 font-mono">{totals.totalHours}</p>
+                        <p className="text-base sm:text-lg font-black text-purple-600 mt-0.5 font-mono">{totals.totalHoursText}</p>
                         <p className="text-[9px] text-slate-400 mt-0.5">Shift hours</p>
                     </div>
 
@@ -1350,10 +1352,10 @@ export default function ActiveEmployeeDayInOutPage() {
                                             <td className="py-2.5 px-3 text-center">
                                                 {isEmpActive && isPresent && row.hours > 0 ? (
                                                     <span className="font-mono text-[16px] font-black text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 px-2 py-1 rounded-xl inline-block">
-                                                        {Number(row.hours).toFixed(2)} hrs
+                                                        {formatHoursHM(row.hours)}
                                                     </span>
                                                 ) : (
-                                                    <span className="text-slate-400 font-mono text-[16px] font-bold">0.00</span>
+                                                    <span className="text-slate-400 font-mono text-[16px] font-bold">0h 0m</span>
                                                 )}
                                             </td>
 
