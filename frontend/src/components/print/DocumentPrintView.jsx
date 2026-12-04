@@ -376,20 +376,13 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 hasBottomSection: true
             });
         } else {
-            // If curItems has more than 1 item, split so that the next page has items AND the bottom section!
-            if (curItems.length > 1) {
-                let itemsForNext = [];
-                let nextHeight = 0;
-                while (curItems.length > 1) {
-                    const lastItem = curItems[curItems.length - 1];
-                    if (nextHeight + lastItem.height <= availableFinalWithBottom) {
-                        itemsForNext.unshift(curItems.pop());
-                        nextHeight += lastItem.height;
-                        curHeight -= lastItem.height;
-                    } else {
-                        break;
-                    }
-                }
+            // If curItems has more than 1 item, split so that the next page has items AND the bottom section.
+            // Keep this page as full as possible: carry over only the LAST item (not as many as fit),
+            // otherwise page 1 ends up with 1-2 items and a big blank gap.
+            const lastCandidate = curItems[curItems.length - 1];
+            if (curItems.length > 1 && lastCandidate && lastCandidate.height <= availableFinalWithBottom) {
+                const itemsForNext = [curItems.pop()];
+                curHeight -= lastCandidate.height;
                 pages.push({
                     pageIndex: curPageIndex,
                     isFirstPage: isFirst,
