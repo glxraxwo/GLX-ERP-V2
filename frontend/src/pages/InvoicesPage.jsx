@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Eye, FileText, AlertTriangle, CheckCircle, RefreshCw, Briefcase, FileCheck, Layers, RotateCcw, Calendar, X, Receipt, ClipboardList, Edit } from 'lucide-react';
+import { Plus, Search, Eye, FileText, AlertTriangle, CheckCircle, RefreshCw, Briefcase, FileCheck, Layers, RotateCcw, Calendar, X, Receipt, ClipboardList, Edit, Download, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDocumentEditHistory, formatEditItem } from '../utils/editHistoryUtils';
@@ -19,6 +19,10 @@ import { useAuthStore } from '../store/authStore';
 import QuotationsPage from './QuotationsPage';
 import api from '../api/axios';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import PrintableInvoice from '../components/print/PrintableInvoice';
+import { invoicesApi } from '../features/invoices/invoicesApi';
+import { useSettings } from '../features/settings/useSettings';
+import { exportElementToPDF, printElementAsPDF, buildDocumentFileName } from '../utils/dataExport';
 
 const paymentStatusVariant = {
     unpaid: 'warning',
@@ -77,6 +81,46 @@ export default function InvoicesPage() {
     const [convertAdvance, setConvertAdvance] = useState('');
     const [isSubmittingConvert, setIsSubmittingConvert] = useState(false);
     const [selectedLogDoc, setSelectedLogDoc] = useState(null);
+
+    // Download PDF / Print straight from the Actions column
+    const { data: settingsData } = useSettings();
+    const settings = settingsData?.data;
+    const invoiceExportRef = useRef();
+    const [exportInvoice, setExportInvoice] = useState(null);
+    const [exportingId, setExportingId] = useState(null);
+
+    const isProformaInvoice = (inv) => inv?.invoiceType === 'proforma' || (inv?.invoiceNumber && (inv.invoiceNumber.startsWith('PI') || inv.invoiceNumber.includes('/PI/')));
+
+    const handleInvoiceExport = async (row, mode) => {
+        if (exportingId) return;
+        const toastId = 'invoice-row-export';
+        setExportingId(row._id);
+        toast.loading(mode === 'print' ? 'Preparing invoice for printing...' : 'Preparing invoice PDF...', { id: toastId });
+        try {
+            // Load the full invoice (list rows may not carry every field the print layout needs)
+            const res = await invoicesApi.getById(row._id);
+            const fullInvoice = res?.data || row;
+            setExportInvoice(fullInvoice);
+            // Give the hidden print view time to render (images, QR code) before capturing it
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            if (!invoiceExportRef.current) throw new Error('Print view not ready');
+            if (mode === 'print') {
+                await printElementAsPDF(invoiceExportRef.current);
+                toast.dismiss(toastId);
+            } else {
+                const custName = fullInvoice.customerSnapshot?.name || fullInvoice.customer?.companyName || fullInvoice.customerId?.companyName || fullInvoice.customerName || '';
+                const docType = isProformaInvoice(fullInvoice) ? 'proforma_invoice' : 'invoice';
+                await exportElementToPDF(invoiceExportRef.current, buildDocumentFileName(docType, fullInvoice.invoiceNumber, custName));
+                toast.success('PDF downloaded', { id: toastId });
+            }
+        } catch (err) {
+            console.error('Invoice export error:', err);
+            toast.error(mode === 'print' ? 'Failed to print invoice' : 'Failed to download PDF', { id: toastId });
+        } finally {
+            setExportInvoice(null);
+            setExportingId(null);
+        }
+    };
 
     const [filters, setFilters] = useState({
         search: '', paymentStatus: '', agingBucket: '', invoiceType: 'commercial',
@@ -353,7 +397,7 @@ export default function InvoicesPage() {
             },
         },
         {
-            key: 'actions', label: 'Actions', width: '180px',
+            key: 'actions', label: 'Actions', width: '240px',
             render: (r) => (
                 <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     {r.paymentStatus !== 'paid' && r.balanceDue > 0 && (
@@ -419,6 +463,22 @@ export default function InvoicesPage() {
                             <Edit size={16} />
                         </button>
                     )}
+                    <button
+                        onClick={() => handleInvoiceExport(r, 'pdf')}
+                        disabled={!!exportingId}
+                        className="p-1.5 text-gray-500 hover:text-emerald-600 hover:bg-emerald-50 rounded disabled:opacity-50 disabled:cursor-wait"
+                        title="Download PDF"
+                    >
+                        <Download size={16} />
+                    </button>
+                    <button
+                        onClick={() => handleInvoiceExport(r, 'print')}
+                        disabled={!!exportingId}
+                        className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50 disabled:cursor-wait"
+                        title="Print Invoice"
+                    >
+                        <Printer size={16} />
+                    </button>
                     <button onClick={() => navigate(`/invoices/${r._id}`)}
                         className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded">
                         <Eye size={16} />
@@ -990,6 +1050,19 @@ export default function InvoicesPage() {
                 onClose={() => setSelectedLogDoc(null)}
                 document={selectedLogDoc}
             />
+
+            {/* Hidden print view used by the Download PDF / Print buttons in the Actions column */}
+            {exportInvoice && (
+                <div style={{ position: 'fixed', left: '-9999px', top: 0, width: '210mm', pointerEvents: 'none', zIndex: -100 }}>
+                    <PrintableInvoice
+                        ref={invoiceExportRef}
+                        companyInfo={settings}
+                        invoice={exportInvoice}
+                        hideLetterheadHeader={false}
+                        hideToolbar={true}
+                    />
+                </div>
+            )}
         </div>
     );
 }
