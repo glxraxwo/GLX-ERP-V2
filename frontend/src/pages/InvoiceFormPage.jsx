@@ -29,6 +29,7 @@ import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ProductFormModal from '../features/products/ProductFormModal';
+import CustomerFormModal from '../features/customers/CustomerFormModal';
 import api from '../api/axios';
 import { useAuthStore } from '../store/authStore';
 import { getDocumentEditHistory, formatEditItem } from '../utils/editHistoryUtils';
@@ -891,6 +892,23 @@ export default function InvoiceFormPage({ defaultDocType }) {
         setIsAddCustomerModalOpen(true);
     };
 
+    // Opens the "Direct Customer" tab pre-filled with the customer currently on this
+    // document, so its name / phone / address etc. can be corrected after it was added.
+    const openEditCurrentCustomer = () => {
+        setTempCustSearch('');
+        setCustModalTab('direct');
+        setTempCustName(customerSearch || selectedCustomer?.displayName || selectedCustomer?.companyName || '');
+        setTempCustPhone(customerPhone || selectedCustomer?.primaryContact?.phone || selectedCustomer?.billingAddress?.phone || '');
+        setTempCustEmail(customerEmail || selectedCustomer?.primaryContact?.email || '');
+        setTempCustAddress(customerAddress || selectedCustomer?.billingAddress?.line1 || selectedCustomer?.primaryAddress?.line1 || '');
+        setTempCustWhatsapp(customerWhatsapp || selectedCustomer?.primaryContact?.mobile || '');
+        setTempCustVatNumber(customerVatNumber || selectedCustomer?.taxRegistrationNumber || '');
+        setTempCustBrNumber(customerBrNumber || selectedCustomer?.businessRegistrationNumber || '');
+        setTempCustIdNumber(customerIdNumber || selectedCustomer?.idNumber || '');
+        setTempCustSalesRep(customerSalesRep || '');
+        setIsAddCustomerModalOpen(true);
+    };
+
     const modalCustomerSuggestions = useMemo(() => {
         const all = Array.isArray(customersData?.data) ? customersData.data : (Array.isArray(customersData) ? customersData : []);
         if (!tempCustSearch.trim()) return all.slice(0, 15);
@@ -902,6 +920,48 @@ export default function InvoiceFormPage({ defaultDocType }) {
             return name.includes(q) || phone.includes(q) || code.includes(q);
         }).slice(0, 20);
     }, [tempCustSearch, customersData]);
+
+    // Edit / delete a customer straight from the "Select Ex Customer" list
+    const [editingListCustomer, setEditingListCustomer] = useState(null);
+    const [deletingListCustomer, setDeletingListCustomer] = useState(null);
+    const [isDeletingListCustomer, setIsDeletingListCustomer] = useState(false);
+
+    const handleCloseListCustomerEdit = async () => {
+        const edited = editingListCustomer;
+        setEditingListCustomer(null);
+        await queryClient.invalidateQueries({ queryKey: ['customers'] });
+        // If the edited customer is the one on this document, refresh its details here too
+        if (edited?._id && selectedCustomer?._id && String(edited._id) === String(selectedCustomer._id)) {
+            try {
+                const res = await customersApi.getById(edited._id);
+                const fresh = res?.data || res;
+                if (fresh?._id) handleSelectCustomer(fresh);
+            } catch {
+                /* keep current details */
+            }
+        }
+    };
+
+    const handleConfirmDeleteListCustomer = async () => {
+        const target = deletingListCustomer;
+        if (!target?._id) return;
+        setIsDeletingListCustomer(true);
+        try {
+            await customersApi.delete(target._id);
+            await queryClient.invalidateQueries({ queryKey: ['customers'] });
+            // If it was on this document, keep the typed details but unlink the deleted record
+            if (selectedCustomer?._id && String(selectedCustomer._id) === String(target._id)) {
+                setSelectedCustomer(null);
+                setCustomerId('');
+            }
+            toast.success(`Customer "${target.displayName || target.companyName}" deleted`);
+            setDeletingListCustomer(null);
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Failed to delete customer');
+        } finally {
+            setIsDeletingListCustomer(false);
+        }
+    };
 
     const handleApplyExistingCustomer = (cust) => {
         handleSelectCustomer(cust);
@@ -1044,6 +1104,18 @@ export default function InvoiceFormPage({ defaultDocType }) {
 
         if (savedCustomer) {
             handleSelectCustomer(savedCustomer);
+            // The customer API returns the already-saved record when the name matches an
+            // existing customer. Keep what the user typed, so edited details are not
+            // silently replaced by the old stored ones.
+            setCustomerSearch(tempCustName.trim());
+            setCustomerPhone(tempCustPhone.trim());
+            setCustomerEmail(tempCustEmail.trim());
+            setCustomerAddress(tempCustAddress.trim());
+            setCustomerWhatsapp(tempCustWhatsapp.trim());
+            setCustomerVatNumber(tempCustVatNumber.trim());
+            setCustomerBrNumber(tempCustBrNumber.trim());
+            setCustomerIdNumber(tempCustIdNumber.trim());
+            if (tempCustSalesRep) setCustomerSalesRep(tempCustSalesRep);
         } else {
             setSelectedCustomer(null);
             setCustomerId('');
@@ -1431,7 +1503,17 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         toast.error('Only administrators are authorized to edit invoices');
                         return;
                     }
-                    const { data: res } = await api.put(`/invoices/${editDocId}`, invoicePayload);
+                    const { data: res } = await api.put(`/invoices/${editDocId}`, {
+                        ...invoicePayload,
+                        customerId: customerId || '',
+                        customerPhone: customerPhone || '',
+                        customerEmail: customerEmail || '',
+                        customerAddress: invoicePayload.customerAddress || '',
+                        whatsappNum: customerWhatsapp || '',
+                        vatNumber: customerVatNumber || '',
+                        brNumber: customerBrNumber || '',
+                        idNumber: customerIdNumber || '',
+                    });
                     if (res?.data) {
                         queryClient.setQueryData(['invoice', editDocId], res);
                     }
@@ -1544,7 +1626,17 @@ export default function InvoiceFormPage({ defaultDocType }) {
 
                 const docLabel = effectiveDocType === 'estimate' ? 'Estimate' : 'Quotation';
                 if (editDocId) {
-                    const { data: res } = await api.put(`/crm/quotations/${editDocId}`, quotePayload);
+                    const { data: res } = await api.put(`/crm/quotations/${editDocId}`, {
+                        ...quotePayload,
+                        customerId: customerId || '',
+                        customerPhone: customerPhone || '',
+                        customerEmail: customerEmail || '',
+                        customerAddress: quotePayload.customerAddress || '',
+                        whatsappNum: customerWhatsapp || '',
+                        vatNumber: customerVatNumber || '',
+                        brNumber: customerBrNumber || '',
+                        idNumber: customerIdNumber || '',
+                    });
                     await queryClient.invalidateQueries({ queryKey: ['quotations'] });
                     await queryClient.invalidateQueries({ queryKey: ['quotation', editDocId] });
                     clearFormDraft(draftKey);
@@ -2362,6 +2454,14 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                 <div className="pt-1.5 border-t border-gray-100 dark:border-slate-700/60 flex gap-1.5">
                                     <button
                                         type="button"
+                                        onClick={openEditCurrentCustomer}
+                                        className="text-center text-[10px] text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-200 px-2 py-0.5 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded font-semibold transition"
+                                        title="Edit this customer's name, phone, address and other details"
+                                    >
+                                        Edit
+                                    </button>
+                                    <button
+                                        type="button"
                                         onClick={openCustomerModal}
                                         className="flex-1 text-center text-[10px] text-blue-600 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 py-0.5 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 rounded font-semibold transition"
                                     >
@@ -2846,6 +2946,30 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                                 >
                                                     Select for {docTypeLabel}
                                                 </Button>
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setEditingListCustomer(c);
+                                                        }}
+                                                        className="p-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition"
+                                                        title="Edit customer"
+                                                    >
+                                                        <Edit2 size={14} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setDeletingListCustomer(c);
+                                                        }}
+                                                        className="p-1.5 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/60 transition"
+                                                        title="Delete customer"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
                                             </div>
                                         );
                                     })
@@ -3725,6 +3849,26 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     zIndex="z-[60]"
                 />
             )}
+
+            {/* Edit customer from the "Select Ex Customer" list (rendered after that modal so it sits on top) */}
+            {Boolean(editingListCustomer) && (
+                <CustomerFormModal
+                    isOpen={Boolean(editingListCustomer)}
+                    onClose={handleCloseListCustomerEdit}
+                    customer={editingListCustomer}
+                />
+            )}
+
+            <ConfirmDialog
+                isOpen={Boolean(deletingListCustomer)}
+                onClose={() => !isDeletingListCustomer && setDeletingListCustomer(null)}
+                onConfirm={handleConfirmDeleteListCustomer}
+                title="Delete Customer?"
+                message={`Delete "${deletingListCustomer?.displayName || deletingListCustomer?.companyName || 'this customer'}" from the customer list? Existing quotations, estimates and invoices keep their customer details.`}
+                confirmLabel="Yes, Delete"
+                confirmVariant="danger"
+                loading={isDeletingListCustomer}
+            />
 
             {/* Modal: Vehicle & Photo Information */}
             <Modal

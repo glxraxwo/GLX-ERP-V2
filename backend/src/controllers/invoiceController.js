@@ -673,26 +673,83 @@ export const updateInvoice = asyncHandler(async (req, res) => {
         discountPercent, shippingCost, otherCharges,
     } = req.body;
 
-    // Handle customer update if provided
+    // Handle customer change / customer detail edits
+    const previousCustomerId = invoice.customerId ? String(invoice.customerId) : null;
+    const pick = (key) => (req.body[key] !== undefined ? String(req.body[key] ?? '').trim() : undefined);
+    const newPhone = pick('customerPhone');
+    const newEmail = pick('customerEmail');
+    const newAddress = pick('customerAddress');
+    const newWhatsapp = pick('whatsappNum');
+    const newVat = pick('vatNumber');
+    const newBr = pick('brNumber');
+    const newIdNo = pick('idNumber');
+    const cleanName = (customerName || '').trim();
+
+    let customer = null;
     if (customerId) {
-        const customer = await Customer.findById(customerId);
-        if (customer) {
-            invoice.customerId = customer._id;
-            invoice.customerSnapshot = {
-                name: customer.displayName || customerName || invoice.customerSnapshot?.name,
-                code: customer.customerCode || '',
-                taxRegistrationNumber: customer.taxRegistrationNumber || '',
-                contactName: customer.primaryContact?.phone || customerPhone || customer.primaryContact?.name || '',
-            };
+        customer = await Customer.findById(customerId);
+    }
+    // Customer was switched to a manually typed (direct) name: link it to a matching
+    // customer record, or register one, the same way invoice creation does.
+    if (!customer && cleanName) {
+        const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        customer = await Customer.findOne({
+            $or: [
+                { displayName: new RegExp(`^${escaped}$`, 'i') },
+                { companyName: new RegExp(`^${escaped}$`, 'i') },
+            ],
+            deletedAt: null,
+        });
+        if (!customer) {
+            customer = await Customer.create({
+                displayName: cleanName,
+                customerType: 'individual',
+                businessType: 'retailer',
+                primaryContact: newPhone ? { name: cleanName, phone: newPhone, isPrimary: true } : undefined,
+                createdBy: req.user._id,
+            });
+        }
+    }
+
+    if (customer) {
+        invoice.customerId = customer._id;
+        const prevSnap = invoice.customerSnapshot?.toObject ? invoice.customerSnapshot.toObject() : (invoice.customerSnapshot || {});
+        invoice.customerSnapshot = {
+            ...prevSnap,
+            name: cleanName || customer.displayName || prevSnap.name,
+            code: customer.customerCode || '',
+            taxRegistrationNumber: newVat !== undefined ? newVat : (customer.taxRegistrationNumber || ''),
+            contactName: newPhone || customer.primaryContact?.phone || customer.primaryContact?.name || '',
+            ...(newVat !== undefined ? { vatNumber: newVat } : {}),
+            ...(newBr !== undefined ? { brNumber: newBr } : {}),
+            ...(newIdNo !== undefined ? { idNumber: newIdNo } : {}),
+            ...(newWhatsapp !== undefined ? { whatsappNum: newWhatsapp } : {}),
+            ...(salesRep !== undefined ? { salesRep } : {}),
+        };
+        if (String(customer._id) !== previousCustomerId) {
             invoice.billingAddress = customer.billingAddress;
         }
-    } else if (customerName) {
+    } else if (cleanName) {
         invoice.customerSnapshot = {
             ...invoice.customerSnapshot,
-            name: customerName,
+            name: cleanName,
             contactName: customerPhone || invoice.customerSnapshot?.contactName,
         };
     }
+
+    // Typed address overrides the stored billing address line
+    if (newAddress !== undefined) {
+        const prevAddr = invoice.billingAddress?.toObject ? invoice.billingAddress.toObject() : (invoice.billingAddress || {});
+        invoice.billingAddress = { ...prevAddr, line1: newAddress };
+    }
+    if (newVat !== undefined) invoice.vatNumber = newVat;
+    if (newBr !== undefined) invoice.brNumber = newBr;
+    if (newIdNo !== undefined) invoice.idNumber = newIdNo;
+    if (newWhatsapp !== undefined) invoice.whatsappNum = newWhatsapp;
+    // customerPhone / customerEmail / customerAddress are kept on the document when the schema allows it
+    if (newPhone !== undefined && invoice.schema.path('customerPhone')) invoice.customerPhone = newPhone;
+    if (newEmail !== undefined && invoice.schema.path('customerEmail')) invoice.customerEmail = newEmail;
+    if (newAddress !== undefined && invoice.schema.path('customerAddress')) invoice.customerAddress = newAddress;
 
     if (items && Array.isArray(items)) {
         invoice.items = items.map(item => ({
@@ -761,6 +818,10 @@ export const updateInvoice = asyncHandler(async (req, res) => {
 
     if (invoice.customerId) {
         await updateCustomerBalance(invoice.customerId);
+    }
+    // Customer was changed: the old customer's outstanding balance must drop this invoice
+    if (previousCustomerId && String(invoice.customerId || '') !== previousCustomerId) {
+        await updateCustomerBalance(previousCustomerId);
     }
 
     createAuditLog({

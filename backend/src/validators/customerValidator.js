@@ -2,28 +2,31 @@ import { z } from 'zod';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID');
 
+// Optional text that may also arrive as null from saved records (e.g. a blank address city)
+const optText = z.string().nullish();
+
 const addressSchema = z.object({
-    label: z.string().optional(),
-    attentionTo: z.string().optional(),
-    line1: z.string().optional(),
-    line2: z.string().optional(),
-    city: z.string().optional(),
-    state: z.string().optional(),
-    country: z.string().optional(),
-    postalCode: z.string().optional(),
-    phone: z.string().optional(),
-    deliveryInstructions: z.string().optional(),
-    isDefault: z.boolean().optional(),
+    label: optText,
+    attentionTo: optText,
+    line1: optText,
+    line2: optText,
+    city: optText,
+    state: optText,
+    country: optText,
+    postalCode: optText,
+    phone: optText,
+    deliveryInstructions: optText,
+    isDefault: z.boolean().nullish(),
 });
 
 const contactSchema = z.object({
-    name: z.string().optional(),
-    designation: z.string().optional(),
+    name: optText,
+    designation: optText,
     email: z.string().email().optional().or(z.literal('')),
-    phone: z.string().optional(),
+    phone: optText,
     role: z.enum(['owner', 'purchasing', 'accounts', 'logistics', 'other']).optional(),
-    isPrimary: z.boolean().optional(),
-    notes: z.string().optional(),
+    isPrimary: z.boolean().nullish(),
+    notes: optText,
 });
 
 export const createCustomerSchema = z.object({
@@ -44,17 +47,17 @@ export const createCustomerSchema = z.object({
     industry: z.string().optional(),
 
     primaryContact: z.object({
-        name: z.string().optional(),
-        email: z.string().email().optional().or(z.literal('')),
-        phone: z.string().optional(),
-        mobile: z.string().optional(),
+        name: optText,
+        email: z.string().email().nullish().or(z.literal('')),
+        phone: optText,
+        mobile: optText,
     }).optional(),
 
     contacts: z.array(contactSchema).optional(),
     billingAddress: addressSchema.optional(),
     shippingAddresses: z.array(addressSchema).optional(),
 
-    assignedSalesRep: objectId.optional().or(z.literal('')),
+    assignedSalesRep: objectId.nullish().or(z.literal('')),
 
     paymentTerms: z.object({
         type: z.enum(['advance', 'cod', 'credit']).optional(),

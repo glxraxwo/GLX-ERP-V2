@@ -2754,43 +2754,6 @@
     "phone": "—"
   },
   {
-    "_id": "6aba789d0f08c16ac139ffd6",
-    "customerType": "company",
-    "businessType": "retailer",
-    "companyName": "fgh",
-    "displayName": "fgh",
-    "tags": [],
-    "paymentTerms": {
-      "type": "cod",
-      "creditDays": 0,
-      "creditLimit": 0
-    },
-    "defaultDiscountPercent": 0,
-    "creditStatus": {
-      "currentBalance": 0,
-      "overdueAmount": 0,
-      "availableCredit": 0,
-      "isOverdue": false,
-      "daysPastDue": 0,
-      "onCreditHold": false
-    },
-    "analytics": {
-      "totalOrders": 0,
-      "totalOrderValue": 0,
-      "totalPaidAmount": 0
-    },
-    "status": "active",
-    "createdBy": "6ab0b053a583eb406285ad22",
-    "deletedAt": null,
-    "contacts": [],
-    "shippingAddresses": [],
-    "createdAt": "2026-09-28T14:24:29.434Z",
-    "updatedAt": "2026-09-28T14:24:29.434Z",
-    "customerCode": "CUST-10",
-    "__v": 0,
-    "phone": "—"
-  },
-  {
     "_id": "6aba79440f08c16ac13a0950",
     "customerType": "company",
     "businessType": "retailer",
@@ -2832,9 +2795,10 @@
     "customerType": "company",
     "businessType": "retailer",
     "companyName": "dilum vishvajith",
-    "displayName": "dilum vishvajith",
+    "displayName": "dilum vd",
     "tags": [],
     "primaryContact": {
+      "name": "dilum vd",
       "email": "dilumvishvajith18@gmail.com",
       "phone": "0772268608"
     },
@@ -2845,7 +2809,7 @@
     },
     "defaultDiscountPercent": 0,
     "creditStatus": {
-      "currentBalance": 19400,
+      "currentBalance": 1500000,
       "overdueAmount": 0,
       "availableCredit": 0,
       "isOverdue": false,
@@ -2863,9 +2827,949 @@
     "contacts": [],
     "shippingAddresses": [],
     "createdAt": "2026-10-01T18:52:56.030Z",
-    "updatedAt": "2026-10-02T16:11:03.370Z",
+    "updatedAt": "2026-12-08T07:05:10.159Z",
     "customerCode": "CUST-12",
     "__v": 0,
+    "assignedSalesRep": null,
+    "billingAddress": {
+      "line1": "",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b17ac26c2697b3107313f4b"
+    },
+    "updatedBy": "6ab0b053a583eb406285ad22",
     "phone": "0772268608"
+  },
+  {
+    "_id": "6ae07d87cf066712964f49b9",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Safe move Express Couriers (Pvt) Ltd",
+    "displayName": "Safe move Express Couriers (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "Safe move Express Couriers (Pvt) Ltd",
+      "phone": "0701461242",
+      "mobile": "0701461242"
+    },
+    "billingAddress": {
+      "line1": "Negombo",
+      "country": "Sri Lanka",
+      "isDefault": true,
+      "_id": "6b01c1bf0a40c613806993c9"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 375000,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-10-27T10:31:35.790Z",
+    "updatedAt": "2026-11-21T16:07:27.989Z",
+    "customerCode": "CUST-14",
+    "__v": 0,
+    "updatedBy": "6ab0b053a583eb406285ad22",
+    "whatsappNumber": "0701461242",
+    "phone": "0701461242"
+  },
+  {
+    "_id": "6ae1696d01a1a5875731c770",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Nayagara International (Pvt) Ltd",
+    "displayName": "Nayagara International (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "Nayagara International (Pvt) Ltd",
+      "phone": "0773466941",
+      "mobile": "0773466941"
+    },
+    "billingAddress": {
+      "line1": "No. 30, Mahayayawatta, Katuwellegama, Divulapitiya",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6ae1696d01a1a5875731c771"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-10-28T03:18:05.908Z",
+    "updatedAt": "2026-10-28T03:18:05.908Z",
+    "customerCode": "CUST-15",
+    "__v": 0,
+    "phone": "0773466941"
+  },
+  {
+    "_id": "6ae1d37e01a1a5875731c7a5",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Mr.Ravindu Lakshan",
+    "displayName": "Mr.Ravindu Lakshan",
+    "tags": [],
+    "primaryContact": {
+      "name": "Mr.Ravindu Lakshan",
+      "phone": "0763442955",
+      "mobile": "0763442955"
+    },
+    "billingAddress": {
+      "line1": "Kaluthara",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6ae1d37e01a1a5875731c7a6"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-10-28T10:50:38.690Z",
+    "updatedAt": "2026-10-28T10:50:38.690Z",
+    "customerCode": "CUST-16",
+    "__v": 0,
+    "phone": "0763442955"
+  },
+  {
+    "_id": "6af5e17f8b01906f4ccf0f6d",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "CEYLON MUD CRAB EXP0RTS PVT LTD",
+    "displayName": "CEYLON MUD CRAB EXP0RTS PVT LTD",
+    "tags": [],
+    "primaryContact": {
+      "name": "CEYLON MUD CRAB EXP0RTS PVT LTD",
+      "phone": "0778764278",
+      "mobile": "0778764278"
+    },
+    "billingAddress": {
+      "line1": "NO 538/A , NORTH  PITIPANA  NEGOMBO",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6af5e17f8b01906f4ccf0f6e"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-12T15:55:43.884Z",
+    "updatedAt": "2026-11-12T15:55:43.884Z",
+    "customerCode": "CUST-17",
+    "__v": 0,
+    "phone": "0778764278"
+  },
+  {
+    "_id": "6af5eccc8b01906f4ccf0f7c",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "CanTec Printing & Packaging (Pvt) Ltd",
+    "displayName": "CanTec Printing & Packaging (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "CanTec Printing & Packaging (Pvt) Ltd",
+      "phone": "0768588615",
+      "mobile": "0768588615"
+    },
+    "billingAddress": {
+      "line1": "No: 14 Industrial Estate, Ja-Ela 11380",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6af5eccc8b01906f4ccf0f7d"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-12T16:43:56.231Z",
+    "updatedAt": "2026-11-12T16:43:56.231Z",
+    "customerCode": "CUST-18",
+    "__v": 0,
+    "phone": "0768588615"
+  },
+  {
+    "_id": "6af5efc28b01906f4ccf0f87",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "MAC Supply Chain Solutions (Pvt) Ltd",
+    "displayName": "MAC Supply Chain Solutions (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "MAC Supply Chain Solutions (Pvt) Ltd",
+      "phone": "0775122391",
+      "mobile": "0775122391"
+    },
+    "billingAddress": {
+      "line1": "The Wavertree, 141/9 Vauxhall Street, Colombo 02",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6af5efc28b01906f4ccf0f88"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-12T16:56:34.838Z",
+    "updatedAt": "2026-11-12T16:56:34.838Z",
+    "customerCode": "CUST-19",
+    "__v": 0,
+    "phone": "0775122391"
+  },
+  {
+    "_id": "6af7d8360417620c1c34a120",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "RV Pathirana Traders",
+    "displayName": "RV Pathirana Traders",
+    "tags": [],
+    "primaryContact": {
+      "name": "RV Pathirana Traders",
+      "phone": "0777475330",
+      "mobile": "0777475330"
+    },
+    "billingAddress": {
+      "line1": "No.A48-11 Economic Center Veyangoda",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6af7d8360417620c1c34a121"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-14T03:40:38.991Z",
+    "updatedAt": "2026-11-14T03:40:38.991Z",
+    "customerCode": "CUST-20",
+    "__v": 0,
+    "phone": "0777475330"
+  },
+  {
+    "_id": "6afd4af319d0b436b6adcd4c",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Mr.Nalin",
+    "displayName": "Mr.Nalin",
+    "tags": [],
+    "primaryContact": {
+      "name": "Mr.Nalin",
+      "phone": "0773863152",
+      "mobile": "0773863152"
+    },
+    "billingAddress": {
+      "line1": "SINGER SRI LANKA",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6afd4af319d0b436b6adcd4d"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-18T06:51:31.638Z",
+    "updatedAt": "2026-11-18T06:51:31.638Z",
+    "customerCode": "CUST-21",
+    "__v": 0,
+    "phone": "0773863152"
+  },
+  {
+    "_id": "6afd5fe919d0b436b6adcd5c",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "MONAC INDUSTRIES",
+    "displayName": "MONAC INDUSTRIES",
+    "tags": [],
+    "primaryContact": {
+      "name": "MONAC INDUSTRIES",
+      "phone": "0755598984",
+      "mobile": "0755598984"
+    },
+    "billingAddress": {
+      "line1": "143,Kandy Road, Kohambiliwela, Matale",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6afd5fe919d0b436b6adcd5d"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-18T08:20:57.555Z",
+    "updatedAt": "2026-11-18T08:20:57.555Z",
+    "customerCode": "CUST-22",
+    "__v": 0,
+    "phone": "0755598984"
+  },
+  {
+    "_id": "6afddbe894c2786f57d078de",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Rifkas Book Centre",
+    "displayName": "Rifkas Book Centre",
+    "tags": [],
+    "primaryContact": {
+      "name": "Rifkas Book Centre",
+      "phone": "0779440614",
+      "mobile": "0779440614"
+    },
+    "billingAddress": {
+      "line1": "No.179 Batticaloa",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6afddbe894c2786f57d078df"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-18T17:10:00.230Z",
+    "updatedAt": "2026-11-18T17:10:00.230Z",
+    "customerCode": "CUST-23",
+    "__v": 0,
+    "phone": "0779440614"
+  },
+  {
+    "_id": "6afedad8ac1496e2208f58cd",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Mr.Madushan",
+    "displayName": "Mr.Madushan",
+    "tags": [],
+    "primaryContact": {
+      "name": "Mr.Madushan",
+      "phone": "0771692013",
+      "mobile": "0771692013"
+    },
+    "billingAddress": {
+      "line1": "Ekala",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6afedad8ac1496e2208f58ce"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-19T11:17:44.038Z",
+    "updatedAt": "2026-11-19T11:17:44.038Z",
+    "customerCode": "CUST-24",
+    "__v": 0,
+    "phone": "0771692013"
+  },
+  {
+    "_id": "6affce6466b55950378ec531",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Sineth Optical Suppliers",
+    "displayName": "Sineth Optical Suppliers",
+    "tags": [],
+    "primaryContact": {
+      "name": "Sineth Optical Suppliers",
+      "phone": "076 5208164",
+      "mobile": "076 5208164"
+    },
+    "billingAddress": {
+      "line1": "No.15/33, Alexandra Place, Tudella, Ja-Ela",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6affce6466b55950378ec532"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-20T04:36:52.859Z",
+    "updatedAt": "2026-11-21T05:31:13.086Z",
+    "customerCode": "CUST-25",
+    "__v": 0,
+    "phone": "076 5208164"
+  },
+  {
+    "_id": "6b053b91b6052679d99ae644",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Mr.SR SUSANTHA",
+    "displayName": "Mr.SR SUSANTHA",
+    "tags": [],
+    "primaryContact": {
+      "name": "Mr.SR SUSANTHA",
+      "phone": "077 6353150",
+      "mobile": "077 6353150"
+    },
+    "billingAddress": {
+      "line1": "102/A AIR FORCE ROAD KURANA   KATUNAYAKA",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b053b91b6052679d99ae645"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-11-24T07:24:01.802Z",
+    "updatedAt": "2026-11-24T07:26:38.069Z",
+    "customerCode": "CUST-26",
+    "__v": 0,
+    "phone": "077 6353150"
+  },
+  {
+    "_id": "6b124bf2e62f00b0c4ba56a1",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "The Ocean Colombo (Pvt) Ltd",
+    "displayName": "The Ocean Colombo (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "The Ocean Colombo (Pvt) Ltd",
+      "phone": "0770150030",
+      "mobile": "0770150030"
+    },
+    "billingAddress": {
+      "line1": "No.40 Melbourne Avenue  Colombo 4",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b124bf2e62f00b0c4ba56a2"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-04T05:13:22.865Z",
+    "updatedAt": "2026-12-04T05:13:22.865Z",
+    "customerCode": "CUST-27",
+    "__v": 0,
+    "phone": "0770150030"
+  },
+  {
+    "_id": "6b125ae707a598a04d8096f9",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Micro Pc Systems (Pvt) Ltd",
+    "displayName": "Micro Pc Systems (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "Micro Pc Systems (Pvt) Ltd",
+      "phone": "0710356064",
+      "mobile": "0710356064"
+    },
+    "billingAddress": {
+      "line1": "1No.15 C W.A.Silwa Mawatha colombo 06",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b125ae707a598a04d8096fa"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-04T06:17:11.167Z",
+    "updatedAt": "2026-12-04T06:17:11.167Z",
+    "customerCode": "CUST-28",
+    "__v": 0,
+    "phone": "0710356064"
+  },
+  {
+    "_id": "6b131f046e298d4975c78fd3",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Mc Mclarens Lubricants Ltd",
+    "displayName": "Mc Mclarens Lubricants Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "Mc Mclarens Lubricants Ltd",
+      "phone": "0777270843",
+      "mobile": "0777270843"
+    },
+    "billingAddress": {
+      "line1": "No. 284 Vauxhall St, Colombo 2",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b131f046e298d4975c78fd4"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-04T20:13:56.430Z",
+    "updatedAt": "2026-12-04T20:13:56.430Z",
+    "customerCode": "CUST-29",
+    "__v": 0,
+    "phone": "0777270843"
+  },
+  {
+    "_id": "6b1443be0b0a1108824da79a",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Wasana Trading Lanka (Pvt) Ltd",
+    "displayName": "Wasana Trading Lanka (Pvt) Ltd",
+    "tags": [],
+    "primaryContact": {
+      "name": "Wasana Trading Lanka (Pvt) Ltd",
+      "phone": "0772239900",
+      "mobile": "0772239900"
+    },
+    "billingAddress": {
+      "line1": "No 310, Negombo Road Welisara",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b1443be0b0a1108824da79b"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-05T17:02:54.150Z",
+    "updatedAt": "2026-12-05T17:02:54.150Z",
+    "customerCode": "CUST-30",
+    "__v": 0,
+    "phone": "0772239900"
+  },
+  {
+    "_id": "6b1797a7497bb28b051737e5",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "Digital Screen Supplier",
+    "displayName": "Digital Screen Supplier",
+    "tags": [],
+    "primaryContact": {
+      "name": "Digital Screen Supplier",
+      "phone": "0713727855",
+      "mobile": "0713727855"
+    },
+    "billingAddress": {
+      "line1": "Kadawatha",
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b1797a7497bb28b051737e6"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-08T05:37:43.373Z",
+    "updatedAt": "2026-12-08T05:37:43.373Z",
+    "customerCode": "CUST-31",
+    "__v": 0,
+    "phone": "0713727855"
+  },
+  {
+    "_id": "6b17a4a3497bb28b051737e8",
+    "customerType": "company",
+    "businessType": "retailer",
+    "companyName": "PARAMOUNT TRADERS",
+    "displayName": "PARAMOUNT TRADERS",
+    "tags": [],
+    "primaryContact": {
+      "name": "PARAMOUNT TRADERS",
+      "phone": "0718740531",
+      "mobile": "0718740531"
+    },
+    "billingAddress": {
+      "country": "Sri Lanka",
+      "isDefault": false,
+      "_id": "6b17a4a3497bb28b051737e9"
+    },
+    "assignedSalesRep": "6ab0b053a583eb406285ad22",
+    "paymentTerms": {
+      "type": "cod",
+      "creditDays": 0,
+      "creditLimit": 0
+    },
+    "defaultDiscountPercent": 0,
+    "creditStatus": {
+      "currentBalance": 0,
+      "overdueAmount": 0,
+      "availableCredit": 0,
+      "isOverdue": false,
+      "daysPastDue": 0,
+      "onCreditHold": false
+    },
+    "analytics": {
+      "totalOrders": 0,
+      "totalOrderValue": 0,
+      "totalPaidAmount": 0
+    },
+    "status": "active",
+    "createdBy": "6ab0b053a583eb406285ad22",
+    "deletedAt": null,
+    "contacts": [],
+    "shippingAddresses": [],
+    "createdAt": "2026-12-08T06:33:07.768Z",
+    "updatedAt": "2026-12-08T06:43:55.584Z",
+    "customerCode": "CUST-32",
+    "__v": 0,
+    "phone": "0718740531"
   }
 ]
