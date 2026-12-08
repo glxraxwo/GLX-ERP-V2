@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useEffect } from 'react';
+import React, { forwardRef, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getDocTranslation, translateCondition, defaultConditions } from '../../utils/documentTranslations';
 import { useAuthStore } from '../../store/authStore';
@@ -60,6 +60,33 @@ const fmtPrintTs = (d = new Date()) => {
 
 export const DOCUMENT_FONT_FAMILY = "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif";
 
+/* Line amounts for one item row (shared by the row renderer and the page splitter) */
+const getLineAmounts = (item) => {
+    const qty        = Number(item.quantity) || 1;
+    const rate       = Number(item.unitPrice || item.rate || 0);
+    const grossAmt   = qty * rate;
+    const isTradeIn  = rate < 0 || grossAmt < 0;
+    const discRate   = isTradeIn ? 0 : Number(item.discount  || 0);
+    const discAmt    = isTradeIn ? 0 : (discRate > 0
+        ? discRate * qty
+        : Number(item.discountAmount || item.lineDiscount ||
+            (item.discountPercent ? (grossAmt * item.discountPercent / 100) : 0)));
+    const effDiscRate = discRate > 0 ? discRate : (qty > 0 ? +(discAmt / qty).toFixed(2) : 0);
+    return { qty, rate, grossAmt, isTradeIn, discAmt, effDiscRate, hasDiscount: discAmt > 0 || effDiscRate > 0 };
+};
+
+/* Extra description text of an item, split into its lines (so long descriptions can continue on the next page) */
+const getDescLines = (item) => {
+    const mainName = item.productName || item.description || 'Line Item';
+    const sinhalaName = item.productTranslation || item.sinhalaName || '';
+    const descExtra = item.description && item.description !== mainName && item.description !== sinhalaName ? item.description : '';
+    return descExtra ? String(descExtra).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n') : [];
+};
+
+/* A4 page box used by every .print-page: min-height calc(297mm - 0.5in) */
+const PX_PER_MM = 96 / 25.4;
+const PAGE_BOX_PX = 297 * PX_PER_MM - 48;
+
 /* ─── component ───────────────────────────────────────────────────── */
 const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLanguage = false, hideToolbar = false, hideLetterheadHeader = false }, ref) => {
     if (!doc) return null;
@@ -77,6 +104,14 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const qc = useQueryClient();
     const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
     const [isSavingTerms, setIsSavingTerms] = useState(false);
+
+    // Real row/section heights measured from a hidden copy of the document (used to split pages exactly)
+    const measureRef = useRef(null);
+    const measureKeyRef = useRef('');
+    const pageEls = useRef([]);
+    const [measured, setMeasured] = useState(null);
+    // Extra safety space added only if a rendered page still overflows A4 (self-correcting)
+    const [pageSlack, setPageSlack] = useState(0);
 
     useEffect(() => {
         setShowLH(!hideLetterheadHeader);
@@ -261,30 +296,14 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         grandTotal, branch: branchVal, sales: salesRepVal,
     });
 
-    /* ─── Multi-page Pagination Calculation ─────────────────────────── */
-    const estimateItemHeight = (item) => {
-        const mainName = item.productName || item.description || 'Line Item';
-        const sinhalaName = item.productTranslation || item.sinhalaName || '';
-        const descExtra = item.description && item.description !== mainName && item.description !== sinhalaName ? item.description : '';
-
-        let lines = 1;
-        if (sinhalaName && sinhalaName !== mainName) lines += 0.5;
-        if (descExtra) {
-            const rawLines = String(descExtra).split('\n');
-            for (const l of rawLines) {
-                lines += Math.max(1, Math.ceil((l.length || 1) / 65));
-            }
-        }
-        let h = lines * 16.5 + 8; // realistic line-height (11.5px * 1.45 = 16.6px) + 8px row padding
-
-        const discRate = Number(item.discount || 0);
-        const discAmt = Number(item.discountAmount || item.lineDiscount || 0);
-        if (discRate > 0 || discAmt > 0) {
-            h += 18;
-        }
-        return h;
-    };
-
+    /* ─── Multi-page Pagination ─────────────────────────────────────────
+       Pages are filled using the REAL heights of every row and section, measured
+       from a hidden copy of the document (see measureRef below). Until those
+       measurements exist, rough estimates are used. Long item descriptions are
+       split line by line across pages, so a page is never left half empty and
+       no page grows taller than A4 (which used to create an extra blank page
+       in the PDF / print).
+    ─────────────────────────────────────────────────────────────────── */
     const headerHeight = showLetterheadHeader ? 115 : 95;
     const metaHeight = latestEdit ? 115 : 95;
     const tableHeaderHeight = 28;
@@ -298,131 +317,207 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const signatureBlockHeight = 135;
     const bottomSectionHeight = totalsHeight + termsHeight + signatureBlockHeight + 15;
 
-    // A4 printable height at 96 DPI: 297mm - 0.5in = ~1074px minus padding 26px = ~1048px
-    const PAGE_HEIGHT_LIMIT = 1040;
+    const estimateLineHeight = (line) => Math.max(1, Math.ceil((String(line).length || 1) / 70)) * 16.7;
 
-    const availableP1Single = PAGE_HEIGHT_LIMIT - (headerHeight + metaHeight + tableHeaderHeight + bottomSectionHeight);
+    const itemMetrics = items.map((it, idx) => {
+        const lines = getDescLines(it);
+        const m = measured?.items?.[idx];
+        if (m && m.lines.length === lines.length && m.head > 0) {
+            return { item: it, idx, head: m.head, lines: m.lines, disc: m.disc };
+        }
+        const sinhalaName = it.productTranslation || it.sinhalaName || '';
+        const mainName = it.productName || it.description || 'Line Item';
+        return {
+            item: it,
+            idx,
+            head: 16.5 * (sinhalaName && sinhalaName !== mainName ? 1.5 : 1) + 8,
+            lines: lines.map(estimateLineHeight),
+            disc: getLineAmounts(it).hasDiscount ? 20 : 0,
+        };
+    });
 
-    const itemsWithHeights = items.map((it, idx) => ({
-        item: it,
-        originalIndex: idx,
-        height: estimateItemHeight(it)
-    }));
+    const firstPagePad = showLetterheadHeader ? (14 + 12) : (28 * PX_PER_MM + 12);
+    const otherPagePad = 16 + 14;
+    const SAFETY = 10 + pageSlack;
+    const firstLimit = PAGE_BOX_PX - firstPagePad - SAFETY;
+    const otherLimit = PAGE_BOX_PX - otherPagePad - SAFETY;
 
-    const totalItemsHeight = itemsWithHeights.reduce((sum, it) => sum + it.height, 0) + (laborCost > 0 ? 25 : 0);
+    const H_FIRST_TOP   = measured?.firstTop   || (headerHeight + metaHeight);
+    const H_CONT_TOP    = measured?.contTop    || 80;
+    const H_THEAD       = (measured?.thead     || 28) + 4; // + table bottom margin
+    const H_LABOR       = measured?.labor      || 25;
+    const H_BOTTOM      = measured?.bottom     || bottomSectionHeight;
+    const H_CONT_FOOTER = measured?.contFooter || 30;
+
+    const sumRange = (arr, from, to) => { let t = 0; for (let k = from; k < to; k++) t += arr[k]; return t; };
 
     const pages = [];
+    let cur = null;
+    const openPage = () => {
+        const isFirstPage = pages.length === 0;
+        cur = { isFirstPage, isLastDocPage: false, items: [], hasTable: false, includeLabor: false, hasBottomSection: false,
+                used: isFirstPage ? H_FIRST_TOP : H_CONT_TOP, limit: isFirstPage ? firstLimit : otherLimit };
+    };
+    const closePage = () => { pages.push(cur); cur = null; };
+    const tableCost = () => (cur.hasTable ? 0 : H_THEAD);
+    const addPart = (part) => {
+        cur.used += tableCost() + part.h;
+        cur.hasTable = true;
+        cur.items.push(part);
+    };
 
-    if (totalItemsHeight <= availableP1Single) {
-        // Fits entirely on a single page!
-        pages.push({
-            pageIndex: 0,
-            isFirstPage: true,
-            isLastDocPage: true,
-            items: itemsWithHeights,
-            includeLabor: laborCost > 0,
-            hasBottomSection: true
-        });
-    } else {
-        // Multi-page document needed!
-        // Page 1 capacity for items (with continuation footer):
-        const availableP1Multi = PAGE_HEIGHT_LIMIT - (headerHeight + metaHeight + tableHeaderHeight + 35);
-        // Subsequent page capacity for items (with continuation header):
-        const availableSubsequent = PAGE_HEIGHT_LIMIT - 90 - 35;
-        // Capacity on the final page when it holds the bottom section:
-        const availableFinalWithBottom = PAGE_HEIGHT_LIMIT - (80 + tableHeaderHeight + bottomSectionHeight + 20);
+    openPage();
 
-        let curPageIndex = 0;
-        let curItems = [];
-        let curHeight = 0;
-        let isFirst = true;
-
-        for (let i = 0; i < itemsWithHeights.length; i++) {
-            const itObj = itemsWithHeights[i];
-            const maxForPage = isFirst ? availableP1Multi : availableSubsequent;
-
-            if (curItems.length > 0 && curHeight + itObj.height > maxForPage) {
-                pages.push({
-                    pageIndex: curPageIndex,
-                    isFirstPage: isFirst,
-                    isLastDocPage: false,
-                    items: curItems,
-                    includeLabor: false,
-                    hasBottomSection: false
-                });
-                curPageIndex++;
-                curItems = [itObj];
-                curHeight = itObj.height;
-                isFirst = false;
-            } else {
-                curItems.push(itObj);
-                curHeight += itObj.height;
-            }
-        }
-
-        // Now we have the last batch of items in curItems.
-        // Check if curItems + laborCost fits on this page along with the bottom section:
-        const topOverhead = isFirst ? (headerHeight + metaHeight) : 80;
-        const totalNeededOnPage = topOverhead + tableHeaderHeight + curHeight + (laborCost > 0 ? 25 : 0) + bottomSectionHeight;
-
-        if (totalNeededOnPage <= PAGE_HEIGHT_LIMIT) {
-            // All remaining items and the bottom section fit on this page!
-            pages.push({
-                pageIndex: curPageIndex,
-                isFirstPage: isFirst,
-                isLastDocPage: true,
-                items: curItems,
-                includeLabor: laborCost > 0,
-                hasBottomSection: true
+    itemMetrics.forEach(({ item, idx, head, lines, disc }) => {
+        const n = lines.length;
+        let from = 0;
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+            const space = cur.limit - H_CONT_FOOTER - cur.used - tableCost();
+            const restH = head + sumRange(lines, from, n) + disc;
+            const mkPart = (to, withDisc) => ({
+                item, originalIndex: idx, from, to,
+                isFirstPart: from === 0, isLastPart: to === n,
+                head, lines, disc,
+                h: head + sumRange(lines, from, to) + (withDisc ? disc : 0),
             });
-        } else {
-            // If curItems has more than 1 item, split so that the next page has items AND the bottom section.
-            // Keep this page as full as possible: carry over only the LAST item (not as many as fit),
-            // otherwise page 1 ends up with 1-2 items and a big blank gap.
-            const lastCandidate = curItems[curItems.length - 1];
-            if (curItems.length > 1 && lastCandidate && lastCandidate.height <= availableFinalWithBottom) {
-                const itemsForNext = [curItems.pop()];
-                curHeight -= lastCandidate.height;
-                pages.push({
-                    pageIndex: curPageIndex,
-                    isFirstPage: isFirst,
-                    isLastDocPage: false,
-                    items: curItems,
-                    includeLabor: false,
-                    hasBottomSection: false
-                });
-                pages.push({
-                    pageIndex: curPageIndex + 1,
-                    isFirstPage: false,
-                    isLastDocPage: true,
-                    items: itemsForNext,
-                    includeLabor: laborCost > 0,
-                    hasBottomSection: true
-                });
-            } else {
-                // If curItems only had 1 huge item, put it on this page and bottom section on next
-                pages.push({
-                    pageIndex: curPageIndex,
-                    isFirstPage: isFirst,
-                    isLastDocPage: false,
-                    items: curItems,
-                    includeLabor: laborCost > 0,
-                    hasBottomSection: false
-                });
-                pages.push({
-                    pageIndex: curPageIndex + 1,
-                    isFirstPage: false,
-                    isLastDocPage: true,
-                    items: [],
-                    includeLabor: false,
-                    hasBottomSection: true
-                });
+
+            if (restH <= space) {
+                addPart(mkPart(n, true));
+                break;
             }
+
+            // Does not fit: try to continue a long description on the next page
+            let to = from;
+            let h = head;
+            while (to < n && h + lines[to] <= space) { h += lines[to]; to++; }
+            to = Math.min(to, n - 2);                   // leave at least 2 lines for the next page
+            const canSplit = n >= 4 && to - from >= 2;  // and keep at least 2 lines on this page
+
+            if (canSplit) {
+                addPart(mkPart(to, false));
+                closePage();
+                openPage();
+                from = to;
+                continue;
+            }
+
+            if (!cur.hasTable) {
+                // Already on an empty page and it still cannot be split: place it as it is
+                addPart(mkPart(n, true));
+                break;
+            }
+
+            // Move the whole (rest of the) item to the next page
+            closePage();
+            openPage();
         }
+    });
+
+    // Labor charge row
+    if (laborCost > 0) {
+        const space = cur.limit - H_CONT_FOOTER - cur.used - tableCost();
+        if (H_LABOR > space && cur.hasTable) { closePage(); openPage(); }
+        cur.used += tableCost() + H_LABOR;
+        cur.hasTable = true;
+        cur.includeLabor = true;
+    }
+
+    // Totals, remarks, terms and signatures go after the last row
+    if (cur.used + H_BOTTOM <= cur.limit) {
+        cur.hasBottomSection = true;
+        cur.isLastDocPage = true;
+        closePage();
+    } else {
+        // Carry the last row over with the totals so they are not alone on the last page,
+        // but only if that row is small enough to fit there.
+        const last = cur.items[cur.items.length - 1];
+        const carryLabor = cur.includeLabor;
+        const nextNeeds = H_CONT_TOP + H_THEAD + (last ? last.h : 0) + (carryLabor ? H_LABOR : 0) + H_BOTTOM;
+        const laborH = carryLabor ? H_LABOR : 0;
+        // Option B: last row is a long description - keep most of it here, carry only its last 2 lines
+        const tailFrom = last ? last.to - 2 : 0;
+        const tail = last && last.to - last.from >= 4 ? {
+            ...last, from: tailFrom, isFirstPart: false,
+            h: last.head + sumRange(last.lines, tailFrom, last.to) + (last.isLastPart ? last.disc : 0),
+        } : null;
+        const carry = (keepPart, movePart) => {
+            if (keepPart) cur.items[cur.items.length - 1] = keepPart; else cur.items.pop();
+            cur.includeLabor = false;
+            closePage();
+            openPage();
+            addPart(movePart);
+            if (carryLabor) { cur.used += H_LABOR; cur.includeLabor = true; }
+        };
+        if (cur.items.length > 1 && last && nextNeeds <= otherLimit) {
+            carry(null, last);
+        } else if (tail && H_CONT_TOP + H_THEAD + tail.h + laborH + H_BOTTOM <= otherLimit) {
+            carry({ ...last, to: tailFrom, isLastPart: false, h: last.head + sumRange(last.lines, last.from, tailFrom) }, tail);
+        } else {
+            closePage();
+            openPage();
+        }
+        cur.hasBottomSection = true;
+        cur.isLastDocPage = true;
+        closePage();
     }
 
     const hasPhotoPage = showPhotosInPrint && allPhotos.length > 0;
     const totalPrintedPages = pages.length + (hasPhotoPage ? 1 : 0);
+
+    // Measure the hidden copy after every render (cheap; only updates state when a height really changed)
+    useLayoutEffect(() => {
+        const root = measureRef.current;
+        if (!root) return undefined;
+        const run = () => {
+            const w = root.offsetWidth;
+            if (!w) return; // not displayed (e.g. inside a hidden container) - keep estimates
+            const scale = root.getBoundingClientRect().width / w || 1; // ignore CSS zoom/scale of preview modals
+            const H = (el) => (el ? el.getBoundingClientRect().height / scale : 0);
+            const q = (sel) => root.querySelector(sel);
+            const firstTop = H(q('[data-m="firstTop"]'));
+            if (!firstTop) return;
+            const itemsM = Array.from(root.querySelectorAll('tbody[data-m-item]')).map((tb) => {
+                const lines = Array.from(tb.querySelectorAll('[data-desc-line]')).map(H);
+                const disc = H(tb.querySelector('tr[data-m-disc]'));
+                const total = H(tb);
+                return { head: Math.max(0, total - disc - lines.reduce((a, b) => a + b, 0)), lines, disc };
+            });
+            const next = {
+                firstTop,
+                contTop: H(q('[data-m="contTop"]')),
+                thead: H(q('thead')),
+                labor: H(q('tbody[data-m="labor"]')),
+                bottom: H(q('[data-m="bottom"]')),
+                contFooter: H(q('[data-m="contFooter"]')),
+                items: itemsM,
+            };
+            const key = JSON.stringify(next, (k, v) => (typeof v === 'number' ? Math.round(v * 2) / 2 : v));
+            if (key !== measureKeyRef.current) {
+                measureKeyRef.current = key;
+                setMeasured(next);
+            }
+        };
+        run();
+        let ro = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            ro = new ResizeObserver(() => run()); // logo / signature images and fonts finishing loading
+            ro.observe(root);
+        }
+        try { window.document?.fonts?.ready?.then(run).catch(() => {}); } catch (_) { /* ignore */ }
+        return () => { if (ro) ro.disconnect(); };
+    });
+
+    // Start fresh when the document or layout options change
+    useEffect(() => { setPageSlack(0); }, [doc?._id, lang, showLetterheadHeader]);
+
+    // Safety net: if any rendered page is still taller than A4, add a little spare room and split again
+    useLayoutEffect(() => {
+        const els = pageEls.current.slice(0, pages.length).filter(Boolean);
+        if (!els.length) return;
+        const overflow = els.some((el) => el.offsetHeight > 0 && el.offsetHeight > PAGE_BOX_PX + 3);
+        if (overflow && pageSlack < 300) setPageSlack((v) => v + 20);
+    });
 
     /* ── Sub-component Render Helpers ── */
     const renderOfficialHeader = () => (
@@ -594,17 +689,16 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         </div>
     );
 
-    const renderItemRow = (item, originalIdx) => {
-        const qty        = Number(item.quantity) || 1;
-        const rate       = Number(item.unitPrice || item.rate || 0);
-        const grossAmt   = qty * rate;
-        const isTradeIn  = rate < 0 || grossAmt < 0;
-        const discRate   = isTradeIn ? 0 : Number(item.discount  || 0);
-        const discAmt    = isTradeIn ? 0 : (discRate > 0
-            ? discRate * qty
-            : Number(item.discountAmount || item.lineDiscount ||
-                (item.discountPercent ? (grossAmt * item.discountPercent / 100) : 0)));
-        const effDiscRate = discRate > 0 ? discRate : (qty > 0 ? +(discAmt / qty).toFixed(2) : 0);
+    // part: which slice of a long description to show on this page ({ from, to, isFirstPart, isLastPart })
+    const renderItemRow = (item, originalIdx, part = null) => {
+        const { qty, rate, grossAmt, isTradeIn, discAmt, effDiscRate } = getLineAmounts(item);
+        const allLines   = getDescLines(item);
+        const pFrom      = part ? part.from : 0;
+        const pTo        = part ? part.to : allLines.length;
+        const isFirstPart = part ? part.isFirstPart : true;
+        const isLastPart  = part ? part.isLastPart : true;
+        const descLines  = allLines.slice(pFrom, pTo);
+        const contdLabel = lang === 'si' ? '(ඉතිරිය)' : lang === 'ta' ? '(தொடர்ச்சி)' : '(contd.)';
 
         const mainName = item.productName || item.description || 'Line Item';
         const sinhalaName = item.productTranslation || item.sinhalaName || '';
@@ -614,15 +708,16 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         const subtitle = lang === 'si'
             ? (sinhalaName && mainName !== sinhalaName ? mainName : '')
             : (sinhalaName && sinhalaName !== mainName ? sinhalaName : '');
-        const descExtra = item.description && item.description !== mainName && item.description !== sinhalaName ? item.description : '';
-
         return (
-            <React.Fragment key={originalIdx}>
+            <React.Fragment key={`${originalIdx}-${pFrom}`}>
                 <tr style={{ verticalAlign: 'top', background: 'transparent' }}>
                     <td style={{ padding: '6px 4px 2px 0', lineHeight: 1.45, background: 'transparent', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                         <div style={{ fontWeight: 500, color: '#0f172a', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                             <span>{title}</span>
-                            {isTradeIn && (
+                            {!isFirstPart && (
+                                <span style={{ color: '#64748b', fontWeight: 500, fontSize: 11, marginLeft: 6 }}>{contdLabel}</span>
+                            )}
+                            {isFirstPart && isTradeIn && (
                                 <span style={{ 
                                     color: '#dc2626', 
                                     fontWeight: 600, 
@@ -635,7 +730,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                                     Trade-in (-)
                                 </span>
                             )}
-                            {subtitle && (
+                            {isFirstPart && subtitle && (
                                 <span style={{ 
                                     color: lang === 'si' ? '#475569' : '#047857', 
                                     fontWeight: 500, 
@@ -647,18 +742,20 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                                 </span>
                             )}
                         </div>
-                        {descExtra && (
+                        {descLines.length > 0 && (
                             <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', fontSize: 11.5, color: '#475569', marginTop: 1 }}>
-                                {descExtra}
+                                {descLines.map((ln, li) => (
+                                    <div key={li} data-desc-line="1">{ln === '' ? '\u00a0' : ln}</div>
+                                ))}
                             </div>
                         )}
                     </td>
-                    <td style={{ padding: '6px 8px 2px', textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: isTradeIn ? '#dc2626' : '#1e293b', fontWeight: isTradeIn ? 600 : 400, background: 'transparent', width: 95, whiteSpace: 'nowrap' }}>{fmt(rate)}</td>
-                    <td style={{ padding: '6px 8px 2px', textAlign: 'center', fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: '#1e293b', background: 'transparent', width: 55, whiteSpace: 'nowrap' }}>{qty}</td>
-                    <td style={{ padding: '6px 0   2px 8px', textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: isTradeIn ? '#dc2626' : '#1e293b', fontWeight: isTradeIn ? 600 : 400, background: 'transparent', width: 105, whiteSpace: 'nowrap' }}>{fmt(grossAmt)}</td>
+                    <td style={{ padding: '6px 8px 2px', textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: isTradeIn ? '#dc2626' : '#1e293b', fontWeight: isTradeIn ? 600 : 400, background: 'transparent', width: 95, whiteSpace: 'nowrap' }}>{isFirstPart ? fmt(rate) : ''}</td>
+                    <td style={{ padding: '6px 8px 2px', textAlign: 'center', fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: '#1e293b', background: 'transparent', width: 55, whiteSpace: 'nowrap' }}>{isFirstPart ? qty : ''}</td>
+                    <td style={{ padding: '6px 0   2px 8px', textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 12, color: isTradeIn ? '#dc2626' : '#1e293b', fontWeight: isTradeIn ? 600 : 400, background: 'transparent', width: 105, whiteSpace: 'nowrap' }}>{isFirstPart ? fmt(grossAmt) : ''}</td>
                 </tr>
-                {(discAmt > 0 || effDiscRate > 0) && (
-                    <tr style={{ color: '#dc2626', background: 'transparent' }}>
+                {isLastPart && (discAmt > 0 || effDiscRate > 0) && (
+                    <tr data-m-disc="1" style={{ color: '#dc2626', background: 'transparent' }}>
                         <td style={{ paddingBottom: 6, paddingRight: 4, color: '#dc2626', fontSize: 11.5, fontWeight: 500, background: 'transparent', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>Discount</td>
                         <td style={{ textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', padding: '0 8px 6px', color: '#dc2626', fontSize: 11.5, background: 'transparent', width: 95, whiteSpace: 'nowrap' }}>-{fmt(effDiscRate)}</td>
                         <td style={{ textAlign: 'center', fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', padding: '0 8px 6px', color: '#dc2626', fontSize: 11.5, background: 'transparent', width: 55, whiteSpace: 'nowrap' }}>{qty}</td>
@@ -676,6 +773,45 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
             <td style={{ padding: '6px 8px 2px', textAlign: 'center', fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', color: '#1e293b', background: 'transparent', width: 55, whiteSpace: 'nowrap' }}>1</td>
             <td style={{ padding: '6px 0   2px 8px', textAlign: 'right',  fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', color: '#1e293b', background: 'transparent', width: 105, whiteSpace: 'nowrap' }}>{fmt(laborCost)}</td>
         </tr>
+    );
+
+    const renderItemsTable = (bodies) => (
+        <table className="no-zebra print-table" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5, marginBottom: 4, background: "transparent" }}>
+            <colgroup>
+                <col style={{ width: "auto" }} />
+                <col style={{ width: 95 }} />
+                <col style={{ width: 55 }} />
+                <col style={{ width: 105 }} />
+            </colgroup>
+            <thead>
+                <tr style={{ background: "transparent", borderBottom: "1.5px solid #cbd5e1" }}>
+                    <th style={{ padding: "6px 4px 6px 0", textAlign: "left", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, color: "#334155", background: "transparent" }}>
+                        {t.description || "DESCRIPTION"}
+                    </th>
+                    <th style={{ padding: "6px 8px", textAlign: "right", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 95, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
+                        {t.rate || "RATE"}
+                    </th>
+                    <th style={{ padding: "6px 8px", textAlign: "center", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 55, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
+                        {t.qty || "QTY"}
+                    </th>
+                    <th style={{ padding: "6px 0 6px 8px", textAlign: "right", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 105, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
+                        {t.amount || "AMOUNT"}
+                    </th>
+                </tr>
+            </thead>
+            {bodies}
+        </table>
+    );
+
+    const renderContinuationFooter = (pageNumber, totalPagesCount) => (
+        <div style={{ borderTop: "1px dashed #cbd5e1", paddingTop: 6, marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, color: "#64748b" }}>
+            <span style={{ fontStyle: "italic", fontWeight: 500 }}>
+                {lang === "si" ? "ඊළඟ පිටුවේ අඛණ්ඩව..." : lang === "ta" ? "அடுத்த பக்கத்தில் தொடர்கிறது..." : "Continued on next page..."}
+            </span>
+            <span style={{ fontWeight: 600, color: "#334155" }}>
+                Page {pageNumber} of {totalPagesCount}
+            </span>
+        </div>
     );
 
     const renderSubtotalsAndRemarks = () => (
@@ -1201,6 +1337,38 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
             {/* ══════════════════════════════════════════════════
                 PRINTABLE ROOT AREA (Multi-Page Supported)
             ══════════════════════════════════════════════════ */}
+            {/* Hidden copy used only to measure real heights for page splitting (never printed) */}
+            <div className="no-print" aria-hidden="true" style={{ height: 0, overflow: 'hidden', position: 'relative', pointerEvents: 'none' }}>
+                <div
+                    ref={measureRef}
+                    style={{ visibility: 'hidden', width: '100%', maxWidth: 'calc(210mm - 0.5in)', minWidth: 760, padding: '0 18px', boxSizing: 'border-box' }}
+                >
+                    <div data-m="firstTop" style={{ display: 'flow-root' }}>
+                        {showLetterheadHeader && renderOfficialHeader()}
+                        {renderCustomerAndDocMeta(1, 2)}
+                    </div>
+                    <div data-m="contTop" style={{ display: 'flow-root' }}>
+                        {renderContinuationHeader(2, 2)}
+                    </div>
+                    {renderItemsTable(
+                        <>
+                            {items.map((it, idx) => (
+                                <tbody key={idx} data-m-item={idx}>{renderItemRow(it, idx)}</tbody>
+                            ))}
+                            {laborCost > 0 && <tbody data-m="labor">{renderLaborRow()}</tbody>}
+                        </>
+                    )}
+                    <div data-m="bottom" style={{ display: 'flow-root' }}>
+                        {renderSubtotalsAndRemarks()}
+                        {renderTermsAndConditions()}
+                        {renderFooterSignaturesAndQR(2, 2)}
+                    </div>
+                    <div data-m="contFooter" style={{ display: 'flow-root' }}>
+                        {renderContinuationFooter(1, 2)}
+                    </div>
+                </div>
+            </div>
+
             <div ref={ref} className="print-root-container">
 
                 {/* ──────────────────────────────────────────────
@@ -1209,6 +1377,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 {pages.map((p, pageIdx) => (
                     <div 
                         key={pageIdx}
+                        ref={(el) => { pageEls.current[pageIdx] = el; }}
                         className="print-page print-container" 
                         style={{ 
                             background: "#fff", 
@@ -1238,35 +1407,11 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                             {p.isFirstPage && renderCustomerAndDocMeta(pageIdx + 1, totalPrintedPages)}
 
                             {/* 3. Items Table if this page has items */}
-                            {p.items.length > 0 && (
-                                <table className="no-zebra print-table" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5, marginBottom: 4, background: "transparent" }}>
-                                    <colgroup>
-                                        <col style={{ width: "auto" }} />
-                                        <col style={{ width: 95 }} />
-                                        <col style={{ width: 55 }} />
-                                        <col style={{ width: 105 }} />
-                                    </colgroup>
-                                    <thead>
-                                        <tr style={{ background: "transparent", borderBottom: "1.5px solid #cbd5e1" }}>
-                                            <th style={{ padding: "6px 4px 6px 0", textAlign: "left", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, color: "#334155", background: "transparent" }}>
-                                                {t.description || "DESCRIPTION"}
-                                            </th>
-                                            <th style={{ padding: "6px 8px", textAlign: "right", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 95, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
-                                                {t.rate || "RATE"}
-                                            </th>
-                                            <th style={{ padding: "6px 8px", textAlign: "center", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 55, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
-                                                {t.qty || "QTY"}
-                                            </th>
-                                            <th style={{ padding: "6px 0 6px 8px", textAlign: "right", fontWeight: 600, fontSize: 11.5, textTransform: "uppercase", letterSpacing: 0.4, width: 105, color: "#334155", background: "transparent", whiteSpace: "nowrap" }}>
-                                                {t.amount || "AMOUNT"}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody style={{ background: "transparent" }}>
-                                        {p.items.map(({ item, originalIndex }) => renderItemRow(item, originalIndex))}
-                                        {p.includeLabor && laborCost > 0 && renderLaborRow()}
-                                    </tbody>
-                                </table>
+                            {(p.items.length > 0 || p.includeLabor) && renderItemsTable(
+                                <tbody style={{ background: "transparent" }}>
+                                    {p.items.map((part) => renderItemRow(part.item, part.originalIndex, part))}
+                                    {p.includeLabor && laborCost > 0 && renderLaborRow()}
+                                </tbody>
                             )}
 
                             {/* 4. Bottom Section (Totals + Terms + Signatures & Seal immediately following details) */}
@@ -1280,16 +1425,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                         </div>
 
                         {/* Continuation footer only for intermediate pages */}
-                        {!p.hasBottomSection && (
-                            <div style={{ borderTop: "1px dashed #cbd5e1", paddingTop: 6, marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, color: "#64748b" }}>
-                                <span style={{ fontStyle: "italic", fontWeight: 500 }}>
-                                    {lang === "si" ? "ඊළඟ පිටුවේ අඛණ්ඩව..." : lang === "ta" ? "அடுத்த பக்கத்தில் தொடர்கிறது..." : "Continued on next page..."}
-                                </span>
-                                <span style={{ fontWeight: 600, color: "#334155" }}>
-                                    Page {pageIdx + 1} of {totalPrintedPages}
-                                </span>
-                            </div>
-                        )}
+                        {!p.hasBottomSection && renderContinuationFooter(pageIdx + 1, totalPrintedPages)}
                     </div>
                 ))}
                 {/* ──────────────────────────────────────────────

@@ -203,7 +203,9 @@ export default function PaymentDetailPage() {
                                             <tr>
                                                 <th className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Document</th>
                                                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                                                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Doc Total</th>
                                                 <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Amount</th>
+                                                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Balance Due</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100">
@@ -214,7 +216,9 @@ export default function PaymentDetailPage() {
                                                             className="text-primary-600 hover:underline">{a.documentNumber}</button>
                                                     </td>
                                                     <td className="px-4 py-3 text-sm capitalize text-gray-600">{a.documentType}</td>
+                                                    <td className="px-4 py-3 text-right text-sm text-gray-600">{a.docTotal !== undefined ? fmt(a.docTotal) : '—'}</td>
                                                     <td className="px-4 py-3 text-right text-sm font-semibold">{fmt(a.amount)}</td>
+                                                    <td className="px-4 py-3 text-right text-sm font-semibold text-red-600">{a.balanceDue !== undefined ? fmt(a.balanceDue) : '—'}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -230,6 +234,9 @@ export default function PaymentDetailPage() {
                                                     {a.documentNumber}
                                                 </button>
                                                 <p className="text-xs text-gray-500 capitalize mt-0.5">{a.documentType}</p>
+                                                {a.balanceDue !== undefined && (
+                                                    <p className="text-xs text-red-600 font-semibold mt-0.5">Balance Due: {fmt(a.balanceDue)}</p>
+                                                )}
                                             </div>
                                             <span className="text-sm font-bold text-gray-800 flex-shrink-0">{fmt(a.amount)}</span>
                                         </div>
@@ -255,6 +262,12 @@ export default function PaymentDetailPage() {
                                     <span className="text-gray-500">Unallocated</span>
                                     <span className="font-medium">{fmt(p.unallocatedAmount)}</span>
                                 </div>
+                                {p.totalBalanceDue !== undefined && (
+                                    <div className="flex justify-between pt-2 border-t border-gray-100">
+                                        <span className="text-gray-700 font-semibold">Balance Due</span>
+                                        <span className="font-bold text-red-600">{fmt(p.totalBalanceDue)}</span>
+                                    </div>
+                                )}
                                 {p.unallocatedAmount > 0 && (
                                     <p className="text-xs text-gray-400 pt-1">Available as credit for future applications.</p>
                                 )}

@@ -1,6 +1,30 @@
 import Invoice from '../models/Invoice.js';
 import Quotation from '../models/Quotation.js';
 import Bill from '../models/Bill.js';
+import Payment from '../models/Payment.js';
+
+/**
+ * Amount paid on a document by payments recorded AFTER this one (not cancelled).
+ * The receipt must show the balance left right after THIS payment, not today's
+ * balance, otherwise older receipts show 0.00 once later payments settle the document.
+ */
+async function laterPaidOnDocument(payment, alloc) {
+    if (!alloc?.documentId || !payment?._id || !payment?.createdAt) return 0;
+    if (payment.status === 'cancelled') return 0;
+    const later = await Payment.find({
+        _id: { $ne: payment._id },
+        status: { $ne: 'cancelled' },
+        createdAt: { $gt: payment.createdAt },
+        'allocations.documentId': alloc.documentId,
+    }).select('allocations').lean();
+    let sum = 0;
+    for (const p of later) {
+        for (const a of (p.allocations || [])) {
+            if (a?.documentId && String(a.documentId) === String(alloc.documentId)) sum += Number(a.amount || 0);
+        }
+    }
+    return sum;
+}
 
 /**
  * Enriches a Payment object with linked document totals and remaining balance dues.
@@ -36,6 +60,11 @@ export async function enrichPaymentWithDocumentDetails(payment) {
                     );
                     alloc.vehicleNo = inv.vehicleNo || '';
                     if (!payment.vehicleNo && inv.vehicleNo) payment.vehicleNo = inv.vehicleNo;
+                    // Balance as it stood right after this payment
+                    const laterPaid = await laterPaidOnDocument(payment, alloc);
+                    if (laterPaid > 0) {
+                        alloc.balanceDue = Math.min(alloc.docTotal || Infinity, +(alloc.balanceDue + laterPaid).toFixed(2));
+                    }
                     totalDocAmount += alloc.docTotal;
                     totalBalanceDue += alloc.balanceDue;
                     hasDocBalance = true;
@@ -56,6 +85,11 @@ export async function enrichPaymentWithDocumentDetails(payment) {
                     );
                     alloc.vehicleNo = quote.vehicleNo || '';
                     if (!payment.vehicleNo && quote.vehicleNo) payment.vehicleNo = quote.vehicleNo;
+                    // Balance as it stood right after this payment
+                    const laterPaid = await laterPaidOnDocument(payment, alloc);
+                    if (laterPaid > 0) {
+                        alloc.balanceDue = Math.min(alloc.docTotal || Infinity, +(alloc.balanceDue + laterPaid).toFixed(2));
+                    }
                     totalDocAmount += alloc.docTotal;
                     totalBalanceDue += alloc.balanceDue;
                     hasDocBalance = true;
@@ -74,6 +108,11 @@ export async function enrichPaymentWithDocumentDetails(payment) {
                             ? bill.balanceDue
                             : Math.max(0, alloc.docTotal - (bill.amountPaid || 0))
                     );
+                    // Balance as it stood right after this payment
+                    const laterPaid = await laterPaidOnDocument(payment, alloc);
+                    if (laterPaid > 0) {
+                        alloc.balanceDue = Math.min(alloc.docTotal || Infinity, +(alloc.balanceDue + laterPaid).toFixed(2));
+                    }
                     totalDocAmount += alloc.docTotal;
                     totalBalanceDue += alloc.balanceDue;
                     hasDocBalance = true;
