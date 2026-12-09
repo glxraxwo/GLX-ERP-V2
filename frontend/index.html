@@ -4,7 +4,26 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/jpeg" href="/logo.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Always check the server for a new version of this page after a deploy -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <title>GLX Industries</title>
+    <script>
+      // If a JS/CSS file of the app is missing (an old copy of this page after a deploy),
+      // reload once so the browser fetches the new version instead of showing a blank screen.
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+        if (!/\/assets\//.test(t.src || t.href || '')) return;
+        try {
+          var k = 'glx-update-reload-at', last = Number(sessionStorage.getItem(k) || 0);
+          if (Date.now() - last < 20000) return;
+          sessionStorage.setItem(k, String(Date.now()));
+        } catch (err) {}
+        location.reload();
+      }, true);
+    </script>
     <!-- Google Fonts for Sinhala & Tamil Unicode Support -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

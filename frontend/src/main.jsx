@@ -1,5 +1,7 @@
 // Must stay the first import: logs out if the ERP was closed, before the saved login is loaded.
 import './utils/sessionGuard';
+// Reloads stale tabs after a deploy so an old cached version never crashes.
+import './utils/updateGuard.jsx';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';

@@ -539,12 +539,33 @@ const candidateDistPaths = [
 const frontendDistPath = candidateDistPaths.find(p => fs.existsSync(p));
 
 if (frontendDistPath) {
-    app.use(express.static(frontendDistPath));
+    // index.html must never be cached (so a deploy is picked up at once);
+    // hashed files in /assets never change, so they can be cached for a year.
+    const noCache = (res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    };
+    app.use(express.static(frontendDistPath, {
+        setHeaders: (res, filePath) => {
+            if (filePath.endsWith('.html')) {
+                noCache(res);
+            } else if (/[\\/]assets[\\/]/.test(filePath)) {
+                res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            }
+        },
+    }));
     app.get('/*splat', (req, res, next) => {
         // Skip for API routes and uploads so they can reach notFound/errorHandler
         if (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/uploads')) {
             return next();
         }
+        // A missing JS/CSS file (old version after a deploy) must be a 404, not index.html,
+        // so the browser reports the error and the app reloads itself onto the new version.
+        if (req.originalUrl.startsWith('/assets/')) {
+            return res.status(404).end();
+        }
+        noCache(res);
         res.sendFile(path.join(frontendDistPath, 'index.html'));
     });
 } else {
