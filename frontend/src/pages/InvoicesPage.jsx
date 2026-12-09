@@ -20,6 +20,7 @@ import QuotationsPage from './QuotationsPage';
 import api from '../api/axios';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
 import PrintableInvoice from '../components/print/PrintableInvoice';
+import Modal from '../components/ui/Modal';
 import { invoicesApi } from '../features/invoices/invoicesApi';
 import { useSettings } from '../features/settings/useSettings';
 import { exportElementToPDF, printElementAsPDF, buildDocumentFileName } from '../utils/dataExport';
@@ -120,6 +121,69 @@ export default function InvoicesPage() {
             setExportInvoice(null);
             setExportingId(null);
         }
+    };
+
+    // Click-to-preview modal (same view as quotations/estimates)
+    const previewRef = useRef();
+    const [previewInvoice, setPreviewInvoice] = useState(null);
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+    const [previewLoading, setPreviewLoading] = useState(false);
+    const [previewIncludeHeader, setPreviewIncludeHeader] = useState(true);
+    const [useSinhalaLanguage, setUseSinhalaLanguage] = useState(false);
+
+    const openInvoicePreview = async (row) => {
+        setPreviewInvoice(row);
+        setIsPreviewOpen(true);
+        setPreviewLoading(true);
+        try {
+            // List rows may not carry every field the print layout needs, so load the full invoice
+            const res = await invoicesApi.getById(row._id);
+            if (res?.data) setPreviewInvoice((cur) => (cur && cur._id === row._id ? res.data : cur));
+        } catch (err) {
+            console.error('Invoice preview load error:', err);
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
+
+    const closeInvoicePreview = () => {
+        setIsPreviewOpen(false);
+        setPreviewInvoice(null);
+    };
+
+    const getInvoiceFileName = (inv, suffix = '') => {
+        const custName = inv.customerSnapshot?.name || inv.customer?.companyName || inv.customerId?.companyName || inv.customerName || '';
+        const docType = isProformaInvoice(inv) ? 'proforma_invoice' : 'invoice';
+        return buildDocumentFileName(docType, inv.invoiceNumber, custName, suffix);
+    };
+
+    const openPayModal = (r) => {
+        setSelectedPayInvoice(r);
+        setPayAmount(r.balanceDue || '');
+        setPayMethod('cash');
+        setPayBankAccountId('');
+        setPayReference('');
+        const isPhone = (val) => val && typeof val === 'string' && /^[0-9+() -]{7,15}$/.test(val.trim());
+        const phone = (isPhone(r.customerPhone) && r.customerPhone.trim()) ||
+            (isPhone(r.whatsappNum) && r.whatsappNum.trim()) ||
+            (isPhone(r.customerId?.primaryContact?.mobile) && r.customerId.primaryContact.mobile.trim()) ||
+            (isPhone(r.customerId?.primaryContact?.phone) && r.customerId.primaryContact.phone.trim()) ||
+            (isPhone(r.customerId?.whatsappNumber) && r.customerId.whatsappNumber.trim()) ||
+            (isPhone(r.customerId?.phone) && r.customerId.phone.trim()) ||
+            (isPhone(r.customerSnapshot?.mobile) && r.customerSnapshot.mobile.trim()) ||
+            (isPhone(r.customerSnapshot?.phone) && r.customerSnapshot.phone.trim()) ||
+            (isPhone(r.customerSnapshot?.whatsappNum) && r.customerSnapshot.whatsappNum.trim()) ||
+            (isPhone(r.customerSnapshot?.contactName) && r.customerSnapshot.contactName.trim()) || '';
+        setPayCustomerPhone(phone);
+        setSendPaySms(true);
+    };
+
+    const openConvertModal = (r) => {
+        setSelectedConvertInvoice(r);
+        setConvertStep('choose');
+        setConvertYard('');
+        setConvertDetails('');
+        setConvertAdvance('');
     };
 
     const [filters, setFilters] = useState({
@@ -402,26 +466,7 @@ export default function InvoicesPage() {
                 <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
                     {r.paymentStatus !== 'paid' && r.balanceDue > 0 && (
                         <button
-                            onClick={() => {
-                                setSelectedPayInvoice(r);
-                                setPayAmount(r.balanceDue || '');
-                                setPayMethod('cash');
-                                setPayBankAccountId('');
-                                setPayReference('');
-                                const isPhone = (val) => val && typeof val === 'string' && /^[0-9+() -]{7,15}$/.test(val.trim());
-                                const phone = (isPhone(r.customerPhone) && r.customerPhone.trim()) ||
-                                    (isPhone(r.whatsappNum) && r.whatsappNum.trim()) ||
-                                    (isPhone(r.customerId?.primaryContact?.mobile) && r.customerId.primaryContact.mobile.trim()) ||
-                                    (isPhone(r.customerId?.primaryContact?.phone) && r.customerId.primaryContact.phone.trim()) ||
-                                    (isPhone(r.customerId?.whatsappNumber) && r.customerId.whatsappNumber.trim()) ||
-                                    (isPhone(r.customerId?.phone) && r.customerId.phone.trim()) ||
-                                    (isPhone(r.customerSnapshot?.mobile) && r.customerSnapshot.mobile.trim()) ||
-                                    (isPhone(r.customerSnapshot?.phone) && r.customerSnapshot.phone.trim()) ||
-                                    (isPhone(r.customerSnapshot?.whatsappNum) && r.customerSnapshot.whatsappNum.trim()) ||
-                                    (isPhone(r.customerSnapshot?.contactName) && r.customerSnapshot.contactName.trim()) || '';
-                                setPayCustomerPhone(phone);
-                                setSendPaySms(true);
-                            }}
+                            onClick={() => openPayModal(r)}
                             className="px-2 py-1 text-xs font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition flex items-center gap-1 shadow-xs"
                             title="Record Payment / Mark Paid"
                         >
@@ -429,13 +474,7 @@ export default function InvoicesPage() {
                         </button>
                     )}
                     <button
-                        onClick={() => {
-                            setSelectedConvertInvoice(r);
-                            setConvertStep('choose');
-                            setConvertYard('');
-                            setConvertDetails('');
-                            setConvertAdvance('');
-                        }}
+                        onClick={() => openConvertModal(r)}
                         className="px-2 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition flex items-center gap-1 border border-indigo-200"
                         title="Convert Invoice"
                     >
@@ -479,8 +518,9 @@ export default function InvoicesPage() {
                     >
                         <Printer size={16} />
                     </button>
-                    <button onClick={() => navigate(`/invoices/${r._id}`)}
-                        className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded">
+                    <button onClick={() => openInvoicePreview(r)}
+                        className="p-1.5 text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded"
+                        title="View Document (Preview)">
                         <Eye size={16} />
                     </button>
                 </div>
@@ -720,7 +760,7 @@ export default function InvoicesPage() {
                                 </Button>} />
                         ) : (
                             <>
-                                <Table columns={columns} data={invoices} onRowClick={(r) => navigate(`/invoices/${r._id}`)} />
+                                <Table columns={columns} data={invoices} onRowClick={(r) => openInvoicePreview(r)} />
                                 <Pagination page={filters.page} totalPages={totalPages} total={total}
                                     onPageChange={(p) => setFilters((f) => ({ ...f, page: p }))} />
                             </>
@@ -1050,6 +1090,180 @@ export default function InvoicesPage() {
                 onClose={() => setSelectedLogDoc(null)}
                 document={selectedLogDoc}
             />
+
+            {/* A4 Print Preview Modal (same view as quotations / estimates) */}
+            <Modal
+                isOpen={isPreviewOpen}
+                onClose={closeInvoicePreview}
+                title={`${isProformaInvoice(previewInvoice) ? 'Proforma Invoice' : 'Invoice'} ${previewInvoice?.invoiceNumber || ''} Printable View & QR Code`}
+                size="xl"
+            >
+                {previewInvoice && (
+                    <div className="p-3 sm:p-6 space-y-6">
+                        {/* Language & Header Controls */}
+                        <div className="flex items-center justify-between bg-gray-50 dark:bg-[#111F33] p-3 rounded-xl border border-gray-200 dark:border-slate-800 flex-wrap gap-3">
+                            <div className="flex items-center rounded-lg border border-gray-300 bg-white p-0.5 text-xs font-semibold shadow-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewIncludeHeader(true)}
+                                    className={`px-3 py-1 rounded-md transition-all flex items-center gap-1 ${previewIncludeHeader ? 'bg-blue-600 text-white font-bold shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                    title="Print / Download with company letterhead header"
+                                >
+                                    With Header
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewIncludeHeader(false)}
+                                    className={`px-3 py-1 rounded-md transition-all flex items-center gap-1 ${!previewIncludeHeader ? 'bg-amber-600 text-white font-bold shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                    title="Print / Download without header (For pre-printed letterhead paper)"
+                                >
+                                    Without Header
+                                </button>
+                            </div>
+
+                            <label className="flex items-center space-x-2 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-xs">
+                                <input
+                                    type="checkbox"
+                                    checked={useSinhalaLanguage}
+                                    onChange={(e) => setUseSinhalaLanguage(e.target.checked)}
+                                    className="rounded text-primary-600 border-gray-300 w-4 h-4"
+                                />
+                                <span className="font-semibold text-gray-700">Show in Sinhala / සිංහලෙන් පෙන්වන්න</span>
+                            </label>
+                        </div>
+
+                        <div className="relative max-h-[75vh] overflow-y-auto p-2 bg-gray-100 rounded-xl">
+                            {previewLoading && (
+                                <div className="absolute top-2 right-3 z-10 text-[11px] font-semibold text-gray-500 bg-white/90 border border-gray-200 rounded-md px-2 py-0.5">
+                                    Loading full invoice...
+                                </div>
+                            )}
+                            <PrintableInvoice
+                                ref={previewRef}
+                                companyInfo={settings}
+                                invoice={previewInvoice}
+                                hideLetterheadHeader={!previewIncludeHeader}
+                                useSinhalaLanguage={useSinhalaLanguage}
+                            />
+                        </div>
+
+                        {/* Action Toolbar */}
+                        <div className="flex items-center justify-between pt-4 border-t border-gray-100 gap-3 flex-wrap">
+                            <button
+                                onClick={closeInvoicePreview}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800 transition-all duration-150 shadow-sm"
+                            >
+                                <X size={15} />
+                                Close
+                            </button>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-xl p-1">
+                                    <button
+                                        onClick={() => previewRef.current && printElementAsPDF(previewRef.current)}
+                                        disabled={previewLoading}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg hover:shadow-sm transition-all duration-150 disabled:opacity-50 disabled:cursor-wait ${!previewIncludeHeader ? 'bg-amber-50 text-amber-800 border border-amber-200 font-bold' : 'text-gray-700 hover:bg-white hover:text-gray-900'}`}
+                                        title={previewIncludeHeader ? 'Print with Header' : 'Print without Header (Pre-printed Paper)'}
+                                    >
+                                        <Printer size={14} />
+                                        Print {!previewIncludeHeader && <span className="text-[10px] text-amber-600 font-bold">(No Header)</span>}
+                                    </button>
+                                    <div className="w-px h-5 bg-gray-200" />
+                                    <button
+                                        onClick={() => previewRef.current && exportElementToPDF(previewRef.current, getInvoiceFileName(previewInvoice, !previewIncludeHeader ? 'no_header' : ''))}
+                                        disabled={previewLoading}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg hover:shadow-sm transition-all duration-150 disabled:opacity-50 disabled:cursor-wait ${!previewIncludeHeader ? 'bg-amber-50 text-amber-800 border border-amber-200 font-bold' : 'text-emerald-700 hover:bg-emerald-50'}`}
+                                        title={previewIncludeHeader ? 'Download PDF with Header' : 'Download PDF without Header'}
+                                    >
+                                        <Download size={14} />
+                                        Download PDF {!previewIncludeHeader && <span className="text-[10px] text-amber-600 font-bold">(No Header)</span>}
+                                    </button>
+                                    {user?.role === 'admin' && (
+                                        <>
+                                            <div className="w-px h-5 bg-gray-200" />
+                                            <button
+                                                onClick={() => {
+                                                    const id = previewInvoice._id;
+                                                    closeInvoicePreview();
+                                                    navigate(`/invoices/new?edit=${id}`);
+                                                }}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-all duration-150"
+                                                title="Edit Invoice (Admin Only)"
+                                            >
+                                                <Edit size={14} />
+                                                Edit
+                                            </button>
+                                        </>
+                                    )}
+                                    {previewInvoice.paymentStatus !== 'paid' && previewInvoice.balanceDue > 0 && (
+                                        <>
+                                            <div className="w-px h-5 bg-gray-200" />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const inv = previewInvoice;
+                                                    closeInvoicePreview();
+                                                    openPayModal(inv);
+                                                }}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition-all duration-150 cursor-pointer"
+                                                title="Record Payment / Mark Paid"
+                                            >
+                                                <CheckCircle size={14} />
+                                                Pay
+                                            </button>
+                                        </>
+                                    )}
+                                    <div className="w-px h-5 bg-gray-200" />
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const id = previewInvoice._id;
+                                            closeInvoicePreview();
+                                            navigate(`/invoices/${id}`);
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 rounded-lg hover:bg-white hover:text-gray-900 transition-all duration-150"
+                                        title="Open full invoice details page"
+                                    >
+                                        <Eye size={14} />
+                                        Full Details
+                                    </button>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 bg-purple-50 border border-purple-100 rounded-xl p-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const inv = previewInvoice;
+                                            closeInvoicePreview();
+                                            openConvertModal(inv);
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-all duration-150 shadow-sm cursor-pointer"
+                                        title="Convert Invoice"
+                                    >
+                                        <RefreshCw size={13} />
+                                        Convert
+                                    </button>
+                                    <div className="w-px h-5 bg-purple-200" />
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const inv = previewInvoice;
+                                            closeInvoicePreview();
+                                            setRevertInvoiceModal(inv);
+                                            setRevertAdminPassword('');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-amber-700 rounded-lg hover:bg-amber-100 transition-all duration-150 cursor-pointer"
+                                        title="Revert to Quotation Draft (Admin Password required)"
+                                    >
+                                        <RotateCcw size={13} />
+                                        Revert
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </Modal>
 
             {/* Hidden print view used by the Download PDF / Print buttons in the Actions column */}
             {exportInvoice && (
