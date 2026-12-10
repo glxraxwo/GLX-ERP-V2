@@ -346,7 +346,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const H_CONT_TOP    = measured?.contTop    || 80;
     const H_THEAD       = (measured?.thead     || 28) + 4; // + table bottom margin
     const H_LABOR       = measured?.labor      || 25;
-    const H_BOTTOM      = measured?.bottom     || bottomSectionHeight;
+    const H_TOTALS      = measured?.totals     || (totalsHeight + 30);
+    const H_TERMS       = measured?.terms      || termsHeight;
+    const H_SIGN        = measured?.sign       || (signatureBlockHeight + 20);
     const H_CONT_FOOTER = measured?.contFooter || 30;
 
     const sumRange = (arr, from, to) => { let t = 0; for (let k = from; k < to; k++) t += arr[k]; return t; };
@@ -355,7 +357,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     let cur = null;
     const openPage = () => {
         const isFirstPage = pages.length === 0;
-        cur = { isFirstPage, isLastDocPage: false, items: [], hasTable: false, includeLabor: false, hasBottomSection: false,
+        cur = { isFirstPage, isLastDocPage: false, items: [], hasTable: false, includeLabor: false, blocks: [],
                 used: isFirstPage ? H_FIRST_TOP : H_CONT_TOP, limit: isFirstPage ? firstLimit : otherLimit };
     };
     const closePage = () => { pages.push(cur); cur = null; };
@@ -423,44 +425,25 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         cur.includeLabor = true;
     }
 
-    // Totals, remarks, terms and signatures go after the last row
-    if (cur.used + H_BOTTOM <= cur.limit) {
-        cur.hasBottomSection = true;
-        cur.isLastDocPage = true;
-        closePage();
-    } else {
-        // Carry the last row over with the totals so they are not alone on the last page,
-        // but only if that row is small enough to fit there.
-        const last = cur.items[cur.items.length - 1];
-        const carryLabor = cur.includeLabor;
-        const nextNeeds = H_CONT_TOP + H_THEAD + (last ? last.h : 0) + (carryLabor ? H_LABOR : 0) + H_BOTTOM;
-        const laborH = carryLabor ? H_LABOR : 0;
-        // Option B: last row is a long description - keep most of it here, carry only its last 2 lines
-        const tailFrom = last ? last.to - 2 : 0;
-        const tail = last && last.to - last.from >= 4 ? {
-            ...last, from: tailFrom, isFirstPart: false,
-            h: last.head + sumRange(last.lines, tailFrom, last.to) + (last.isLastPart ? last.disc : 0),
-        } : null;
-        const carry = (keepPart, movePart) => {
-            if (keepPart) cur.items[cur.items.length - 1] = keepPart; else cur.items.pop();
-            cur.includeLabor = false;
-            closePage();
-            openPage();
-            addPart(movePart);
-            if (carryLabor) { cur.used += H_LABOR; cur.includeLabor = true; }
-        };
-        if (cur.items.length > 1 && last && nextNeeds <= otherLimit) {
-            carry(null, last);
-        } else if (tail && H_CONT_TOP + H_THEAD + tail.h + laborH + H_BOTTOM <= otherLimit) {
-            carry({ ...last, to: tailFrom, isLastPart: false, h: last.head + sumRange(last.lines, last.from, tailFrom) }, tail);
-        } else {
-            closePage();
-            openPage();
-        }
-        cur.hasBottomSection = true;
-        cur.isLastDocPage = true;
-        closePage();
-    }
+    // Totals, remarks, terms and signatures go after the last row.
+    // They are three separate blocks: each one goes on the current page if it fits,
+    // so page 1 is never left half empty just because the terms are long.
+    const bottomBlocks = [
+        { key: 'totals', h: H_TOTALS },
+        { key: 'terms',  h: H_TERMS },
+        { key: 'sign',   h: H_SIGN },
+    ];
+    bottomBlocks.forEach((blk, bi) => {
+        const restH = bottomBlocks.slice(bi).reduce((t, x) => t + x.h, 0);
+        const isOnlyThing = !cur.hasTable && cur.blocks.length === 0;
+        // If everything left fits, no continuation footer is needed on this page
+        const fits = cur.used + restH <= cur.limit || cur.used + blk.h <= cur.limit - H_CONT_FOOTER;
+        if (!fits && !isOnlyThing) { closePage(); openPage(); }
+        cur.blocks.push(blk.key);
+        cur.used += blk.h;
+    });
+    cur.isLastDocPage = true;
+    closePage();
 
     const hasPhotoPage = showPhotosInPrint && allPhotos.length > 0;
     const totalPrintedPages = pages.length + (hasPhotoPage ? 1 : 0);
@@ -488,7 +471,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 contTop: H(q('[data-m="contTop"]')),
                 thead: H(q('thead')),
                 labor: H(q('tbody[data-m="labor"]')),
-                bottom: H(q('[data-m="bottom"]')),
+                totals: H(q('[data-m="totals"]')),
+                terms: H(q('[data-m="terms"]')),
+                sign: H(q('[data-m="sign"]')),
                 contFooter: H(q('[data-m="contFooter"]')),
                 items: itemsM,
             };
@@ -1358,11 +1343,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                             {laborCost > 0 && <tbody data-m="labor">{renderLaborRow()}</tbody>}
                         </>
                     )}
-                    <div data-m="bottom" style={{ display: 'flow-root' }}>
-                        {renderSubtotalsAndRemarks()}
-                        {renderTermsAndConditions()}
-                        {renderFooterSignaturesAndQR(2, 2)}
-                    </div>
+                    <div data-m="totals" style={{ display: 'flow-root' }}>{renderSubtotalsAndRemarks()}</div>
+                    <div data-m="terms" style={{ display: 'flow-root' }}>{renderTermsAndConditions()}</div>
+                    <div data-m="sign" style={{ display: 'flow-root' }}>{renderFooterSignaturesAndQR(2, 2)}</div>
                     <div data-m="contFooter" style={{ display: 'flow-root' }}>
                         {renderContinuationFooter(1, 2)}
                     </div>
@@ -1415,17 +1398,13 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                             )}
 
                             {/* 4. Bottom Section (Totals + Terms + Signatures & Seal immediately following details) */}
-                            {p.hasBottomSection && (
-                                <>
-                                    {renderSubtotalsAndRemarks()}
-                                    {renderTermsAndConditions()}
-                                    {renderFooterSignaturesAndQR(pageIdx + 1, totalPrintedPages)}
-                                </>
-                            )}
+                            {p.blocks.includes('totals') && <div style={{ display: 'flow-root' }}>{renderSubtotalsAndRemarks()}</div>}
+                            {p.blocks.includes('terms') && <div style={{ display: 'flow-root' }}>{renderTermsAndConditions()}</div>}
+                            {p.blocks.includes('sign') && <div style={{ display: 'flow-root' }}>{renderFooterSignaturesAndQR(pageIdx + 1, totalPrintedPages)}</div>}
                         </div>
 
                         {/* Continuation footer only for intermediate pages */}
-                        {!p.hasBottomSection && renderContinuationFooter(pageIdx + 1, totalPrintedPages)}
+                        {!p.isLastDocPage && renderContinuationFooter(pageIdx + 1, totalPrintedPages)}
                     </div>
                 ))}
                 {/* ──────────────────────────────────────────────
