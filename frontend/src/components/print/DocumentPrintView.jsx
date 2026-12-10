@@ -80,7 +80,26 @@ const getDescLines = (item) => {
     const mainName = item.productName || item.description || 'Line Item';
     const sinhalaName = item.productTranslation || item.sinhalaName || '';
     const descExtra = item.description && item.description !== mainName && item.description !== sinhalaName ? item.description : '';
-    return descExtra ? String(descExtra).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n') : [];
+    if (!descExtra) return [];
+    const out = [];
+    String(descExtra).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').forEach((line) => out.push(...chunkLongLine(line)));
+    return out;
+};
+
+/* Cut a very long line (no line breaks) into pieces of about 3 printed lines, at spaces where possible,
+   so even a huge paragraph or a word with no spaces can continue on the next page. */
+const MAX_LINE_CHARS = 200;
+const chunkLongLine = (line) => {
+    const chunks = [];
+    let rest = line;
+    while (rest.length > MAX_LINE_CHARS) {
+        let cut = rest.lastIndexOf(' ', MAX_LINE_CHARS);
+        if (cut < MAX_LINE_CHARS * 0.5) cut = MAX_LINE_CHARS; // no good space: cut inside the word
+        chunks.push(rest.slice(0, cut));
+        rest = rest.slice(cut).replace(/^ /, '');
+    }
+    chunks.push(rest);
+    return chunks;
 };
 
 /* A4 page box used by every .print-page: min-height calc(297mm - 0.5in) */
@@ -296,6 +315,23 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         grandTotal, branch: branchVal, sales: salesRepVal,
     });
 
+    /* Terms & conditions split into printable lines (label shown on the first line of each row) */
+    const termRows = [];
+    if (isQuickEdit) {
+        termRows.push({ key: 'all', first: true });
+    } else {
+        const addRow = (key, label, text, bold) => {
+            const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n').flatMap(chunkLongLine);
+            lines.forEach((line, li) => termRows.push({ key, label, line, bold, first: li === 0, firstRow: termRows.length === 0 }));
+        };
+        if (!isInvoice) {
+            addRow('pay', t.conditionOfPayments || 'Condition of Payments', conditionOfPayments);
+            addRow('completion', t.completionOfWork || 'Completion of Work', completionOfWork);
+            addRow('validity', `${t.validity || 'Validity'} \u00a0(${isInvoice || isProforma ? 'Invoice' : isEstimate ? 'Estimate' : 'Quotation'})`, validityQuotation);
+        }
+        addRow('warranty', t.warranty || 'Warranty', warrantyCondition);
+    }
+
     /* ─── Multi-page Pagination ─────────────────────────────────────────
        Pages are filled using the REAL heights of every row and section, measured
        from a hidden copy of the document (see measureRef below). Until those
@@ -347,7 +383,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const H_THEAD       = (measured?.thead     || 28) + 4; // + table bottom margin
     const H_LABOR       = measured?.labor      || 25;
     const H_TOTALS      = measured?.totals     || (totalsHeight + 30);
-    const H_TERMS       = measured?.terms      || termsHeight;
+    // Terms & conditions are placed line by line, so very long terms continue on the next page
+    const termLineH     = termRows.map((r, i) => measured?.termLines?.length === termRows.length ? measured.termLines[i] : (r.key === 'all' ? termsHeight : 19 + (r.first ? 4 : 0)));
+    const H_TERMS_WRAP  = measured?.termsWrap  || 18;
     const H_SIGN        = measured?.sign       || (signatureBlockHeight + 20);
     const H_CONT_FOOTER = measured?.contFooter || 30;
 
@@ -426,27 +464,41 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     }
 
     // Totals, remarks, terms and signatures go after the last row.
-    // They are three separate blocks: each one goes on the current page if it fits,
-    // so page 1 is never left half empty just because the terms are long.
-    const bottomBlocks = [
-        { key: 'totals', h: H_TOTALS },
-        { key: 'terms',  h: H_TERMS },
-        { key: 'sign',   h: H_SIGN },
+    // Totals and signature are single blocks; the terms go line by line. Each piece goes on the
+    // current page if it fits, so a page is never left half empty and nothing overflows A4.
+    const seq = [
+        { type: 'totals', h: H_TOTALS },
+        ...termRows.map((r, i) => ({ type: 'term', i, h: termLineH[i] })),
+        { type: 'sign', h: H_SIGN },
     ];
-    bottomBlocks.forEach((blk, bi) => {
-        const restH = bottomBlocks.slice(bi).reduce((t, x) => t + x.h, 0);
-        const isOnlyThing = !cur.hasTable && cur.blocks.length === 0;
-        // If everything left fits, no continuation footer is needed on this page
-        const fits = cur.used + restH <= cur.limit || cur.used + blk.h <= cur.limit - H_CONT_FOOTER;
-        if (!fits && !isOnlyThing) { closePage(); openPage(); }
-        cur.blocks.push(blk.key);
-        cur.used += blk.h;
+    const costOf = (x, onPage) => x.h + (x.type === 'term' && !(onPage.blocks.length && onPage.blocks[onPage.blocks.length - 1].type === 'terms') ? H_TERMS_WRAP : 0);
+    seq.forEach((x, k) => {
+        const restH = seq.slice(k).reduce((t, y) => t + y.h, 0) + H_TERMS_WRAP;
+        const isEmpty = !cur.hasTable && cur.blocks.length === 0;
+        const cost = costOf(x, cur);
+        const fits = cur.used + restH <= cur.limit || cur.used + cost <= cur.limit - H_CONT_FOOTER;
+        if (!fits && !isEmpty) { closePage(); openPage(); }
+        cur.used += costOf(x, cur);
+        const lastBlock = cur.blocks[cur.blocks.length - 1];
+        if (x.type === 'term') {
+            if (lastBlock && lastBlock.type === 'terms') lastBlock.to = x.i + 1;
+            else cur.blocks.push({ type: 'terms', from: x.i, to: x.i + 1 });
+        } else {
+            cur.blocks.push({ type: x.type });
+        }
     });
     cur.isLastDocPage = true;
     closePage();
 
-    const hasPhotoPage = showPhotosInPrint && allPhotos.length > 0;
-    const totalPrintedPages = pages.length + (hasPhotoPage ? 1 : 0);
+    // Photo attachments: at most 6 photos (3 rows of 2) per A4 page, so many photos never overflow a page
+    const PHOTOS_PER_PAGE = 6;
+    const photoPages = [];
+    if (showPhotosInPrint) {
+        for (let k = 0; k < allPhotos.length; k += PHOTOS_PER_PAGE) {
+            photoPages.push(allPhotos.slice(k, k + PHOTOS_PER_PAGE).map((photo, j) => ({ photo, pIdx: k + j })));
+        }
+    }
+    const totalPrintedPages = pages.length + photoPages.length;
 
     // Measure the hidden copy after every render (cheap; only updates state when a height really changed)
     useLayoutEffect(() => {
@@ -472,7 +524,8 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 thead: H(q('thead')),
                 labor: H(q('tbody[data-m="labor"]')),
                 totals: H(q('[data-m="totals"]')),
-                terms: H(q('[data-m="terms"]')),
+                termsWrap: Math.max(0, H(q('[data-m="terms"]')) - Array.from(root.querySelectorAll('[data-m="terms"] [data-term-line]')).reduce((t, el) => t + H(el), 0)),
+                termLines: Array.from(root.querySelectorAll('[data-m="terms"] [data-term-line]')).map(H),
                 sign: H(q('[data-m="sign"]')),
                 contFooter: H(q('[data-m="contFooter"]')),
                 items: itemsM,
@@ -854,7 +907,26 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
         </div>
     );
 
-    const renderTermsAndConditions = () => (
+    // One printed line of the terms (label + colon only on the first line of each row)
+    const renderTermLine = (r, i) => {
+        if (r.key === 'all') return <div key="all" data-term-line="1">{renderTermsFull()}</div>;
+        return (
+            <div key={i} data-term-line="1" style={{ display: 'grid', gridTemplateColumns: '175px 15px 1fr', columnGap: 4, alignItems: 'start', marginTop: r.first && !r.firstRow ? 4 : 0 }}>
+                <span style={{ fontWeight: 600, color: '#334155' }}>{r.first ? r.label : ''}</span>
+                <span style={{ fontWeight: 600, color: '#334155' }}>{r.first ? ':' : ''}</span>
+                <div style={{ fontWeight: 400, color: '#1e293b', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{r.line === '' ? '\u00a0' : r.line}</div>
+            </div>
+        );
+    };
+
+    const renderTermsAndConditions = (from = 0, to = termRows.length) => (
+        <div style={{ paddingTop: 4, fontSize: lang === 'en' ? 11.5 : 11, lineHeight: 1.65, marginBottom: 14 }}>
+            {termRows.slice(from, to).map((r, k) => renderTermLine(r, from + k))}
+        </div>
+    );
+
+    // Full terms block with edit boxes (used in Quick Edit mode)
+    const renderTermsFull = () => (
         <div style={{ paddingTop: 4, fontSize: lang === 'en' ? 11.5 : 11, lineHeight: 1.65, marginBottom: 14 }}>
             {!isInvoice && (
                 <>
@@ -1344,7 +1416,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                         </>
                     )}
                     <div data-m="totals" style={{ display: 'flow-root' }}>{renderSubtotalsAndRemarks()}</div>
-                    <div data-m="terms" style={{ display: 'flow-root' }}>{renderTermsAndConditions()}</div>
+                    <div data-m="terms" style={{ display: 'flow-root' }}>{renderTermsAndConditions(0, termRows.length)}</div>
                     <div data-m="sign" style={{ display: 'flow-root' }}>{renderFooterSignaturesAndQR(2, 2)}</div>
                     <div data-m="contFooter" style={{ display: 'flow-root' }}>
                         {renderContinuationFooter(1, 2)}
@@ -1398,9 +1470,13 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                             )}
 
                             {/* 4. Bottom Section (Totals + Terms + Signatures & Seal immediately following details) */}
-                            {p.blocks.includes('totals') && <div style={{ display: 'flow-root' }}>{renderSubtotalsAndRemarks()}</div>}
-                            {p.blocks.includes('terms') && <div style={{ display: 'flow-root' }}>{renderTermsAndConditions()}</div>}
-                            {p.blocks.includes('sign') && <div style={{ display: 'flow-root' }}>{renderFooterSignaturesAndQR(pageIdx + 1, totalPrintedPages)}</div>}
+                            {p.blocks.map((blk, bi) => (
+                                <div key={bi} style={{ display: 'flow-root' }}>
+                                    {blk.type === 'totals' && renderSubtotalsAndRemarks()}
+                                    {blk.type === 'terms' && renderTermsAndConditions(blk.from, blk.to)}
+                                    {blk.type === 'sign' && renderFooterSignaturesAndQR(pageIdx + 1, totalPrintedPages)}
+                                </div>
+                            ))}
                         </div>
 
                         {/* Continuation footer only for intermediate pages */}
@@ -1411,8 +1487,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                     PAGE 2: Vehicle & Inspection Photo Attachments
                     (Rendered only if photos exist and not hidden)
                 ────────────────────────────────────────────── */}
-                {showPhotosInPrint && allPhotos.length > 0 && (
+                {photoPages.map((photoChunk, photoPageIdx) => (
                     <div 
+                        key={`photos-${photoPageIdx}`}
                         className="print-page print-container photo-page" 
                         style={{ 
                             background: '#fff', 
@@ -1484,7 +1561,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                                 gridTemplateColumns: allPhotos.length === 1 ? '1fr' : 'repeat(2, 1fr)', 
                                 gap: 16 
                             }}>
-                                {allPhotos.map((photo, pIdx) => (
+                                {photoChunk.map(({ photo, pIdx }) => (
                                     <div key={pIdx} style={{ 
                                         background: '#fff', 
                                         border: '1px solid #cbd5e1', 
@@ -1542,11 +1619,11 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                                 Printed at &nbsp;<span style={{ color: '#dc2626', fontWeight: 600 }}>{printTimestamp}</span> &nbsp;|&nbsp; GLX TRUCK BODY ENGINEERS ({branchVal})
                             </div>
                             <div style={{ fontWeight: 600 }}>
-                                Page {totalPrintedPages} of {totalPrintedPages} (Attachments)
+                                Page {pages.length + photoPageIdx + 1} of {totalPrintedPages} (Attachments)
                             </div>
                         </div>
                     </div>
-                )}
+                ))}
 
             </div>{/* /print-root-container */}
 

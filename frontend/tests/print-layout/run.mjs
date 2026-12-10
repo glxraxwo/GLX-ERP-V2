@@ -8,7 +8,11 @@
  *   1. no page is taller than A4 (that is what made almost blank PDF pages)
  *   2. the PDF has exactly as many pages as the document
  *   3. no page is left with a big empty gap when the next thing would have fitted there
- *   4. every item and the grand total are printed, and the totals come last
+ *   4. every item, every photo and the grand total are printed
+ *   5. the PDF maker never had to shrink a page (that would mean the layout overflowed)
+ * Covers: long descriptions, one huge paragraph or word with no spaces, very long terms,
+ *         long customer name/address, 1-13 photos, 400 items, labor charge, no header, Sinhala
+ * Set SHOT=1 to save a full-page picture of every document in node_modules/.cache/print-layout-test.
  * Options: --no-fixed (random shapes only)  --random=200 (number of random shapes, default 120)  --start=500 (first random seed)  --only=caseName
  */
 import { build } from 'esbuild';
@@ -62,6 +66,8 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+// The PDF maker warns when it had to shrink a page that was taller than A4: the layout should never need that
+page.on('console', (m) => { if (/\[PDF\]/.test(m.text())) errors.push(m.text()); });
 if (process.env.DEBUG) page.on('console', (m) => console.log('  browser:', m.text()));
 
 const { fixedCases } = await import('./cases.js');
@@ -88,8 +94,14 @@ for (const run of runs.filter((r) => !only || r.name === only)) {
   const problems = await page.evaluate(async () => {
     const PAGE_BOX = (297 * 96) / 25.4 - 48; // same A4 box as DocumentPrintView
     const out = [];
-    const pages = Array.from(window.__root.current.querySelectorAll('.print-page:not(.photo-page)'));
+    const allPages = Array.from(window.__root.current.querySelectorAll('.print-page'));
+    const pages = allPages.filter((p) => !p.classList.contains('photo-page'));
+    const photoPages = allPages.filter((p) => p.classList.contains('photo-page'));
     const doc = window.__doc;
+    photoPages.forEach((p, i) => { if (p.offsetHeight > PAGE_BOX + 3) out.push(`photo page ${i + 1} is taller than A4 (${p.offsetHeight}px)`); });
+    const photoCount = photoPages.reduce((t, p) => t + p.querySelectorAll('img').length, 0);
+    const expectedPhotos = [doc.numberPlateImage, doc.lorryBodyImage, ...(doc.photos || []), ...(doc.inspectionPhotos || [])].filter(Boolean).length;
+    if (photoCount !== expectedPhotos) out.push(`${photoCount} photos printed, expected ${expectedPhotos}`);
     pages.forEach((p, i) => {
       if (p.offsetHeight > PAGE_BOX + 3) out.push(`page ${i + 1} is taller than A4 (${p.offsetHeight}px > ${Math.round(PAGE_BOX)}px)`);
       if (i === pages.length - 1) return;
@@ -109,7 +121,10 @@ for (const run of runs.filter((r) => !only || r.name === only)) {
         // otherwise the whole row (and its Discount line) was needed
         need = lines.length >= 4 ? rowH - lines.slice(2).reduce((a, b) => a + b, 0) : rowH + disc;
       } else {
-        need = nextInner.children[1]?.getBoundingClientRect().height || 0;
+        const block = nextInner.children[1];
+        const termLine = block?.querySelector('[data-term-line]');
+        // terms continue line by line; other blocks (totals, signature) move as a whole
+        need = termLine ? termLine.getBoundingClientRect().height + 18 : (block?.getBoundingClientRect().height || 0);
       }
       if (free > need + 45) out.push(`page ${i + 1} has ${Math.round(free)}px empty space, but the next block needs only ${Math.round(need)}px`);
     });
@@ -119,10 +134,11 @@ for (const run of runs.filter((r) => !only || r.name === only)) {
     if (!/GRAND TOTAL/i.test(text) && !/එකතුව/.test(text)) out.push('grand total missing');
     if (pages.slice(0, -1).some((p) => p.querySelector('[style*="flex-end"] img, svg') && /Authorized|බලයලත්/.test(p.innerText) && !/Continued|අඛණ්ඩව/.test(lastText))) out.push('signature is not on the last page');
     const pdfPages = await window.__makePdf();
-    if (pdfPages !== pages.length + document.querySelectorAll('.photo-page').length) out.push(`PDF has ${pdfPages} pages but the document has ${pages.length}`);
+    if (pdfPages !== allPages.length) out.push(`PDF has ${pdfPages} pages but the document has ${pages.length}`);
     return out;
   });
-  problems.push(...errors.map((e) => `page error: ${e}`));
+  problems.push(...errors.map((e) => `browser: ${e}`));
+  if (process.env.SHOT) await page.screenshot({ path: path.join(outDir, `${label.replace(/[^a-z0-9]+/gi, '_')}.png`), fullPage: true });
   if (problems.length) {
     failed++;
     console.log(`FAIL  ${label}`);

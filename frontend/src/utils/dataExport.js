@@ -785,10 +785,10 @@ export const generateElementPDF = async (element) => {
                 const renderH = Math.min(imgHeight, maxPageHeight);
                 if (i > 0) pdf.addPage();
                 pdf.addImage(imgData, 'JPEG', marginX, marginTop, maxPageWidth, renderH);
-            } else if (pageEl.classList?.contains('print-page') && imgHeight <= maxPageHeight * 1.35) {
+            } else if (pageEl.classList?.contains('print-page')) {
                 // Safety net: a document page (quotation/estimate/invoice) that came out a little taller
-                // than A4 is shrunk slightly to fit ONE page. Slicing it would push only a few rows onto
-                // an almost blank extra page.
+                // than A4 is shrunk to fit ONE page. The page splitter already keeps pages inside A4, so this
+                // only happens in extreme cases. Slicing would push a few rows onto an almost blank extra page.
                 console.warn('[PDF] Page ' + (i + 1) + ' was taller than A4; shrunk to fit instead of splitting.');
                 const fitWidth = (canvas.width * maxPageHeight) / canvas.height;
                 const fitX = marginX + (maxPageWidth - fitWidth) / 2;
