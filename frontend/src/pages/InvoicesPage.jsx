@@ -474,9 +474,6 @@ export default function InvoicesPage() {
                             <CheckCircle size={12} /> Pay
                         </button>
                     )}
-                    {Number(r.amountPaid || 0) > 0 && (
-                        <PaymentLedgerButton documentId={r._id} />
-                    )}
                     <button
                         onClick={() => openConvertModal(r)}
                         className="px-2 py-1 text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg transition flex items-center gap-1 border border-indigo-200"
@@ -764,7 +761,7 @@ export default function InvoicesPage() {
                                 </Button>} />
                         ) : (
                             <>
-                                <Table columns={columns} data={invoices} onRowClick={(r) => openInvoicePreview(r)} />
+                                <Table columns={columns} data={invoices} onRowClick={(r) => navigate(`/invoices/${r._id}`)} />
                                 <Pagination page={filters.page} totalPages={totalPages} total={total}
                                     onPageChange={(p) => setFilters((f) => ({ ...f, page: p }))} />
                             </>
@@ -1197,6 +1194,12 @@ export default function InvoicesPage() {
                                                 <Edit size={14} />
                                                 Edit
                                             </button>
+                                        </>
+                                    )}
+                                    {Number(previewInvoice.amountPaid || 0) > 0 && (
+                                        <>
+                                            <div className="w-px h-5 bg-gray-200" />
+                                            <PaymentLedgerButton documentId={previewInvoice._id} />
                                         </>
                                     )}
                                     {previewInvoice.paymentStatus !== 'paid' && previewInvoice.balanceDue > 0 && (

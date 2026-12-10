@@ -1410,9 +1410,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             >
                                 <Download size={16} />
                             </button>
-                            {Number(r.advanceAmount || 0) > 0 && (
-                                <PaymentLedgerButton documentId={r._id} />
-                            )}
                             {canEdit && (
                                 <button
                                     onClick={() => { setRevertQuote(r); setRevertAdminPassword(''); setIsRevertModalOpen(true); }}
@@ -1468,10 +1465,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             >
                                 <Receipt size={16} />
                             </button>
-                        )}
-                        {/* Payment Ledger (all payments, running balance) */}
-                        {Number(r.advanceAmount || 0) > 0 && (
-                            <PaymentLedgerButton documentId={r._id} />
                         )}
                         {canEdit && r.status !== 'cancelled' && (
                             <div className="flex items-center gap-1">
@@ -2994,6 +2987,8 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                                                 <Receipt size={14} />
                                                 Receipts
                                             </button>
+                                            {/* All payments on one receipt (print / download) */}
+                                            <PaymentLedgerButton documentId={previewQuote._id} />
                                         </>
                                     )}
                                 </div>
