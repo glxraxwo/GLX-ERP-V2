@@ -183,7 +183,7 @@ const PaymentLedgerPrintView = forwardRef(({ ledger, companyInfo, showLetterhead
 
                         {/* Title bar */}
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 4, padding: '6px 12px', marginBottom: 12 }}>
-                            <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: 1.5, color: '#0f172a' }}>PAYMENT LEDGER</span>
+                            <span style={{ fontWeight: 800, fontSize: 15, letterSpacing: 1.5, color: '#0f172a' }}>PAYMENT RECEIPT</span>
                             <span style={{ fontSize: 11, color: '#475569', fontWeight: 600 }}>
                                 {docLabel} {doc.number}{pages.length > 1 ? `  ·  Page ${pageIdx + 1} of ${pages.length}` : ''}
                             </span>
@@ -223,17 +223,15 @@ const PaymentLedgerPrintView = forwardRef(({ ledger, companyInfo, showLetterhead
                                 <col style={{ width: 82 }} />
                                 <col style={{ width: 112 }} />
                                 <col />
-                                <col style={{ width: 88 }} />
-                                <col style={{ width: 88 }} />
-                                <col style={{ width: 104 }} />
+                                <col style={{ width: 110 }} />
+                                <col style={{ width: 110 }} />
                             </colgroup>
                             <thead>
                                 <tr>
                                     <th style={{ ...head, textAlign: 'left' }}>Date</th>
-                                    <th style={{ ...head, textAlign: 'left' }}>Ref No</th>
-                                    <th style={{ ...head, textAlign: 'left' }}>Description</th>
-                                    <th style={{ ...head, textAlign: 'right' }}>Debit</th>
-                                    <th style={{ ...head, textAlign: 'right' }}>Credit</th>
+                                    <th style={{ ...head, textAlign: 'left' }}>Receipt No</th>
+                                    <th style={{ ...head, textAlign: 'left' }}>Details</th>
+                                    <th style={{ ...head, textAlign: 'right' }}>Amount Paid</th>
                                     <th style={{ ...head, textAlign: 'right' }}>Balance</th>
                                 </tr>
                             </thead>
@@ -246,14 +244,15 @@ const PaymentLedgerPrintView = forwardRef(({ ledger, companyInfo, showLetterhead
                                             <span style={{ fontWeight: r.isOpening ? 700 : 500 }}>{r.description}</span>
                                             {r.method && <span style={{ color: '#64748b' }}> — {r.method}</span>}
                                         </td>
-                                        <td style={{ ...cell, ...num }}>{r.debit ? fmt(r.debit) : ''}</td>
-                                        <td style={{ ...cell, ...num, color: r.credit ? '#047857' : undefined }}>{r.credit ? fmt(r.credit) : ''}</td>
+                                        <td style={{ ...cell, ...num, color: r.credit ? '#047857' : '#b91c1c' }}>
+                                            {r.isOpening ? '' : (r.credit ? fmt(r.credit) : (r.debit ? `-${fmt(r.debit)}` : ''))}
+                                        </td>
                                         <td style={{ ...cell, ...num, fontWeight: 700 }}>{fmtBalance(r.balance)}</td>
                                     </tr>
                                 ))}
                                 {isLast && entries.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} style={{ ...cell, textAlign: 'center', color: '#64748b', fontStyle: 'italic' }}>
+                                        <td colSpan={5} style={{ ...cell, textAlign: 'center', color: '#64748b', fontStyle: 'italic' }}>
                                             No payments recorded for this {docLabel.toLowerCase()} yet.
                                         </td>
                                     </tr>
