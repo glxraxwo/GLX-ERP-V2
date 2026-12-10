@@ -3558,7 +3558,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
             {/* PAYMENT RECEIPT MODAL (INVOICE FORMAT) */}
             {isReceiptModalOpen && receiptToPrint && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4 overflow-y-auto">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 sm:p-4 overflow-y-auto">
                     <div className="bg-white dark:bg-[#111F33] rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto max-h-[95vh] flex flex-col border border-gray-200 dark:border-slate-700 animate-scaleUp">
                         <div className="flex justify-between items-center px-6 py-3.5 border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/60">
                             <div>
@@ -3603,7 +3603,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
             {/* RECEIPTS HISTORY MODAL */}
             {receiptHistoryQuote && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
                     <div className="bg-white dark:bg-[#111F33] rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 animate-scaleUp border border-gray-100 dark:border-slate-700">
                         <div className="flex justify-between items-center border-b border-gray-100 dark:border-slate-700 pb-3">
                             <div>
@@ -3696,9 +3696,9 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                                                         setIsReceiptModalOpen(true);
                                                     }}
                                                     className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-semibold flex items-center gap-1 border border-emerald-200 cursor-pointer"
-                                                    title="Print Receipt"
+                                                    title="Print / Download Receipt"
                                                 >
-                                                    <Printer size={13} /> Print
+                                                    <Printer size={13} /> Print / PDF
                                                 </button>
                                                 {!isCancelled && (
                                                     <button
@@ -3725,6 +3725,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
             {/* Cancel Advance Payment Confirmation Modal */}
             <Modal
+                zIndex="z-[70]"
                 isOpen={!!cancellingQuotePayment}
                 onClose={() => !isCancellingQuotePay && setCancellingQuotePayment(null)}
                 title={`Cancel Payment - ${cancellingQuotePayment?.paymentNumber || ''}`}
