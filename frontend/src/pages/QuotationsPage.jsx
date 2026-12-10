@@ -31,6 +31,7 @@ import { getDocumentEditHistory, formatEditItem } from '../utils/editHistoryUtil
 import DocumentEditLogModal from '../components/common/DocumentEditLogModal';
 import { useAuthStore } from '../store/authStore';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import PaymentLedgerButton from '../components/finance/PaymentLedgerButton';
 import { saveFormDraft, getFormDraft, clearFormDraft, formatDraftTime } from '../utils/draftStorageUtils';
 
 const fmt = (n) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2 }).format(n || 0);
@@ -1409,6 +1410,9 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             >
                                 <Download size={16} />
                             </button>
+                            {Number(r.advanceAmount || 0) > 0 && (
+                                <PaymentLedgerButton documentId={r._id} />
+                            )}
                             {canEdit && (
                                 <button
                                     onClick={() => { setRevertQuote(r); setRevertAdminPassword(''); setIsRevertModalOpen(true); }}
@@ -1464,6 +1468,10 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             >
                                 <Receipt size={16} />
                             </button>
+                        )}
+                        {/* Payment Ledger (all payments, running balance) */}
+                        {Number(r.advanceAmount || 0) > 0 && (
+                            <PaymentLedgerButton documentId={r._id} />
                         )}
                         {canEdit && r.status !== 'cancelled' && (
                             <div className="flex items-center gap-1">

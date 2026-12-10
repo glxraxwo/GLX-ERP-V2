@@ -8,6 +8,7 @@ import BankAccount from '../models/BankAccount.js';
 import { broadcast } from '../services/socketService.js';
 import { updateCustomerBalance } from './invoiceController.js';
 import { enrichPaymentWithDocumentDetails } from '../utils/paymentEnrichment.js';
+import { buildDocumentLedger } from '../utils/documentLedger.js';
 import { buildDocumentFileName, getDocumentPartyName, pdfContentDisposition } from '../utils/pdfFileName.js';
 import { createAuditLog } from '../utils/auditLogger.js';
 
@@ -1593,6 +1594,19 @@ export const getDocumentPaymentSummary = asyncHandler(async (req, res) => {
         count: auditLogs.length,
         payments: auditLogs,
     });
+});
+
+/**
+ * GET /api/payments/document-ledger/:documentId
+ * All payments for one quotation / estimate / invoice in ledger form (running balance).
+ */
+export const getDocumentPaymentLedger = asyncHandler(async (req, res) => {
+    const ledger = await buildDocumentLedger(req.params.documentId);
+    if (!ledger) {
+        res.status(404);
+        throw new Error('Document not found');
+    }
+    res.json({ success: true, data: ledger });
 });
 
 /**

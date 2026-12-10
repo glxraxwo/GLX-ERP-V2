@@ -6,6 +6,7 @@ export const paymentsApi = {
     create: async (data) => (await api.post('/payments', data)).data,
     createVoucher: async (data) => (await api.post('/payments/voucher', data)).data,
     getLinkableDocuments: async (params = {}) => (await api.get('/payments/linkable-documents', { params })).data,
+    getDocumentLedger: async (documentId) => (await api.get(`/payments/document-ledger/${documentId}`)).data,
     getDocumentSummary: async (documentId) => (await api.get(`/payments/document-summary/${documentId}`)).data,
     cancel: async (id, data = {}) => (await api.put(`/payments/${id}/cancel`, data)).data,
     update: async (id, data = {}) => (await api.put(`/payments/${id}`, data)).data,

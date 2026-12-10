@@ -8,6 +8,7 @@ import Modal from '../ui/Modal';
 import PaymentReceiptPrintView from '../print/PaymentReceiptPrintView';
 import { exportElementToPDF, printElementAsPDF, buildPaymentFileName } from '../../utils/dataExport';
 import { useSettings } from '../../features/settings/useSettings';
+import PaymentLedgerButton from './PaymentLedgerButton';
 
 export default function DocumentPaymentAudit({ documentId, title = 'Payment History', onPaymentCancelled }) {
     const [summary, setSummary] = useState(null);
@@ -142,9 +143,12 @@ export default function DocumentPaymentAudit({ documentId, title = 'Payment Hist
                     </div>
                 </div>
                 {summary && (
+                    <div className="flex items-center gap-2">
+                    {summary.count > 0 && <PaymentLedgerButton documentId={documentId} label="Payment Ledger" />}
                     <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2">
                         <FileCheck className="w-4 h-4" />
                         {summary.count} Record(s)
+                    </div>
                     </div>
                 )}
             </div>

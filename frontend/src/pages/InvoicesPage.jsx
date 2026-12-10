@@ -19,6 +19,7 @@ import { useAuthStore } from '../store/authStore';
 import QuotationsPage from './QuotationsPage';
 import api from '../api/axios';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import PaymentLedgerButton from '../components/finance/PaymentLedgerButton';
 import PrintableInvoice from '../components/print/PrintableInvoice';
 import Modal from '../components/ui/Modal';
 import { invoicesApi } from '../features/invoices/invoicesApi';
@@ -472,6 +473,9 @@ export default function InvoicesPage() {
                         >
                             <CheckCircle size={12} /> Pay
                         </button>
+                    )}
+                    {Number(r.amountPaid || 0) > 0 && (
+                        <PaymentLedgerButton documentId={r._id} />
                     )}
                     <button
                         onClick={() => openConvertModal(r)}
