@@ -588,7 +588,7 @@ export default function InvoiceDetailPage() {
                     </Card>
 
                     {/* Payment Audit & History */}
-                    <DocumentPaymentAudit documentId={inv._id} onPaymentCancelled={refetch} />
+                    <DocumentPaymentAudit documentId={inv._id} onPaymentCancelled={refetch} docTotal={inv.grandTotal} balanceDue={inv.balanceDue} />
 
                     {(inv.notes || inv.paymentInstructions) && (
                         <Card className="p-6">

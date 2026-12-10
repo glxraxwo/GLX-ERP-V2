@@ -32,6 +32,7 @@ import InvoicesPage from './pages/InvoicesPage';
 import InvoiceFromSalesOrderPage from './pages/InvoiceFromSalesOrderPage';
 import InvoiceFormPage from './pages/InvoiceFormPage';
 import InvoiceDetailPage from './pages/InvoiceDetailPage';
+import QuotationDetailPage from './pages/QuotationDetailPage';
 import BillsPage from './pages/BillsPage';
 import BillDetailPage from './pages/BillDetailPage';
 import BillFromGrnPage from './pages/BillFromGrnPage';
@@ -215,6 +216,7 @@ function App() {
         <Route path="/crm/quotations/new" element={<ProtectedRoute requiredAnyPermission={['sales.create', 'sales.manage']}><InvoiceFormPage defaultDocType="quotation" /></ProtectedRoute>} />
         <Route path="/crm/quotations/:id/edit" element={<ProtectedRoute requiredAnyPermission={['sales.edit', 'sales.manage']}><InvoiceFormPage defaultDocType="quotation" /></ProtectedRoute>} />
         <Route path="/quotations/new" element={<Navigate to="/invoices/new?type=quotation" replace />} />
+        <Route path="/quotations/:id" element={<ProtectedRoute requiredPermission="sales.view"><QuotationDetailPage /></ProtectedRoute>} />
         <Route path="/quotations/:id/edit" element={<ProtectedRoute requiredAnyPermission={['sales.edit', 'sales.manage']}><InvoiceFormPage defaultDocType="quotation" /></ProtectedRoute>} />
         <Route path="/estimates/new" element={<Navigate to="/invoices/new?type=estimate" replace />} />
         <Route path="/estimates/:id/edit" element={<ProtectedRoute requiredAnyPermission={['sales.edit', 'sales.manage']}><InvoiceFormPage defaultDocType="estimate" /></ProtectedRoute>} />

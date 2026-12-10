@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ShieldCheck, FileCheck, DollarSign, Clock, UserCheck, AlertCircle, Download, Printer, Ban } from 'lucide-react';
+import { Clock, AlertCircle, Download, Printer, Ban } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import { getApiUrl } from '../../api/config';
@@ -10,7 +10,7 @@ import { exportElementToPDF, printElementAsPDF, buildPaymentFileName } from '../
 import { useSettings } from '../../features/settings/useSettings';
 import PaymentLedgerButton from './PaymentLedgerButton';
 
-export default function DocumentPaymentAudit({ documentId, title = 'Payment History', onPaymentCancelled }) {
+export default function DocumentPaymentAudit({ documentId, title = 'Payment History', onPaymentCancelled, docTotal, balanceDue }) {
     const [summary, setSummary] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -129,165 +129,132 @@ export default function DocumentPaymentAudit({ documentId, title = 'Payment Hist
 
     if (!documentId) return null;
 
+    const money = (n) => Number(n || 0).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const methodText = (p) => {
+        const m = { cash: 'Cash', cheque: 'Cheque', bank_transfer: 'Bank Transfer', online: 'Online', card: 'Card' }[p.method] || String(p.method || '').replace(/_/g, ' ');
+        return p.chequeNumber ? `${m} #${p.chequeNumber}` : m;
+    };
+    const activeCount = summary?.payments?.filter((p) => p.status !== 'cancelled').length || 0;
+    const hasDocTotals = docTotal !== undefined && docTotal !== null;
+    const paidSoFar = summary?.totalPaidSoFar || 0;
+    const balance = hasDocTotals ? (balanceDue !== undefined && balanceDue !== null ? balanceDue : Math.max(0, Number(docTotal) - paidSoFar)) : null;
+    const iconBtn = 'inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-700 transition cursor-pointer';
+
     return (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm my-6">
-            {/* Header Banner */}
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400">
-                        <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <h3 className="font-bold text-base">{title}</h3>
-                        <p className="text-xs text-slate-400">Verified payment and receipt transaction history</p>
-                    </div>
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm my-6 overflow-hidden">
+            {/* Header */}
+            <div className="px-5 py-4 flex items-center justify-between gap-3 flex-wrap border-b border-slate-200 dark:border-slate-700">
+                <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {summary ? `${activeCount} payment${activeCount === 1 ? '' : 's'} recorded` : 'Receipts recorded for this document'}
+                    </p>
                 </div>
-                {summary && (
-                    <div className="flex items-center gap-2">
-                    {summary.count > 0 && <PaymentLedgerButton documentId={documentId} />}
-                    <div className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2">
-                        <FileCheck className="w-4 h-4" />
-                        {summary.count} Record(s)
-                    </div>
-                    </div>
-                )}
+                {summary?.count > 0 && <PaymentLedgerButton documentId={documentId} />}
             </div>
 
-            <div className="p-6 space-y-4">
+            {/* Totals */}
+            {summary && (
+                <div className={`grid ${hasDocTotals ? 'grid-cols-3' : 'grid-cols-1'} divide-x divide-slate-200 dark:divide-slate-700 border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/30`}>
+                    {hasDocTotals && (
+                        <div className="px-5 py-3">
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Document Total</p>
+                            <p className="text-base font-semibold text-slate-900 dark:text-white tabular-nums mt-0.5">LKR {money(docTotal)}</p>
+                        </div>
+                    )}
+                    <div className="px-5 py-3">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Total Paid</p>
+                        <p className="text-base font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">LKR {money(paidSoFar)}</p>
+                    </div>
+                    {hasDocTotals && (
+                        <div className="px-5 py-3">
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Balance Due</p>
+                            <p className={`text-base font-semibold tabular-nums mt-0.5 ${balance > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>LKR {money(balance)}</p>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div>
                 {isLoading ? (
-                    <div className="animate-pulse flex items-center gap-3 text-slate-500 text-sm py-4">
+                    <div className="flex items-center gap-2 text-slate-500 text-sm px-5 py-6">
                         <Clock className="w-4 h-4 animate-spin" />
-                        Verifying payment history...
+                        Loading payments...
                     </div>
                 ) : error ? (
-                    <div className="text-xs text-rose-500 flex items-center gap-2 py-2">
+                    <div className="text-sm text-rose-600 flex items-center gap-2 px-5 py-4">
                         <AlertCircle className="w-4 h-4" />
                         {error}
                     </div>
-                ) : summary ? (
-                    <>
-                        {/* Payment Audit Records Table */}
-                        {summary.payments && summary.payments.length > 0 ? (
-                            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                                <table className="w-full text-left text-xs">
-                                    <thead className="bg-slate-100 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300 uppercase font-bold">
-                                        <tr>
-                                            <th className="p-3">Date</th>
-                                            <th className="p-3">Ref #</th>
-                                            <th className="p-3">Status</th>
-                                            <th className="p-3">Type</th>
-                                            <th className="p-3">Method</th>
-                                            <th className="p-3 text-right">Amount (LKR)</th>
-                                            <th className="p-3">Handled By</th>
-                                            <th className="p-3">Signature / Remarks</th>
-                                            <th className="p-3 text-center">Actions</th>
+                ) : summary?.payments?.length > 0 ? (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead>
+                                <tr className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                                    <th className="px-5 py-2.5 font-medium">Date</th>
+                                    <th className="px-3 py-2.5 font-medium">Receipt No</th>
+                                    <th className="px-3 py-2.5 font-medium">Method</th>
+                                    <th className="px-3 py-2.5 font-medium">Received By</th>
+                                    <th className="px-3 py-2.5 font-medium text-right">Amount (LKR)</th>
+                                    <th className="px-3 py-2.5 font-medium">Status</th>
+                                    <th className="px-5 py-2.5 font-medium text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 text-slate-700 dark:text-slate-200">
+                                {summary.payments.map((p) => {
+                                    const isVoucher = p.direction === 'paid' || !!p.voucherType;
+                                    const isCancelled = p.status === 'cancelled';
+                                    const note = isCancelled && p.cancellationReason ? `Cancelled: ${p.cancellationReason}` : (p.signatureNote || p.notes || '');
+                                    return (
+                                        <tr key={p.paymentId} className={`hover:bg-slate-50 dark:hover:bg-slate-700/30 ${isCancelled ? 'text-slate-400 dark:text-slate-500' : ''}`}>
+                                            <td className="px-5 py-3 whitespace-nowrap">{new Date(p.paymentDate).toLocaleDateString('en-GB')}</td>
+                                            <td className="px-3 py-3">
+                                                <div className="font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                                                    {p.paymentNumber}
+                                                    {isVoucher && <span className="ml-1.5 text-[11px] font-normal text-slate-500">({p.voucherType ? p.voucherType.replace(/_/g, ' ') : 'voucher'})</span>}
+                                                </div>
+                                                {note && <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-[260px] truncate" title={note}>{note}</div>}
+                                            </td>
+                                            <td className="px-3 py-3 whitespace-nowrap">{methodText(p)}</td>
+                                            <td className="px-3 py-3 whitespace-nowrap">{p.handledBy}</td>
+                                            <td className={`px-3 py-3 text-right tabular-nums font-semibold whitespace-nowrap ${isCancelled ? 'line-through' : (isVoucher ? 'text-amber-700 dark:text-amber-400' : 'text-slate-900 dark:text-white')}`}>
+                                                {isVoucher ? '-' : ''}{money(p.amount)}
+                                            </td>
+                                            <td className="px-3 py-3 whitespace-nowrap">
+                                                {isCancelled ? (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">Cancelled</span>
+                                                ) : (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Paid</span>
+                                                )}
+                                            </td>
+                                            <td className="px-5 py-2 text-right whitespace-nowrap">
+                                                <div className="inline-flex items-center gap-0.5">
+                                                    <button type="button" onClick={() => handlePrintReceipt(p.paymentId, p)} className={iconBtn} title="Print receipt">
+                                                        <Printer className="w-4 h-4" />
+                                                    </button>
+                                                    <button type="button" onClick={() => handleDownloadReceipt(p.paymentId, p.paymentNumber, isVoucher)} className={iconBtn} title="Download receipt PDF">
+                                                        <Download className="w-4 h-4" />
+                                                    </button>
+                                                    {!isCancelled && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { setCancellingPayment(p); setCancelReason(''); }}
+                                                            className={`${iconBtn} hover:!text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-950/40`}
+                                                            title="Cancel payment"
+                                                        >
+                                                            <Ban className="w-4 h-4" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
                                         </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-slate-800 dark:text-slate-200">
-                                        {summary.payments.map((p) => {
-                                            const isVoucher = p.direction === 'paid' || !!p.voucherType;
-                                            const isCancelled = p.status === 'cancelled';
-                                            return (
-                                                <tr key={p.paymentId} className={`hover:bg-slate-50 dark:hover:bg-slate-700/30 ${isCancelled ? 'opacity-60 bg-red-50/20' : ''}`}>
-                                                    <td className="p-3 whitespace-nowrap font-medium">
-                                                        {new Date(p.paymentDate).toLocaleDateString('en-GB')}
-                                                    </td>
-                                                    <td className="p-3 whitespace-nowrap font-mono font-bold">
-                                                        <span className={`px-2 py-0.5 rounded text-[11px] ${
-                                                            isCancelled
-                                                                ? 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                                                                : isVoucher
-                                                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                        }`}>
-                                                            {p.paymentNumber}
-                                                        </span>
-                                                    </td>
-                                                    <td className="p-3 whitespace-nowrap">
-                                                        {isCancelled ? (
-                                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-700 bg-red-50 dark:bg-red-950/50 dark:text-red-300 px-2 py-0.5 rounded-full border border-red-200 dark:border-red-800">
-                                                                Cancelled
-                                                            </span>
-                                                        ) : (
-                                                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                                                                Active
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="p-3 capitalize font-semibold">
-                                                        {p.voucherType ? (
-                                                            <span className="text-amber-600 dark:text-amber-400">
-                                                                {p.voucherType.replace(/_/g, ' ')}
-                                                            </span>
-                                                        ) : (
-                                                            <span className="text-emerald-600 dark:text-emerald-400">
-                                                                Cash IN Receipt
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="p-3 capitalize">
-                                                        {p.method} {p.chequeNumber ? `(#${p.chequeNumber})` : ''}
-                                                    </td>
-                                                    <td className={`p-3 text-right font-mono font-bold text-sm ${isCancelled ? 'line-through text-slate-400 dark:text-slate-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                                        LKR {(p.amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-                                                    </td>
-                                                    <td className="p-3 font-medium flex items-center gap-1.5">
-                                                        <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-                                                        {p.handledBy}
-                                                    </td>
-                                                    <td className="p-3 italic text-slate-600 dark:text-slate-400">
-                                                        {isCancelled && p.cancellationReason
-                                                            ? <span className="text-red-600 dark:text-red-400 not-italic font-medium">Cancelled: {p.cancellationReason}</span>
-                                                            : (p.signatureNote || p.notes || '-')}
-                                                    </td>
-                                                    <td className="p-3 text-center">
-                                                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handlePrintReceipt(p.paymentId, p)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 transition cursor-pointer"
-                                                                title="Print Official Receipt"
-                                                            >
-                                                                <Printer className="w-3.5 h-3.5" />
-                                                                Print
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleDownloadReceipt(p.paymentId, p.paymentNumber, isVoucher)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 transition cursor-pointer"
-                                                                title="Download Official PDF Receipt"
-                                                            >
-                                                                <Download className="w-3.5 h-3.5" />
-                                                                PDF
-                                                            </button>
-                                                            {!isCancelled && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => {
-                                                                        setCancellingPayment(p);
-                                                                        setCancelReason('');
-                                                                    }}
-                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition cursor-pointer"
-                                                                    title="Cancel Payment & Reverse Balance"
-                                                                >
-                                                                    <Ban className="w-3.5 h-3.5" />
-                                                                    Cancel
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ) : (
-                            <p className="text-xs text-slate-500 italic py-2">
-                                No vouchers or receipts recorded for this document yet.
-                            </p>
-                        )}
-                    </>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : summary ? (
+                    <p className="text-sm text-slate-500 px-5 py-6">No payments recorded for this document yet.</p>
                 ) : null}
             </div>
 

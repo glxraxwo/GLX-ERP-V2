@@ -66,10 +66,10 @@ export default function PaymentLedgerButton({ documentId }) {
             <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); open(); }}
-                className="px-2 py-1 text-xs font-bold rounded-lg transition flex items-center gap-1 border cursor-pointer bg-teal-50 text-teal-700 hover:bg-teal-100 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition border cursor-pointer bg-white text-slate-700 hover:bg-slate-50 border-slate-300 shadow-xs dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600 dark:hover:bg-slate-700"
                 title="Payment Receipt - view, print or download (රිසිට්පත)"
             >
-                <Receipt size={12} /> Receipt
+                <Receipt size={14} /> Payment Receipt
             </button>
 
             {isOpen && createPortal(
