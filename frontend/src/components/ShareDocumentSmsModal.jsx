@@ -89,7 +89,6 @@ export default function ShareDocumentSmsModal({
 
         if (defaultPhone) addPhone('Provided Contact', defaultPhone);
         if (activeDoc?.customerPhone) addPhone('Customer Phone', activeDoc.customerPhone);
-        if (activeDoc?.whatsappNum) addPhone('WhatsApp Number', activeDoc.whatsappNum);
         if (activeDoc?.customerId?.primaryContact?.phone) addPhone('Primary Contact', activeDoc.customerId.primaryContact.phone);
         if (activeDoc?.customerId?.primaryContact?.mobile) addPhone('Mobile Contact', activeDoc.customerId.primaryContact.mobile);
         if (activeDoc?.customerId?.phone) addPhone('Office Phone', activeDoc.customerId.phone);
@@ -97,6 +96,10 @@ export default function ShareDocumentSmsModal({
             addPhone('Contact Person Number', activeDoc.customerSnapshot.contactName.trim());
         }
         if (activeDoc?.phone) addPhone('Saved Phone', activeDoc.phone);
+        if (activeDoc?.customerSnapshot?.mobile) addPhone('Customer Mobile', activeDoc.customerSnapshot.mobile);
+        if (activeDoc?.customerSnapshot?.phone) addPhone('Customer Phone', activeDoc.customerSnapshot.phone);
+        // WhatsApp number last: SMS should go to the customer's own phone
+        if (activeDoc?.whatsappNum) addPhone('WhatsApp Number', activeDoc.whatsappNum);
 
         return phones;
     }, [activeDoc, defaultPhone]);

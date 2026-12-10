@@ -1090,7 +1090,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
         setPayMethod('cash');
         setPayBankAccountId(bankAccounts[0]?._id || '');
         setPayReference('');
-        setPayCustomerPhone(quote.customerPhone || quote.whatsappNum || quote.contactPerson?.mobile || quote.contactPerson?.phone || quote.customerId?.primaryContact?.phone || quote.customerId?.primaryContact?.mobile || '');
+        setPayCustomerPhone(quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || quote.customerId?.primaryContact?.mobile || quote.customerId?.primaryContact?.phone || quote.whatsappNum || '');
         setSendPaySms(true);
     };
 
@@ -1116,7 +1116,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 direction: 'received',
                 customerId: selectedPayQuote.customerId?._id || selectedPayQuote.customerId || undefined,
                 partyName: selectedPayQuote.vehicleOwner || selectedPayQuote.customerName || 'Valued Customer',
-                customerPhone: payCustomerPhone || selectedPayQuote.customerPhone || selectedPayQuote.whatsappNum || undefined,
+                customerPhone: payCustomerPhone || selectedPayQuote.customerPhone || undefined,
                 vehicleNo: selectedPayQuote.vehicleNo || '',
                 amount: pVal,
                 method: payMethod,
@@ -1144,7 +1144,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
             const receiptData = {
                 ...(savedPayment || {}),
                 partyName: selectedPayQuote.vehicleOwner || selectedPayQuote.customerName || savedPayment?.partyName || 'Valued Customer',
-                customerPhone: payCustomerPhone || selectedPayQuote.customerPhone || selectedPayQuote.whatsappNum || '',
+                customerPhone: payCustomerPhone || selectedPayQuote.customerPhone || '',
                 vehicleNo: selectedPayQuote.vehicleNo || '',
                 totalDocAmount: selectedPayQuote.grandTotal,
                 totalBalanceDue: Math.max(0, +(bal - pVal).toFixed(2)),

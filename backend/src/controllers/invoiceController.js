@@ -8,6 +8,7 @@ import Warehouse from '../models/Warehouse.js';
 import { decreaseStock } from '../services/stockService.js';
 import { getNextSequence } from '../models/Counter.js';
 import { createAuditLog } from '../utils/auditLogger.js';
+import { syncEditedProductDescriptions } from '../utils/productDescriptionSync.js';
 
 export const deductStockForInvoice = async (invoice, userId) => {
     if (invoice.invoiceType === 'proforma') return; // Proforma NEVER impacts stock
@@ -229,6 +230,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
     });
 
     await invoice.save();
+    await syncEditedProductDescriptions(items, req.user._id);
     await deductStockForInvoice(invoice, req.user._id);
     if (customer?._id) {
         await updateCustomerBalance(customer._id);
@@ -256,7 +258,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
             method: req.body.paymentMethod || 'cash',
             paymentDate: new Date(),
             partyName: invoice.vehicleOwner || invoice.customerSnapshot?.name || 'Customer',
-            customerPhone: req.body.recipientPhone || invoice.customerPhone || invoice.whatsappNum || invoice.customerSnapshot?.mobile || invoice.customerSnapshot?.phone || '',
+            customerPhone: req.body.recipientPhone || invoice.customerPhone || invoice.customerSnapshot?.mobile || invoice.customerSnapshot?.phone || '', // WhatsApp only as last fallback (in smsService)
             vehicleNo: invoice.vehicleNo || '',
             allocations: [{
                 documentType: 'invoice',
@@ -815,6 +817,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     invoice.updatedBy = req.user._id;
 
     await invoice.save();
+    await syncEditedProductDescriptions(items, req.user._id);
 
     if (invoice.customerId) {
         await updateCustomerBalance(invoice.customerId);

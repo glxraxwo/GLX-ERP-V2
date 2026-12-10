@@ -3,6 +3,7 @@ import { backupDocumentAsPdf, sendPublicDocumentSms, sendDocumentUpdateSms } fro
 import asyncHandler from 'express-async-handler';
 import Quotation from '../models/Quotation.js';
 import { createAuditLog } from '../utils/auditLogger.js';
+import { syncEditedProductDescriptions } from '../utils/productDescriptionSync.js';
 
 /**
  * @desc    Create a quotation from an inquiry
@@ -58,6 +59,7 @@ export const createQuotation = asyncHandler(async (req, res) => {
         createdBy: req.user._id,
         version: 1
     });
+    await syncEditedProductDescriptions(req.body.items, req.user._id);
 
     createAuditLog({
         action: 'create',
@@ -320,6 +322,7 @@ export const updateQuotation = asyncHandler(async (req, res) => {
 
     await existing.save();
     const quotation = existing;
+    await syncEditedProductDescriptions(req.body.items, req.user._id);
 
     // If quotation is linked to a project, sync project financials
     if (quotation.convertedProjectId) {
@@ -606,7 +609,7 @@ export const convertQuotationToInvoice = asyncHandler(async (req, res) => {
             method: req.body.paymentMethod || 'cash',
             paymentDate: new Date(),
             partyName: quotation.vehicleOwner || quotation.customerName || 'Valued Customer',
-            customerPhone: quotation.customerPhone || quotation.whatsappNum || (quotation.contactPerson?.mobile || quotation.contactPerson?.phone) || '',
+            customerPhone: quotation.customerPhone || quotation.contactPerson?.mobile || quotation.contactPerson?.phone || '', // WhatsApp only as last fallback (in smsService)
             vehicleNo: quotation.vehicleNo || '',
             allocations: [{
                 documentType: 'invoice',
@@ -760,7 +763,7 @@ export const convertQuotationToProject = asyncHandler(async (req, res) => {
             method: req.body.paymentMethod || 'cash',
             paymentDate: new Date(),
             partyName: quotation.customerName || 'Walk-in Customer',
-            customerPhone: quotation.customerPhone || quotation.whatsappNum || (quotation.contactPerson?.mobile || quotation.contactPerson?.phone) || '',
+            customerPhone: quotation.customerPhone || quotation.contactPerson?.mobile || quotation.contactPerson?.phone || '', // WhatsApp only as last fallback (in smsService)
             allocations: [{
                 documentType: 'invoice',
                 documentId: invoice._id,

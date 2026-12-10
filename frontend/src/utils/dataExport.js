@@ -785,6 +785,15 @@ export const generateElementPDF = async (element) => {
                 const renderH = Math.min(imgHeight, maxPageHeight);
                 if (i > 0) pdf.addPage();
                 pdf.addImage(imgData, 'JPEG', marginX, marginTop, maxPageWidth, renderH);
+            } else if (pageEl.classList?.contains('print-page') && imgHeight <= maxPageHeight * 1.35) {
+                // Safety net: a document page (quotation/estimate/invoice) that came out a little taller
+                // than A4 is shrunk slightly to fit ONE page. Slicing it would push only a few rows onto
+                // an almost blank extra page.
+                console.warn('[PDF] Page ' + (i + 1) + ' was taller than A4; shrunk to fit instead of splitting.');
+                const fitWidth = (canvas.width * maxPageHeight) / canvas.height;
+                const fitX = marginX + (maxPageWidth - fitWidth) / 2;
+                if (i > 0) pdf.addPage();
+                pdf.addImage(imgData, 'JPEG', fitX, marginTop, fitWidth, maxPageHeight);
             } else {
                 // Taller than one A4 page - slice cleanly across multiple A4 pages at 100% full width
                 const canvasPageHeight = (canvas.width * maxPageHeight) / maxPageWidth;

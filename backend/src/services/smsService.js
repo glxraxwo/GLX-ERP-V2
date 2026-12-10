@@ -740,6 +740,8 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
         if (!payment) return { status: 'failed', error: 'No payment' };
         let clientPhone = payment.customerPhone || payment.contactNumber || '';
         let clientName = payment.partyName || '';
+        // SMS goes to the customer's own phone. WhatsApp is only used when no other number exists.
+        let whatsappFallback = '';
 
         // 1. Resolve phone and name from customerId if needed
         if (payment.customerId) {
@@ -747,9 +749,9 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
                 if (!clientPhone) {
                     clientPhone = payment.customerId.primaryContact?.mobile ||
                                   payment.customerId.primaryContact?.phone ||
-                                  payment.customerId.whatsappNumber ||
                                   payment.customerId.phone || '';
                 }
+                whatsappFallback = whatsappFallback || payment.customerId.whatsappNumber || '';
                 if (!clientName || clientName === 'Valued Customer') {
                     clientName = payment.customerId.displayName || payment.customerId.companyName || clientName;
                 }
@@ -760,11 +762,11 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
                     if (!clientPhone) {
                         clientPhone = cust.primaryContact?.mobile ||
                                       cust.primaryContact?.phone ||
-                                      cust.whatsappNumber ||
                                       cust.phone ||
                                       (cust.contacts && cust.contacts[0]?.mobile) ||
                                       (cust.contacts && cust.contacts[0]?.phone) || '';
                     }
+                    whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
                     if (!clientName || clientName === 'Valued Customer') {
                         clientName = cust.displayName || cust.companyName || clientName;
                     }
@@ -787,13 +789,15 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
                     const quote = await Quotation.findById(alloc.documentId).lean();
                     if (quote) {
                         if (!clientPhone) {
-                            clientPhone = quote.customerPhone || quote.whatsappNum || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
+                            clientPhone = quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
                         }
+                        whatsappFallback = whatsappFallback || quote.whatsappNum || '';
                         if (!clientPhone && quote.customerId) {
                             const Customer = mongoose.model('Customer');
                             const cust = await Customer.findById(quote.customerId).lean();
                             if (cust) {
-                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.whatsappNumber || cust.phone || '';
+                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
+                                whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
                             }
                         }
                         if (!clientName || clientName === 'Valued Customer') {
@@ -807,17 +811,19 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
                         if (!clientPhone) {
                             const isP = (v) => v && typeof v === 'string' && /^[0-9+() -]{7,15}$/.test(v.trim());
                             clientPhone = (isP(inv.customerPhone) && inv.customerPhone.trim()) ||
-                                          (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
                                           (isP(inv.customerSnapshot?.mobile) && inv.customerSnapshot.mobile.trim()) ||
                                           (isP(inv.customerSnapshot?.phone) && inv.customerSnapshot.phone.trim()) ||
-                                          (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) ||
                                           (isP(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
+                            whatsappFallback = whatsappFallback ||
+                                          (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
+                                          (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) || '';
                         }
                         if (!clientPhone && inv.customerId) {
                             const Customer = mongoose.model('Customer');
                             const cust = await Customer.findById(inv.customerId).lean();
                             if (cust) {
-                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.whatsappNumber || cust.phone || '';
+                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
+                                whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
                             }
                         }
                         if (!clientName || clientName === 'Valued Customer') {
@@ -829,6 +835,10 @@ export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
                     }
                 }
             }
+        }
+
+        if (!clientPhone && whatsappFallback) {
+            clientPhone = whatsappFallback;
         }
 
         if (clientPhone && !payment.customerPhone && payment._id) {
@@ -920,7 +930,7 @@ export const sendDocumentUpdateSms = async (doc, documentType = 'quotation', hos
         }
 
         // Determine client phone & name
-        let clientPhone = doc.customerSnapshot?.phone || doc.customerSnapshot?.mobile || doc.customerPhone || doc.contactNumber || doc.whatsappNum;
+        let clientPhone = doc.customerPhone || doc.customerSnapshot?.mobile || doc.customerSnapshot?.phone || doc.contactNumber;
         let clientName = doc.customerSnapshot?.name || doc.customerName || doc.vehicleOwner || 'Valued Customer';
 
         if (!clientPhone && doc.customerId) {
@@ -935,6 +945,8 @@ export const sendDocumentUpdateSms = async (doc, documentType = 'quotation', hos
                 console.warn('[SMS Service] Could not fetch customer details:', custErr.message);
             }
         }
+
+        if (!clientPhone) clientPhone = doc.whatsappNum || doc.customerSnapshot?.whatsappNum;
 
         if (!clientPhone) {
             console.log('[SMS Service] No phone number available for document update SMS:', doc.invoiceNumber || doc.quoteNumber || doc.quotationCode || doc._id);

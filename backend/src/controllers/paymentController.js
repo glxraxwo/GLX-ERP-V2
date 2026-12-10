@@ -33,6 +33,8 @@ export const createPayment = asyncHandler(async (req, res) => {
     try {
         let partyName = req.body.partyName || '';
         let customerPhone = req.body.customerPhone || rest.customerPhone || '';
+        // SMS goes to the customer's own phone. WhatsApp is only used when no other number exists.
+        let whatsappFallback = '';
         let vehicleNo = req.body.vehicleNo || rest.vehicleNo || '';
 
         // Validate & adjust allocations
@@ -54,11 +56,12 @@ export const createPayment = asyncHandler(async (req, res) => {
                 if (!customerPhone) {
                     const isP = (v) => v && typeof v === 'string' && /^[0-9+() -]{7,15}$/.test(v.trim());
                     customerPhone = (isP(inv.customerPhone) && inv.customerPhone.trim()) ||
-                                    (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
                                     (isP(inv.customerSnapshot?.mobile) && inv.customerSnapshot.mobile.trim()) ||
                                     (isP(inv.customerSnapshot?.phone) && inv.customerSnapshot.phone.trim()) ||
-                                    (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) ||
                                     (isP(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
+                    whatsappFallback = whatsappFallback ||
+                                    (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
+                                    (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) || '';
                 }
             } else if (alloc.documentType === 'bill') {
                 const bill = await Bill.findById(alloc.documentId);
@@ -81,7 +84,8 @@ export const createPayment = asyncHandler(async (req, res) => {
                     partyName = quote.vehicleOwner || quote.customerName || 'Valued Customer';
                 }
                 if (!customerPhone) {
-                    customerPhone = quote.customerPhone || quote.whatsappNum || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
+                    customerPhone = quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
+                    whatsappFallback = whatsappFallback || quote.whatsappNum || '';
                 }
             }
         }
@@ -95,8 +99,12 @@ export const createPayment = asyncHandler(async (req, res) => {
                     partyName = c.displayName;
                 }
                 if (!customerPhone && c) {
-                    customerPhone = c.primaryContact?.mobile || c.primaryContact?.phone || c.whatsappNumber || c.phone || (c.contacts && c.contacts[0]?.mobile) || (c.contacts && c.contacts[0]?.phone) || '';
+                    customerPhone = c.primaryContact?.mobile || c.primaryContact?.phone || c.phone || (c.contacts && c.contacts[0]?.mobile) || (c.contacts && c.contacts[0]?.phone) || '';
+                    whatsappFallback = whatsappFallback || c.whatsappNumber || '';
                 }
+            }
+            if (!customerPhone && whatsappFallback) {
+                customerPhone = whatsappFallback;
             }
             if (!partyName) partyName = 'Valued Customer';
         } else {
@@ -1646,8 +1654,8 @@ export const sendPaymentSms = asyncHandler(async (req, res) => {
     } else if (!payment.customerPhone && payment.customerId) {
         const phone = payment.customerId.primaryContact?.mobile ||
                       payment.customerId.primaryContact?.phone ||
-                      payment.customerId.whatsappNumber ||
-                      payment.customerId.phone || '';
+                      payment.customerId.phone ||
+                      payment.customerId.whatsappNumber || '';
         if (phone) {
             payment.customerPhone = phone;
             await Payment.updateOne({ _id: payment._id }, { $set: { customerPhone: phone } });

@@ -117,7 +117,9 @@ function reloadIfUpdateReady() {
   if (updateReady) window.location.reload();
 }
 
-if (!import.meta.env.DEV) {
+// Not in `npm run dev` (import.meta.hot only exists there). Don't use import.meta.env.DEV:
+// the server builds with NODE_ENV=development, which made DEV true in the live build.
+if (!import.meta.hot) {
   clearOldServiceWorkers();
 
   const origPush = history.pushState;

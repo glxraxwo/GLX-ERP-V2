@@ -373,13 +373,13 @@ export default function InvoiceDetailPage() {
                                 setQuickPayNotes('');
                                 const isPhone = (val) => val && typeof val === 'string' && /^[0-9+() -]{7,15}$/.test(val.trim());
                                 const phone = (isPhone(inv.customerPhone) && inv.customerPhone.trim()) ||
-                                    (isPhone(inv.whatsappNum) && inv.whatsappNum.trim()) ||
                                     (isPhone(inv.customerId?.primaryContact?.mobile) && inv.customerId.primaryContact.mobile.trim()) ||
                                     (isPhone(inv.customerId?.primaryContact?.phone) && inv.customerId.primaryContact.phone.trim()) ||
-                                    (isPhone(inv.customerId?.whatsappNumber) && inv.customerId.whatsappNumber.trim()) ||
                                     (isPhone(inv.customerId?.phone) && inv.customerId.phone.trim()) ||
                                     (isPhone(inv.customerSnapshot?.mobile) && inv.customerSnapshot.mobile.trim()) ||
                                     (isPhone(inv.customerSnapshot?.phone) && inv.customerSnapshot.phone.trim()) ||
+                                    (isPhone(inv.whatsappNum) && inv.whatsappNum.trim()) ||
+                                    (isPhone(inv.customerId?.whatsappNumber) && inv.customerId.whatsappNumber.trim()) ||
                                     (isPhone(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) ||
                                     (isPhone(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
                                 setQuickPayCustomerPhone(phone);
@@ -748,7 +748,7 @@ export default function InvoiceDetailPage() {
                     onClose={() => setShareModalOpen(false)}
                     documentId={inv._id}
                     documentType="invoice"
-                    defaultPhone={inv.customerSnapshot?.phone || ''}
+                    defaultPhone={inv.customerPhone || inv.customerSnapshot?.mobile || inv.customerSnapshot?.phone || ''}
                     document={inv}
                 />
             )}

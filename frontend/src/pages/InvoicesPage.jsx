@@ -165,13 +165,13 @@ export default function InvoicesPage() {
         setPayReference('');
         const isPhone = (val) => val && typeof val === 'string' && /^[0-9+() -]{7,15}$/.test(val.trim());
         const phone = (isPhone(r.customerPhone) && r.customerPhone.trim()) ||
-            (isPhone(r.whatsappNum) && r.whatsappNum.trim()) ||
             (isPhone(r.customerId?.primaryContact?.mobile) && r.customerId.primaryContact.mobile.trim()) ||
             (isPhone(r.customerId?.primaryContact?.phone) && r.customerId.primaryContact.phone.trim()) ||
-            (isPhone(r.customerId?.whatsappNumber) && r.customerId.whatsappNumber.trim()) ||
             (isPhone(r.customerId?.phone) && r.customerId.phone.trim()) ||
             (isPhone(r.customerSnapshot?.mobile) && r.customerSnapshot.mobile.trim()) ||
             (isPhone(r.customerSnapshot?.phone) && r.customerSnapshot.phone.trim()) ||
+            (isPhone(r.whatsappNum) && r.whatsappNum.trim()) ||
+            (isPhone(r.customerId?.whatsappNumber) && r.customerId.whatsappNumber.trim()) ||
             (isPhone(r.customerSnapshot?.whatsappNum) && r.customerSnapshot.whatsappNum.trim()) ||
             (isPhone(r.customerSnapshot?.contactName) && r.customerSnapshot.contactName.trim()) || '';
         setPayCustomerPhone(phone);

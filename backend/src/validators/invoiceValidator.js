@@ -16,6 +16,8 @@ const invoiceLineSchema = z.object({
     taxable: z.boolean().optional(),
     salesOrderLineId: objectId.optional(),
     notes: z.string().optional(),
+    // Set by the Add Item box when the description was edited: copy it back to the catalog product
+    saveDescriptionToProduct: z.boolean().optional(),
 });
 
 export const createInvoiceSchema = z.object({

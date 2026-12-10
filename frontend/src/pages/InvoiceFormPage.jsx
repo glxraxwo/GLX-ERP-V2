@@ -844,7 +844,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
         setSelectedCustomer(cust);
         setCustomerId(cust._id);
         setCustomerSearch(cust.displayName || cust.companyName || '');
-        setCustomerPhone(cust.primaryContact?.phone || cust.billingAddress?.phone || '');
+        setCustomerPhone(cust.primaryContact?.phone || cust.primaryContact?.mobile || cust.phone || cust.billingAddress?.phone || '');
         setCustomerEmail(cust.primaryContact?.email || '');
         setCustomerAddress(cust.billingAddress?.line1 || cust.primaryAddress?.line1 || '');
         setCustomerWhatsapp(cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.whatsappNumber || '');
@@ -1137,7 +1137,13 @@ export default function InvoiceFormPage({ defaultDocType }) {
     const updateModalItem = (field, value) => {
         setModalItem((prev) => {
             const next = { ...prev, [field]: value };
+            if (field === 'description') {
+                // Remember that the user typed in the description, so saving the document
+                // copies the edit back to the catalog product.
+                next.descriptionEditedByUser = true;
+            }
             if (field === 'productId') {
+                next.descriptionEditedByUser = false;
                 if (value) {
                     const p = productsData?.data?.find((x) => String(x._id) === String(value));
                     if (p) {
@@ -1219,6 +1225,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
             unitPrice: p,
             discount: p < 0 ? 0 : Math.max(0, +modalItem.discount || 0),
             taxable: p < 0 ? false : !!modalItem.taxable,
+            // Edited description of a catalog item -> saved back to that product when the document is saved
+            saveDescriptionToProduct: Boolean(modalItem.descriptionEditedByUser && isDescriptionModified),
         };
 
         if (editingIndex !== null) {
@@ -1418,6 +1426,15 @@ export default function InvoiceFormPage({ defaultDocType }) {
             return;
         }
 
+        // Items whose edited description is saved back to the catalog product on save.
+        // Refresh the product list afterwards so the next "Add Item" shows the new description.
+        const hasProductDescriptionEdits = items.some((i) => i.productId && i.saveDescriptionToProduct);
+        const refreshProductsIfDescriptionsSaved = () => {
+            if (hasProductDescriptionEdits) {
+                queryClient.invalidateQueries({ queryKey: ['products'] });
+            }
+        };
+
         setIsSubmittingDoc(true);
         try {
             // Strict Separation:
@@ -1473,6 +1490,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                             discountAmount: +(d * q).toFixed(2),
                             taxRate: p > 0 ? (+i.taxRate || 0) : 0,
                             taxable: p > 0 ? i.taxable : false,
+                            saveDescriptionToProduct: (i.productId && i.saveDescriptionToProduct) ? true : undefined,
                         };
                     }),
                     shippingCost: +shippingCost || 0,
@@ -1521,6 +1539,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     await queryClient.invalidateQueries({ queryKey: ['invoices'] });
                     await queryClient.invalidateQueries({ queryKey: ['invoicesAging'] });
                     clearFormDraft(draftKey);
+                    refreshProductsIfDescriptionsSaved();
                     setHasRestoredDraft(false);
                     toast.success(`Invoice ${existingInvoice?.invoiceNumber || ''} updated successfully!`);
                     const updatedInvoice = res?.data || existingInvoice;
@@ -1530,12 +1549,13 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docType: 'invoice',
                         doc: updatedInvoice,
                         actionTitle: `Invoice ${existingInvoice?.invoiceNumber || ''} Updated`,
-                        defaultPhone: customerPhone || customerWhatsapp || selectedCustomer?.primaryContact?.phone || '',
+                        defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices/${editDocId}`)
                     });
                 } else {
                     const result = await createMutation.mutateAsync(invoicePayload);
                     clearFormDraft(draftKey);
+                    refreshProductsIfDescriptionsSaved();
                     setHasRestoredDraft(false);
                     toast.success('Invoice created successfully!');
                     const createdInvoice = result.data;
@@ -1545,7 +1565,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docType: 'invoice',
                         doc: createdInvoice,
                         actionTitle: `Invoice ${createdInvoice.invoiceNumber || ''} Created`,
-                        defaultPhone: customerPhone || customerWhatsapp || selectedCustomer?.primaryContact?.phone || '',
+                        defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices/${createdInvoice._id}`)
                     });
                 }
@@ -1611,6 +1631,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                             unitPrice: p,
                             discount: d,
                             subtotal: lineSub,
+                            saveDescriptionToProduct: (i.productId && i.saveDescriptionToProduct) ? true : undefined,
                         };
                     }),
                     totalAmount: totals.sub,
@@ -1640,6 +1661,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     await queryClient.invalidateQueries({ queryKey: ['quotations'] });
                     await queryClient.invalidateQueries({ queryKey: ['quotation', editDocId] });
                     clearFormDraft(draftKey);
+                    refreshProductsIfDescriptionsSaved();
                     setHasRestoredDraft(false);
                     toast.success(`${docLabel} ${paddedQuoteNumber || existingInvoice?.quoteNumber || ''} updated successfully!`);
                     const updatedQuote = res?.data || { ...existingInvoice, ...quotePayload, _id: editDocId };
@@ -1649,12 +1671,13 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docType: effectiveDocType,
                         doc: updatedQuote,
                         actionTitle: `${docLabel} Updated`,
-                        defaultPhone: customerPhone || customerWhatsapp || selectedCustomer?.primaryContact?.phone || '',
+                        defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices?tab=${effectiveDocType === 'estimate' ? 'estimates' : 'quotations'}`)
                     });
                 } else {
                     const { data: res } = await api.post('/crm/quotations', quotePayload);
                     clearFormDraft(draftKey);
+                    refreshProductsIfDescriptionsSaved();
                     setHasRestoredDraft(false);
                     toast.success(`${docLabel} created successfully!`);
                     const createdQuote = res?.data;
@@ -1664,7 +1687,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docType: effectiveDocType,
                         doc: createdQuote,
                         actionTitle: `${docLabel} Created`,
-                        defaultPhone: customerPhone || customerWhatsapp || selectedCustomer?.primaryContact?.phone || '',
+                        defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices?tab=${effectiveDocType === 'estimate' ? 'estimates' : 'quotations'}`)
                     });
                 }
