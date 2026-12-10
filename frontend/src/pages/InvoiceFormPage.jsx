@@ -23,7 +23,7 @@ import { customersApi } from '../features/customers/customersApi';
 import { productsApi } from '../features/products/productsApi';
 import { masterDataApi } from '../features/masterData/masterDataApi';
 import { getSalesRepOptions, saveSalesRep } from '../utils/salesRepService';
-import { getSavedTerms, saveDefaultTerms } from '../utils/termsService';
+import { getSavedTerms, saveDefaultTerms, fetchDefaultTerms } from '../utils/termsService';
 import { useCreateInvoice } from '../features/invoices/useInvoices';
 import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
 import Modal from '../components/ui/Modal';
@@ -148,6 +148,17 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 if (quote.completionOfWork) setCompletionOfWork(quote.completionOfWork);
                 if (quote.validityQuotation) setValidityQuotation(quote.validityQuotation);
                 if (quote.warrantyCondition || quote.warrantyInfo) setWarrantyCondition(quote.warrantyCondition || quote.warrantyInfo);
+                {
+                    // The document's own terms are the starting point, so "Modified" only shows after a real edit.
+                    const base = getSavedTerms();
+                    setInitialTerms({
+                        remarks: quote.remarks || quote.notes || base.remarks,
+                        conditionOfPayments: quote.conditionOfPayments || base.conditionOfPayments,
+                        completionOfWork: quote.completionOfWork || base.completionOfWork,
+                        validityQuotation: quote.validityQuotation || base.validityQuotation,
+                        warrantyCondition: quote.warrantyCondition || quote.warrantyInfo || base.warrantyCondition,
+                    });
+                }
                 if (quote.laborCost) setLaborCost(quote.laborCost);
 
                 if (quote.advanceAmount > 0 || quote.advancePercentage > 0) {
@@ -212,6 +223,17 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     if (inv.completionOfWork) setCompletionOfWork(inv.completionOfWork);
                     if (inv.validityQuotation) setValidityQuotation(inv.validityQuotation);
                     if (inv.warrantyCondition) setWarrantyCondition(inv.warrantyCondition);
+                    {
+                        // The document's own terms are the starting point, so "Modified" only shows after a real edit.
+                        const base = getSavedTerms();
+                        setInitialTerms({
+                            remarks: inv.remarks || base.remarks,
+                            conditionOfPayments: inv.conditionOfPayments || base.conditionOfPayments,
+                            completionOfWork: inv.completionOfWork || base.completionOfWork,
+                            validityQuotation: inv.validityQuotation || base.validityQuotation,
+                            warrantyCondition: inv.warrantyCondition || base.warrantyCondition,
+                        });
+                    }
 
                     if (inv.showAdvanceOnInvoice || (inv.advanceAmount > 0)) {
                         setShowAdvance(true);
@@ -824,6 +846,38 @@ export default function InvoiceFormPage({ defaultDocType }) {
             warrantyCondition !== initialTerms.warrantyCondition
         );
     }, [initialTerms, remarks, conditionOfPayments, completionOfWork, validityQuotation, warrantyCondition]);
+
+    // Per-field "Modified" check (compared with the terms this document started with / last saved defaults)
+    const isTermFieldModified = (field, value) => Boolean(initialTerms) && (value ?? '') !== (initialTerms[field] ?? '');
+    const renderTermModifiedTag = (field, value) => (
+        isTermFieldModified(field, value) ? (
+            <span className="text-[10px] font-bold normal-case text-amber-700 dark:text-amber-300 bg-amber-100/90 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                Modified
+            </span>
+        ) : null
+    );
+    const [isSavingDefaultTerms, setIsSavingDefaultTerms] = useState(false);
+
+    // New documents: load the shared default terms saved on the server (same on every computer).
+    const isTermsModifiedRef = useRef(false);
+    isTermsModifiedRef.current = isTermsModified;
+    useEffect(() => {
+        if (editDocId) return undefined;
+        let cancelled = false;
+        fetchDefaultTerms().then((serverTerms) => {
+            if (cancelled || !serverTerms) return;
+            if (!isTermsModifiedRef.current) {
+                // Nothing typed yet: fill the fields with the saved defaults.
+                setRemarks(serverTerms.remarks);
+                setConditionOfPayments(serverTerms.conditionOfPayments);
+                setCompletionOfWork(serverTerms.completionOfWork);
+                setValidityQuotation(serverTerms.validityQuotation);
+                setWarrantyCondition(serverTerms.warrantyCondition);
+            }
+            setInitialTerms(serverTerms);
+        });
+        return () => { cancelled = true; };
+    }, [editDocId]);
 
     const employees = Array.isArray(employeesData) ? employeesData : [];
     const users = Array.isArray(usersData) ? usersData : [];
@@ -1572,13 +1626,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
             } else {
                 // Quotation or Estimate document
                 const effectiveDocType = isEditingQuotation ? (existingInvoice.documentType || 'quotation') : (docType === 'estimate' ? 'estimate' : 'quotation');
-                saveDefaultTerms({
-                    remarks,
-                    conditionOfPayments,
-                    completionOfWork,
-                    validityQuotation,
-                    warrantyCondition,
-                }, effectiveDocType);
+                // Default terms are NOT changed here. They change only via the terms card's Save + confirm.
 
                 const rawQuoteNumber = quoteNumber.trim() || existingInvoice?.quoteNumber || '';
                 const paddedQuoteNumber = rawQuoteNumber ? rawQuoteNumber.replace(/(\d+)$/, (m) => m.length < 5 ? m.padStart(5, '0') : m) : undefined;
@@ -2263,7 +2311,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs px-3 py-1.5"
                                             >
                                                 <Save size={13} className="mr-1" />
-                                                Save Terms &amp; Conditions
+                                                Save as Default
                                             </Button>
                                         </div>
                                     )}
@@ -2272,8 +2320,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                 <div className="p-4 sm:p-5 space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
+                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
                                                 Remarks
+                                                {renderTermModifiedTag('remarks', remarks)}
                                             </label>
                                             <textarea
                                                 rows={2}
@@ -2285,8 +2334,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
+                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
                                                 Condition of Payments
+                                                {renderTermModifiedTag('conditionOfPayments', conditionOfPayments)}
                                             </label>
                                             <textarea
                                                 rows={2}
@@ -2298,8 +2348,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
+                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
                                                 Completion of Work
+                                                {renderTermModifiedTag('completionOfWork', completionOfWork)}
                                             </label>
                                             <input
                                                 type="text"
@@ -2311,8 +2362,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                         </div>
 
                                         <div>
-                                            <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
+                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
                                                 Validity ({docTypeLabel})
+                                                {renderTermModifiedTag('validityQuotation', validityQuotation)}
                                             </label>
                                             <input
                                                 type="text"
@@ -2324,8 +2376,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                         </div>
 
                                         <div className="md:col-span-2">
-                                            <label className="block text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
+                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
                                                 Warranty
+                                                {renderTermModifiedTag('warrantyCondition', warrantyCondition)}
                                             </label>
                                             <textarea
                                                 rows={2}
@@ -4167,12 +4220,13 @@ export default function InvoiceFormPage({ defaultDocType }) {
 
             <ConfirmDialog
                 isOpen={isConfirmTermsModalOpen}
-                title="Save Terms & Conditions Changes?"
-                message="Are you sure you want to apply and save these updated Terms and Conditions for this document?"
+                title="Confirm?"
+                message="Save these Terms & Conditions as the default? Every new invoice, quotation and estimate will start with this text. This document stays open so you can carry on."
                 confirmLabel="Yes, Save"
                 cancelLabel="Cancel"
                 confirmVariant="primary"
-                onConfirm={() => {
+                loading={isSavingDefaultTerms}
+                onConfirm={async () => {
                     const termsToSave = {
                         remarks,
                         conditionOfPayments,
@@ -4180,12 +4234,19 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         validityQuotation,
                         warrantyCondition,
                     };
-                    saveDefaultTerms(termsToSave, docType);
-                    setInitialTerms(termsToSave);
-                    setIsConfirmTermsModalOpen(false);
-                    toast.success('Terms & Conditions confirmed and updated successfully!');
+                    setIsSavingDefaultTerms(true);
+                    try {
+                        await saveDefaultTerms(termsToSave);
+                        setInitialTerms(termsToSave);
+                        setIsConfirmTermsModalOpen(false);
+                        toast.success('Saved. New documents will use these terms.');
+                    } catch (err) {
+                        toast.error(err?.response?.data?.message || 'Could not save the default terms. Please try again.');
+                    } finally {
+                        setIsSavingDefaultTerms(false);
+                    }
                 }}
-                onClose={() => setIsConfirmTermsModalOpen(false)}
+                onClose={() => { if (!isSavingDefaultTerms) setIsConfirmTermsModalOpen(false); }}
             />
 
             {/* Post-Save SMS Prompt Modal (Invoice, Quotation, Estimate) */}

@@ -18,7 +18,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog';
 import CreatableCombobox from '../components/ui/CreatableCombobox';
 import { masterDataApi } from '../features/masterData/masterDataApi';
 import { getSalesRepOptions, saveSalesRep } from '../utils/salesRepService';
-import { getSavedTerms, saveDefaultTerms } from '../utils/termsService';
+import { getSavedTerms, saveDefaultTerms, fetchDefaultTerms } from '../utils/termsService';
 import { useSettings } from '../features/settings/useSettings';
 import DocumentPrintView from '../components/print/DocumentPrintView';
 import PaymentReceiptPrintView from '../components/print/PaymentReceiptPrintView';
@@ -67,6 +67,9 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
     const [insuranceCompanies, setInsuranceCompanies] = useState([]);
     const [nextQuoteNumber, setNextQuoteNumber] = useState('');
     const [initialQuoteTerms, setInitialQuoteTerms] = useState(null);
+    const [isSavingDefaultTerms, setIsSavingDefaultTerms] = useState(false);
+    // Refresh the shared default terms from the server so "New Quotation/Estimate" starts with the latest saved text.
+    useEffect(() => { fetchDefaultTerms(); }, []);
     const [isConfirmQuoteTermsOpen, setIsConfirmQuoteTermsOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -903,13 +906,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 saveSalesRep(payload.salesRep);
             }
 
-            saveDefaultTerms({
-                conditionOfPayments: payload.conditionOfPayments,
-                completionOfWork: payload.completionOfWork,
-                validityQuotation: payload.validityQuotation,
-                warrantyCondition: payload.warrantyCondition,
-                remarks: payload.remarks,
-            }, payload.documentType);
+            // Default terms are NOT changed here. They change only via the terms card's Save + confirm.
 
             let savedDoc = null;
             if (editing) {
@@ -2685,7 +2682,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                                         className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs px-3 py-1.5"
                                     >
                                         <Save size={13} className="mr-1" />
-                                        Save Terms &amp; Conditions
+                                        Save as Default
                                     </Button>
                                 </div>
                             )}
@@ -2693,7 +2690,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Remarks</label>
+                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Remarks{initialQuoteTerms && (formData.remarks || '') !== (initialQuoteTerms.remarks || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
                                 <textarea 
                                     rows={2}
                                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
@@ -2704,7 +2701,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Condition of Payments</label>
+                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Condition of Payments{initialQuoteTerms && (formData.conditionOfPayments || '') !== (initialQuoteTerms.conditionOfPayments || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
                                 <textarea 
                                     rows={2}
                                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
@@ -2715,7 +2712,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Completion of Work</label>
+                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Completion of Work{initialQuoteTerms && (formData.completionOfWork || '') !== (initialQuoteTerms.completionOfWork || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
                                 <input 
                                     type="text"
                                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
@@ -2726,7 +2723,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Validity (Quotation / Invoice)</label>
+                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Validity (Quotation / Invoice){initialQuoteTerms && (formData.validityQuotation || '') !== (initialQuoteTerms.validityQuotation || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
                                 <input 
                                     type="text"
                                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
@@ -2737,7 +2734,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                             </div>
 
                             <div className="md:col-span-2">
-                                <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Warranty</label>
+                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Warranty{initialQuoteTerms && (formData.warrantyCondition || '') !== (initialQuoteTerms.warrantyCondition || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
                                 <textarea 
                                     rows={2}
                                     className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
@@ -3783,12 +3780,13 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
             <ConfirmDialog
                 isOpen={isConfirmQuoteTermsOpen}
-                title="Save Terms & Conditions Changes?"
-                message="Are you sure you want to apply and save these updated Terms and Conditions for this document?"
+                title="Confirm?"
+                message="Save these Terms & Conditions as the default? Every new invoice, quotation and estimate will start with this text. This document stays open so you can carry on."
                 confirmText="Yes, Save"
                 cancelText="Cancel"
                 variant="primary"
-                onConfirm={() => {
+                loading={isSavingDefaultTerms}
+                onConfirm={async () => {
                     const termsToSave = {
                         remarks: formData.remarks || '',
                         conditionOfPayments: formData.conditionOfPayments || '',
@@ -3796,12 +3794,19 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                         validityQuotation: formData.validityQuotation || '',
                         warrantyCondition: formData.warrantyCondition || '',
                     };
-                    saveDefaultTerms(termsToSave, formData.documentType);
-                    setInitialQuoteTerms(termsToSave);
-                    setIsConfirmQuoteTermsOpen(false);
-                    toast.success('Terms & Conditions confirmed and updated!');
+                    setIsSavingDefaultTerms(true);
+                    try {
+                        await saveDefaultTerms(termsToSave);
+                        setInitialQuoteTerms(termsToSave);
+                        setIsConfirmQuoteTermsOpen(false);
+                        toast.success('Saved. New documents will use these terms.');
+                    } catch (err) {
+                        toast.error(err?.response?.data?.message || 'Could not save the default terms. Please try again.');
+                    } finally {
+                        setIsSavingDefaultTerms(false);
+                    }
                 }}
-                onClose={() => setIsConfirmQuoteTermsOpen(false)}
+                onClose={() => { if (!isSavingDefaultTerms) setIsConfirmQuoteTermsOpen(false); }}
             />
 
             {/* Offscreen print renderer for direct row/card PDF downloads */}

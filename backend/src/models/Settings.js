@@ -113,6 +113,17 @@ const settingsSchema = new mongoose.Schema({
         type: Number,
         default: 3
     },
+    // Default Terms & Conditions for new Invoices / Quotations / Estimates.
+    // Changed only when a user edits the terms on a document, presses Save and confirms.
+    documentTerms: {
+        remarks: { type: String },
+        conditionOfPayments: { type: String },
+        completionOfWork: { type: String },
+        validityQuotation: { type: String },
+        warrantyCondition: { type: String },
+        updatedAt: { type: Date },
+        updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+    },
     updatedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User'
