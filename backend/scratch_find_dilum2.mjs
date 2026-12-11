@@ -1,0 +1,20 @@
+import dotenv from 'dotenv'; import mongoose from 'mongoose'; import fs from 'fs';
+dotenv.config({quiet:true});
+await mongoose.connect(process.env.MONGO_URI);
+const db = mongoose.connection.db;
+const cid = new mongoose.Types.ObjectId('6abeac08853fc00367196318');
+const rx=/dil/i;
+const q = await db.collection('quotations').find({$or:[{customerId:cid},{customerName:rx}]}).toArray();
+console.log(q.map(x=>Object.keys(x).filter(k=>/num|no$/i.test(k)).map(k=>k+'='+x[k]).join(' ')+' '+x.documentType));
+const inv = await db.collection('invoices').find({$or:[{customerId:cid},{'customerSnapshot.name':rx}]}).toArray();
+const docIds=[...q,...inv].map(x=>x._id);
+const pay = await db.collection('payments').find({$or:[{customerId:cid},{'allocations.documentId':{$in:docIds}}]}).toArray();
+const sm = await db.collection('stockmovements').find({}).toArray();
+const set=new Set(docIds.map(String));
+const smh = sm.filter(d=>{const s=JSON.stringify(d);for(const x of set) if(s.includes(x)) return true;return false;});
+console.log('SM', smh.map(m=>[m.movementType||m.type, m.referenceType, m.referenceNumber||m.reference, m.quantity, m.productName||m.productId].join('|')));
+const pids=pay.map(p=>String(p._id)); const other=['bankaccounts','pettycashes','expenses','creditnotes','projects','salesorders','stockreservations','dailypnls'];
+for (const c of other){ const ds=await db.collection(c).find({}).toArray(); const h=ds.filter(d=>{const s=JSON.stringify(d);return pids.some(x=>s.includes(x))||[...set].some(x=>s.includes(x))}); if(h.length) console.log('REF2',c,h.length);}
+const out={exportedAt:new Date(),customer:await db.collection('customers').findOne({_id:cid}),quotations:q,invoices:inv,payments:pay,stockmovements:smh};
+const f='backups/dilum_vd_backup_'+Date.now()+'.json'; fs.mkdirSync('backups',{recursive:true}); fs.writeFileSync(f,JSON.stringify(out,null,2)); console.log('BACKUP',f, fs.statSync(f).size);
+await mongoose.disconnect();

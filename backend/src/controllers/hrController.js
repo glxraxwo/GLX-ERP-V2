@@ -1,4 +1,5 @@
 import asyncHandler from 'express-async-handler';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Department from '../models/Department.js';
 import Designation from '../models/Designation.js';
@@ -96,6 +97,8 @@ export const deleteDesignation = asyncHandler(async (req, res) => {
 
 // No employee field is mandatory. Blank values from the form ('' / null) would make
 // Mongoose fail on ObjectId refs and enum fields, so drop them before saving.
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const EMPLOYEE_REF_FIELDS = ['userId', 'departmentId', 'designationId', 'reportsToId', 'workShift', 'salaryStructureId', 'leaveStructureId'];
 const EMPLOYEE_ENUM_FIELDS = ['paymentType', 'employeeCategory'];
 const EMPLOYEE_DOC_FIELDS = ['gsCertificate', 'educationCertificates', 'policeReport'];
@@ -163,7 +166,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
     if (req.body.departmentId && typeof req.body.departmentId === 'string' && !mongoose.Types.ObjectId.isValid(req.body.departmentId)) {
         const deptName = req.body.departmentId.trim();
         if (deptName) {
-            let dept = await Department.findOne({ name: { $regex: new RegExp('^' + deptName + '$', 'i') } });
+            let dept = await Department.findOne({ name: { $regex: new RegExp('^' + escapeRegex(deptName) + '$', 'i') } });
             if (!dept) {
                 const code = deptName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + Math.floor(100 + Math.random() * 900);
                 dept = await Department.create({ name: deptName, code });
@@ -176,7 +179,7 @@ export const createEmployee = asyncHandler(async (req, res) => {
     if (req.body.designationId && typeof req.body.designationId === 'string' && !mongoose.Types.ObjectId.isValid(req.body.designationId)) {
         const desName = req.body.designationId.trim();
         if (desName) {
-            let des = await Designation.findOne({ name: { $regex: new RegExp('^' + desName + '$', 'i') } });
+            let des = await Designation.findOne({ name: { $regex: new RegExp('^' + escapeRegex(desName) + '$', 'i') } });
             if (!des) {
                 const code = desName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + Math.floor(100 + Math.random() * 900);
                 des = await Designation.create({ name: desName, code, departmentId: req.body.departmentId || undefined });
@@ -353,7 +356,7 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     if (req.body.departmentId && typeof req.body.departmentId === 'string' && !mongoose.Types.ObjectId.isValid(req.body.departmentId)) {
         const deptName = req.body.departmentId.trim();
         if (deptName) {
-            let dept = await Department.findOne({ name: { $regex: new RegExp('^' + deptName + '$', 'i') } });
+            let dept = await Department.findOne({ name: { $regex: new RegExp('^' + escapeRegex(deptName) + '$', 'i') } });
             if (!dept) {
                 const code = deptName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + Math.floor(100 + Math.random() * 900);
                 dept = await Department.create({ name: deptName, code });
@@ -366,7 +369,7 @@ export const updateEmployee = asyncHandler(async (req, res) => {
     if (req.body.designationId && typeof req.body.designationId === 'string' && !mongoose.Types.ObjectId.isValid(req.body.designationId)) {
         const desName = req.body.designationId.trim();
         if (desName) {
-            let des = await Designation.findOne({ name: { $regex: new RegExp('^' + desName + '$', 'i') } });
+            let des = await Designation.findOne({ name: { $regex: new RegExp('^' + escapeRegex(desName) + '$', 'i') } });
             if (!des) {
                 const code = desName.slice(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + Math.floor(100 + Math.random() * 900);
                 des = await Designation.create({ name: desName, code, departmentId: req.body.departmentId || undefined });
