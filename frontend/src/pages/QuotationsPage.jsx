@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import {
     Plus, FileText, Trash2, Send,
     MapPin, Clock, X, ShoppingCart, Edit, Eye, Download, Search, Image as ImageIcon, Printer, CheckCircle, RotateCcw, Briefcase,
-    Calendar, LayoutList, LayoutGrid, XCircle, Ban, Sparkles, Save, AlertCircle, Receipt, Lock, Truck
+    Calendar, LayoutList, LayoutGrid, XCircle, Ban, Sparkles, Save, AlertCircle, Receipt, Lock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -81,7 +81,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
     const [deleting, setDeleting] = useState(null);
     const [saving, setSaving] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [vehicleNoFilter, setVehicleNoFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [searchParams] = useSearchParams();
     const typeFromUrl = searchParams.get('type') || '';
@@ -399,7 +398,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
     const filteredQuotations = useMemo(() => {
         const normalizeVeh = (v) => String(v || '').toLowerCase().replace(/[\s-]+/g, '');
         const qNorm = normalizeVeh(searchQuery);
-        const vehFilterNorm = normalizeVeh(vehicleNoFilter);
 
         return quotations.filter((quote) => {
             const quoteVeh = (quote.vehicleNo || '').toLowerCase();
@@ -414,10 +412,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 (quote.insuranceCompany || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
                 (quote.customerName || quote.vehicleOwner || quote.customerId?.companyName || quote.customerId?.displayName || '').toLowerCase().includes(searchQuery.toLowerCase());
             
-            const matchesVehicleNo = vehicleNoFilter.trim()
-                ? (quoteVeh.includes(vehicleNoFilter.toLowerCase().trim()) || (vehFilterNorm.length >= 1 && quoteVehNorm.includes(vehFilterNorm)))
-                : true;
-
             // Tab filtering
             let matchesTab = true;
             const isEst = quote.documentType === 'estimate' || quote.quoteNumber?.startsWith('EST') || quote.quoteNumber?.includes('/EST/') || quote.quotationCode?.includes('/EST/');
@@ -445,9 +439,9 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 matchesDate = false;
             }
 
-            return matchesSearch && matchesVehicleNo && matchesTab && matchesStatus && matchesDocType && matchesDate;
+            return matchesSearch && matchesTab && matchesStatus && matchesDocType && matchesDate;
         });
-    }, [quotations, searchQuery, vehicleNoFilter, activeTab, statusFilter, documentTypeFilter, startDate, endDate]);
+    }, [quotations, searchQuery, activeTab, statusFilter, documentTypeFilter, startDate, endDate]);
 
     const fetchData = async () => {
         try {
@@ -1675,27 +1669,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                                 }
                             }}
                         />
-                    </div>
-
-                    <div className="relative w-full sm:w-44">
-                        <Truck size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-                        <input
-                            type="text"
-                            placeholder="Filter by Vehicle No..."
-                            className="w-full pl-9 pr-7 py-2 border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#132238] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 rounded-lg text-sm text-[16px] min-h-[44px] focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase"
-                            value={vehicleNoFilter}
-                            onChange={(e) => setVehicleNoFilter(e.target.value)}
-                        />
-                        {vehicleNoFilter && (
-                            <button
-                                type="button"
-                                onClick={() => setVehicleNoFilter('')}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
-                                title="Clear vehicle filter"
-                            >
-                                <X size={14} />
-                            </button>
-                        )}
                     </div>
 
                     <div className="w-full sm:w-44">
