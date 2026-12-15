@@ -3243,7 +3243,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                 <SearchableSelect
                                     triggerRef={catalogSelectTriggerRef}
                                     triggerClassName="bg-blue-50/90 dark:bg-blue-950/60 border-2 border-blue-300 dark:border-blue-700 hover:bg-blue-50 focus-within:bg-white dark:focus-within:bg-slate-900 shadow-2xs"
-                                    placeholder="Type to search catalog product..."
+                                    placeholder="Search by Product / Material Name (English)..."
+                                    searchByNameOnly={true}
                                     options={productOptions}
                                     value={modalItem.productId || ''}
                                     onChange={(e) => updateModalItem('productId', e.target.value)}

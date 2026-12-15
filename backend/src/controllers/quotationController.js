@@ -92,13 +92,26 @@ export const createQuotation = asyncHandler(async (req, res) => {
     res.status(201).json({ success: true, data: quotation });
 });
 
+const buildFlexibleVehicleRegex = (raw) => {
+    const cleaned = String(raw || '').trim();
+    const compact = cleaned.replace(/[\s-]+/g, '');
+    if (compact.length >= 2) {
+        const pattern = compact
+            .split('')
+            .map((ch) => ch.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'))
+            .join('[\\s-]*');
+        return new RegExp(pattern, 'i');
+    }
+    return new RegExp(cleaned.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i');
+};
+
 /**
  * @desc    Get quotations
  * @route   GET /api/quotations
  * @access  Private
  */
 export const getQuotations = asyncHandler(async (req, res) => {
-    const { status, documentType, search, startDate, endDate, page = 1, limit = 1000 } = req.query;
+    const { status, documentType, search, vehicleNo, startDate, endDate, page = 1, limit = 1000 } = req.query;
     const filter = { deletedAt: null };
     if (status) filter.status = status;
     if (documentType) filter.documentType = documentType;
@@ -106,17 +119,22 @@ export const getQuotations = asyncHandler(async (req, res) => {
     const andConditions = [];
 
     if (search) {
+        const vehicleRegex = buildFlexibleVehicleRegex(search);
         andConditions.push({
             $or: [
                 { quoteNumber: { $regex: search, $options: 'i' } },
                 { quotationCode: { $regex: search, $options: 'i' } },
                 { customerName: { $regex: search, $options: 'i' } },
                 { vehicleOwner: { $regex: search, $options: 'i' } },
-                { vehicleNo: { $regex: search, $options: 'i' } },
+                { vehicleNo: vehicleRegex },
                 { vehicleModel: { $regex: search, $options: 'i' } },
                 { insuranceCompany: { $regex: search, $options: 'i' } },
             ]
         });
+    }
+
+    if (vehicleNo && String(vehicleNo).trim()) {
+        andConditions.push({ vehicleNo: buildFlexibleVehicleRegex(vehicleNo) });
     }
 
     if (startDate || endDate) {

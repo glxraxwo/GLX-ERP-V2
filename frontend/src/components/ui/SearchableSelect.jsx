@@ -19,6 +19,7 @@ const SearchableSelect = forwardRef(({
     disabled = false,
     name,
     onBlur,
+    searchByNameOnly = false,
     ...props
 }, ref) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -71,6 +72,22 @@ const SearchableSelect = forwardRef(({
 
         for (const opt of options) {
             const rawName = String(opt.productName || opt.name || opt.label || '').toLowerCase().trim();
+            if (searchByNameOnly) {
+                const matchesAllNameTokens = tokens.every((token) => rawName.includes(token));
+                if (!matchesAllNameTokens) continue;
+
+                let score = 4;
+                if (rawName.startsWith(q)) {
+                    score = 1;
+                } else if (new RegExp(`(^|\\s)${escapeRegex(q)}`).test(rawName)) {
+                    score = 2;
+                } else if (rawName.includes(q)) {
+                    score = 3;
+                }
+                scored.push({ opt, score, nameLen: rawName.length });
+                continue;
+            }
+
             const sinhalaStr = String(opt.sinhalaName || '').toLowerCase().trim();
             const codeStr = String(opt.productCode || opt.code || opt.sku || '').toLowerCase().trim();
             const descStr = String(opt.description || '').toLowerCase().trim();
@@ -115,7 +132,7 @@ const SearchableSelect = forwardRef(({
         });
 
         return scored.map((s) => s.opt);
-    }, [options, searchTerm]);
+    }, [options, searchTerm, searchByNameOnly]);
 
     const highlightedOption = filteredOptions[highlightedIndex] || null;
     const hasAnyDescription = useMemo(() => {

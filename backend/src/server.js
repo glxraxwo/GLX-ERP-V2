@@ -67,6 +67,7 @@ import machineRoutes from './routes/machineRoutes.js';
 import { initSocket } from './services/socketService.js';
 import './services/autoBackupService.js'; // Initialize automated backup listener
 import { initCertificationAlerts } from './services/certificationAlertService.js';
+import { initMongoClusterBackup } from './services/mongoClusterBackupService.js';
 import gatePassRoutes from './routes/gatePassRoutes.js';
 import expenseRoutes from './routes/expenseRoutes.js';
 import vehicleModelRoutes from './routes/vehicleModelRoutes.js';
@@ -588,6 +589,8 @@ const httpServer = createServer(app);
 const io = initSocket(httpServer);
 // Initialise certification expiry alert cron (daily 08:00 AM)
 initCertificationAlerts(io);
+// Initialise hourly secondary MongoDB cluster backup (Asia/Colombo)
+initMongoClusterBackup();
 
 httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`✓ Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);

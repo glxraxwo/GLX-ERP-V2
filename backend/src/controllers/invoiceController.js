@@ -431,12 +431,25 @@ export const createFromSalesOrder = asyncHandler(async (req, res) => {
     res.status(201).json({ success: true, data: populated });
 });
 
+const buildFlexibleVehicleRegex = (raw) => {
+    const cleaned = String(raw || '').trim();
+    const compact = cleaned.replace(/[\s-]+/g, '');
+    if (compact.length >= 2) {
+        const pattern = compact
+            .split('')
+            .map((ch) => ch.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'))
+            .join('[\\s-]*');
+        return new RegExp(pattern, 'i');
+    }
+    return new RegExp(cleaned.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i');
+};
+
 /**
  * GET /api/invoices
  */
 export const getInvoices = asyncHandler(async (req, res) => {
     const {
-        search, customerId, paymentStatus, status, agingBucket, invoiceType,
+        search, vehicleNo, customerId, paymentStatus, status, agingBucket, invoiceType,
         startDate, endDate,
         page = 1, limit = 20,
         sortBy = 'invoiceDate', sortOrder = 'desc',
@@ -446,15 +459,19 @@ export const getInvoices = asyncHandler(async (req, res) => {
     const andConditions = [];
 
     if (search) {
+        const vehicleRegex = buildFlexibleVehicleRegex(search);
         andConditions.push({
             $or: [
                 { invoiceNumber: { $regex: search, $options: 'i' } },
                 { 'customerSnapshot.name': { $regex: search, $options: 'i' } },
                 { 'customerSnapshot.code': { $regex: search, $options: 'i' } },
-                { vehicleNo: { $regex: search, $options: 'i' } },
+                { vehicleNo: vehicleRegex },
                 { vehicleOwner: { $regex: search, $options: 'i' } },
             ]
         });
+    }
+    if (vehicleNo && String(vehicleNo).trim()) {
+        andConditions.push({ vehicleNo: buildFlexibleVehicleRegex(vehicleNo) });
     }
     if (customerId) filter.customerId = customerId;
     if (invoiceType) {

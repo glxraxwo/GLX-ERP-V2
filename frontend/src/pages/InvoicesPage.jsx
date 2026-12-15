@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, Eye, FileText, AlertTriangle, CheckCircle, RefreshCw, Briefcase, FileCheck, Layers, RotateCcw, Calendar, X, Receipt, ClipboardList, Edit, Download, Printer } from 'lucide-react';
+import { Plus, Search, Eye, FileText, AlertTriangle, CheckCircle, RefreshCw, Briefcase, FileCheck, Layers, RotateCcw, Calendar, X, Receipt, ClipboardList, Edit, Download, Printer, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDocumentEditHistory, formatEditItem } from '../utils/editHistoryUtils';
@@ -188,7 +188,7 @@ export default function InvoicesPage() {
     };
 
     const [filters, setFilters] = useState({
-        search: '', paymentStatus: '', agingBucket: '', invoiceType: 'commercial',
+        search: '', vehicleNo: '', paymentStatus: '', agingBucket: '', invoiceType: 'commercial',
         startDate: '', endDate: '',
         page: 1, limit: 15,
     });
@@ -669,7 +669,7 @@ export default function InvoicesPage() {
                         <div className="p-4 border-b border-gray-200 dark:border-slate-700 flex flex-col sm:flex-row flex-wrap gap-2">
                             <div className="relative flex-1 min-w-[200px]">
                                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-                                <input type="text" placeholder="Search by invoice # or customer..."
+                                <input type="text" placeholder="Search by invoice #, customer, vehicle no..."
                                     className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg text-sm text-[16px] min-h-[44px] bg-white dark:bg-slate-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500"
                                     value={filters.search}
                                     onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value, page: 1 }))}
@@ -694,6 +694,26 @@ export default function InvoicesPage() {
                                             }
                                         }
                                     }} />
+                            </div>
+                            <div className="relative w-full sm:w-44">
+                                <Truck size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
+                                <input
+                                    type="text"
+                                    placeholder="Filter by Vehicle No..."
+                                    className="w-full pl-9 pr-7 py-2 border border-gray-300 dark:border-slate-700 rounded-lg text-sm text-[16px] min-h-[44px] bg-white dark:bg-slate-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500 uppercase"
+                                    value={filters.vehicleNo || ''}
+                                    onChange={(e) => setFilters((f) => ({ ...f, vehicleNo: e.target.value, page: 1 }))}
+                                />
+                                {filters.vehicleNo && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFilters((f) => ({ ...f, vehicleNo: '', page: 1 }))}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+                                        title="Clear vehicle filter"
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                )}
                             </div>
                             <div className="w-full sm:w-48">
                                 <Select placeholder="All Statuses"
