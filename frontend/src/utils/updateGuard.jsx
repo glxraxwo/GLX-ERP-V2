@@ -8,8 +8,9 @@
 //  1. Removes any old service worker and its caches (left over from earlier builds).
 //  2. If a JS/CSS file of the app fails to load, reloads the page once to get the new version.
 //  3. Every few minutes (and when the tab comes back into view) checks whether a new
-//     version was deployed. If so it shows a "New version" message with an Update button,
-//     and switches automatically on the next page change, so typed form data isn't lost.
+//     version was deployed. If so it shows a "New version" message with an Update button.
+//     It never reloads on its own while the user is working; only a page that was opened
+//     less than 15 seconds ago (nothing typed yet) is switched straight away.
 import toast from 'react-hot-toast';
 
 const RELOAD_KEY = 'glx-update-reload-at';
@@ -112,29 +113,15 @@ function showUpdateToast() {
   );
 }
 
-// When a new version is ready, switch on the next page change (nothing typed is lost then).
-function reloadIfUpdateReady() {
-  if (updateReady) window.location.reload();
-}
-
 // Not in `npm run dev` (import.meta.hot only exists there). Don't use import.meta.env.DEV:
 // the server builds with NODE_ENV=development, which made DEV true in the live build.
 if (!import.meta.hot) {
   clearOldServiceWorkers();
 
-  const origPush = history.pushState;
-  history.pushState = function (...args) {
-    if (updateReady) {
-      // Load the page the user asked for, fresh from the server.
-      const url = args[2];
-      if (url != null) { window.location.assign(new URL(String(url), location.href).href); return; }
-      reloadIfUpdateReady();
-      return;
-    }
-    return origPush.apply(this, args);
-  };
-  window.addEventListener('popstate', reloadIfUpdateReady);
-
+  // No automatic reload while the app is in use: a new version only shows the
+  // "Update" message, and the page reloads when the user clicks Update. (Before
+  // v40 the next page change after a deploy did a full reload, which users saw
+  // as the ERP refreshing by itself and losing what they were typing.)
   setInterval(checkForUpdate, CHECK_EVERY_MS);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdate();

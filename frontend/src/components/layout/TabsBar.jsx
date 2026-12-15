@@ -181,7 +181,10 @@ export default function TabsBar() {
                         Close Others
                     </button>
                     <button
-                        onClick={() => closeAll(navigate)}
+                        onClick={() => {
+                            // One mis-click here used to close every tab and jump to the App Hub.
+                            if (window.confirm('Close all open tabs and go to the App Hub?')) closeAll(navigate);
+                        }}
                         className={`p-1.5 text-slate-400 hover:text-rose-600 rounded-md transition ${
                             isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-200'
                         }`}

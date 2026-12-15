@@ -3,7 +3,6 @@ import { backupDocumentAsPdf, sendPublicDocumentSms, sendDocumentUpdateSms } fro
 import asyncHandler from 'express-async-handler';
 import Quotation from '../models/Quotation.js';
 import { createAuditLog } from '../utils/auditLogger.js';
-import { syncEditedProductDescriptions } from '../utils/productDescriptionSync.js';
 
 /**
  * @desc    Create a quotation from an inquiry
@@ -59,7 +58,6 @@ export const createQuotation = asyncHandler(async (req, res) => {
         createdBy: req.user._id,
         version: 1
     });
-    await syncEditedProductDescriptions(req.body.items, req.user._id);
 
     createAuditLog({
         action: 'create',
@@ -322,7 +320,6 @@ export const updateQuotation = asyncHandler(async (req, res) => {
 
     await existing.save();
     const quotation = existing;
-    await syncEditedProductDescriptions(req.body.items, req.user._id);
 
     // If quotation is linked to a project, sync project financials
     if (quotation.convertedProjectId) {

@@ -8,7 +8,6 @@ import Warehouse from '../models/Warehouse.js';
 import { decreaseStock } from '../services/stockService.js';
 import { getNextSequence } from '../models/Counter.js';
 import { createAuditLog } from '../utils/auditLogger.js';
-import { syncEditedProductDescriptions } from '../utils/productDescriptionSync.js';
 
 export const deductStockForInvoice = async (invoice, userId) => {
     if (invoice.invoiceType === 'proforma') return; // Proforma NEVER impacts stock
@@ -230,7 +229,6 @@ export const createInvoice = asyncHandler(async (req, res) => {
     });
 
     await invoice.save();
-    await syncEditedProductDescriptions(items, req.user._id);
     await deductStockForInvoice(invoice, req.user._id);
     if (customer?._id) {
         await updateCustomerBalance(customer._id);
@@ -817,7 +815,6 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     invoice.updatedBy = req.user._id;
 
     await invoice.save();
-    await syncEditedProductDescriptions(items, req.user._id);
 
     if (invoice.customerId) {
         await updateCustomerBalance(invoice.customerId);

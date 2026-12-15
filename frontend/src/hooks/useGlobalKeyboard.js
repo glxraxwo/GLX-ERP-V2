@@ -48,8 +48,19 @@ export function useGlobalKeyboard() {
                 }
             }
 
-            // 2. Alt + Combinations (Navigation & System-wide actions work even when typing!)
-            if (e.altKey) {
+            // 2. Alt + Combinations (tab switching, close tab, App Hub, theme).
+            // These only run on a real, deliberate Alt + key press:
+            //  - not while typing in a field (users were thrown out of an invoice
+            //    to the App Hub while typing),
+            //  - not with Ctrl/Meta held (AltGr on many keyboards = Ctrl+Alt),
+            //  - not from the number pad (Alt + number-pad digits with Num Lock off
+            //    arrive as Home / ArrowLeft / ArrowRight),
+            //  - not for a key held down (auto-repeat).
+            const deliberateAlt =
+                e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !e.isComposing &&
+                e.location !== 3 /* KeyboardEvent.DOM_KEY_LOCATION_NUMPAD */ &&
+                !isTyping;
+            if (deliberateAlt) {
                 // Alt + ArrowRight OR Alt + ] -> Next Tab
                 if (e.key === 'ArrowRight' || e.key === ']') {
                     e.preventDefault();

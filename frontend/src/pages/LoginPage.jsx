@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -15,8 +15,21 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Card from '../components/ui/Card';
 
+// Where to go after signing in: back to the page the user was on when the
+// session ended (from ?next= or the route guard), else the App Hub.
+function returnPath(location) {
+    const fromState = location.state?.from;
+    const fromGuard = fromState ? `${fromState.pathname || ''}${fromState.search || ''}` : '';
+    const next = new URLSearchParams(location.search).get('next') || fromGuard;
+    // Only same-site paths ("/invoices/new"), never "//other-site" or full URLs.
+    if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login')) return next;
+    return '/';
+}
+
 export default function LoginPage() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const afterLogin = returnPath(location);
     const { login, isAuthenticated } = useAuthStore();
     const [showPassword, setShowPassword] = useState(false);
 
@@ -34,7 +47,7 @@ export default function LoginPage() {
             const { token, ...user } = response.data;
             login(user, token);
             toast.success(`Welcome back, ${user.firstName}!`);
-            navigate('/');
+            navigate(afterLogin, { replace: true });
         },
         onError: (error) => {
             const message = error.response?.data?.message || 'Login failed';
@@ -42,9 +55,9 @@ export default function LoginPage() {
         },
     });
 
-    // Already logged in? Go to App Hub
+    // Already logged in? Go back to where the user was (or the App Hub)
     if (isAuthenticated) {
-        return <Navigate to="/" replace />;
+        return <Navigate to={afterLogin} replace />;
     }
 
     const onSubmit = (data) => {

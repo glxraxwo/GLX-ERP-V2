@@ -116,7 +116,9 @@ api.interceptors.response.use(
             localStorage.removeItem('user');
             localStorage.removeItem('auth-storage'); // Reset Zustand persisted auth state
             if (window.location.pathname !== '/login') {
-                window.location.href = '/login';
+                // Come back to this same page after signing in again (not the App Hub).
+                const back = window.location.pathname + window.location.search;
+                window.location.href = `/login?next=${encodeURIComponent(back)}`;
             }
         } else if (status === 403) {
             import('react-hot-toast').then(({ default: toast }) => {

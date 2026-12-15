@@ -16,29 +16,38 @@ export const protect = asyncHandler(async (req, res, next) => {
         throw new Error('Not authorized, no token provided');
     }
 
+    // Only a bad or expired token is "not authorized" (401 = the app logs the user out).
+    // A database hiccup while loading the user used to be turned into a 401 as well,
+    // which signed people out in the middle of their work; now it is a 503 instead.
+    let decoded;
     try {
-        // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-        // Get user from database (excludes password)
-        const user = await User.findById(decoded.id);
-
-        if (!user) {
-            res.status(401);
-            throw new Error('User not found');
-        }
-
-        if (!user.isActive) {
-            res.status(403);
-            throw new Error('Account is deactivated');
-        }
-
-        req.user = user;
-        next();
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (error) {
         res.status(401);
         throw new Error('Not authorized, token invalid or expired');
     }
+
+    let user;
+    try {
+        // Get user from database (excludes password)
+        user = await User.findById(decoded.id);
+    } catch (error) {
+        res.status(503);
+        throw new Error('Server is busy, please try again');
+    }
+
+    if (!user) {
+        res.status(401);
+        throw new Error('User not found');
+    }
+
+    if (!user.isActive) {
+        res.status(403);
+        throw new Error('Account is deactivated');
+    }
+
+    req.user = user;
+    next();
 });
 
 // Restrict by role
