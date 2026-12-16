@@ -629,7 +629,12 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, fontSize: 11 }}>
                                     <span style={{ color: '#1e40af', fontWeight: 500 }}>Payment Method</span>
-                                    <span style={{ display: 'inline-block', height: 16, lineHeight: '16px', padding: '0 9px', background: '#2563eb', color: '#fff', fontWeight: 700, borderRadius: 8, letterSpacing: 0.4, fontSize: 10.5, verticalAlign: 'middle', textAlign: 'center', whiteSpace: 'nowrap' }}>{methodLabel}</span>
+                                    {/* Drawn as SVG so the text stays centred in the downloaded PDF (html2canvas
+                                        shifts HTML text down with Segoe UI on Windows) */}
+                                    <svg width={Math.round(methodLabel.length * 7.4 + 18)} height={17} style={{ display: 'block' }} aria-label={methodLabel}>
+                                        <rect x={0} y={0} width="100%" height={17} rx={8.5} ry={8.5} fill="#2563eb" />
+                                        <text x="50%" y="50%" dy="0.35em" textAnchor="middle" fill="#ffffff" fontSize={10.5} fontWeight={700} letterSpacing={0.4} fontFamily="Arial, Helvetica, sans-serif">{methodLabel}</text>
+                                    </svg>
                                 </div>
                                 {methodDetails && (
                                     <div style={{ textAlign: 'right', fontSize: 10.5, color: '#1e40af', marginTop: 2 }}>{methodDetails}</div>
