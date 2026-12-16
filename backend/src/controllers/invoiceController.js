@@ -149,6 +149,68 @@ const updateCustomerBalance = async (customerId) => {
 };
 
 /**
+ * Saves an invoice advance as a real Payment (payment receipt with its own number),
+ * adds it to the bank account when not cash, and sends the receipt SMS.
+ * Used when an invoice is created with an advance, and when an edit raises the advance.
+ */
+const recordInvoiceAdvancePayment = async (invoice, advAmount, req) => {
+    const Payment = (await import('../models/Payment.js')).default;
+    const advPayment = new Payment({
+        direction: 'received',
+        customerId: invoice.customerId || undefined,
+        amount: advAmount,
+        method: req.body.paymentMethod || 'cash',
+        paymentDate: new Date(),
+        partyName: invoice.vehicleOwner || invoice.customerSnapshot?.name || 'Customer',
+        customerPhone: req.body.recipientPhone || invoice.customerPhone || invoice.customerSnapshot?.mobile || invoice.customerSnapshot?.phone || '', // WhatsApp only as last fallback (in smsService)
+        vehicleNo: invoice.vehicleNo || '',
+        allocations: [{
+            documentType: 'invoice',
+            documentId: invoice._id,
+            documentNumber: invoice.invoiceNumber,
+            amount: advAmount,
+            docTotal: invoice.grandTotal,
+            balanceDue: invoice.balanceDue
+        }],
+        notes: `Advance payment for Invoice ${invoice.invoiceNumber}`,
+        receivedBy: req.user._id,
+        createdBy: req.user._id
+    });
+    await advPayment.save();
+
+    if (req.body.bankAccountId && req.body.paymentMethod !== 'cash') {
+        const BankAccount = (await import('../models/BankAccount.js')).default;
+        const bankAccount = await BankAccount.findById(req.body.bankAccountId);
+        if (bankAccount) {
+            bankAccount.balance = +(bankAccount.balance + advAmount).toFixed(2);
+            await bankAccount.save();
+        }
+    }
+
+    // Dispatch Payment Receipt SMS. When the invoice form asks (combineReceiptSms), the receipt link
+    // goes in the same SMS as the invoice link (sent from the form's SMS window), so no separate SMS here.
+    const combineReceiptSms = req.body.combineReceiptSms === true || req.body.combineReceiptSms === 'true';
+    const shouldSendPaySms = !combineReceiptSms && req.body.sendSms !== false && req.body.sendSms !== 'false';
+    if (shouldSendPaySms) {
+        let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+        if (!hostOrigin || hostOrigin.includes('localhost:5000') || hostOrigin.includes(':5000')) {
+            hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
+        }
+        if (hostOrigin.includes(',')) hostOrigin = hostOrigin.split(',')[0].trim();
+
+        import('../services/smsService.js').then(({ sendPaymentReceiptSms }) => {
+            sendPaymentReceiptSms(advPayment, hostOrigin).catch((err) =>
+                console.error('[Invoice Advance Payment Receipt SMS Error]:', err.message)
+            );
+        }).catch(() => {});
+    }
+    return advPayment;
+};
+
+// Short receipt info sent back to the form so its SMS can include the receipt link
+export const receiptSummary = (p) => (p ? { _id: p._id, paymentNumber: p.paymentNumber, publicToken: p.publicToken, amount: p.amount } : null);
+
+/**
  * POST /api/invoices
  * Create manual invoice
  */
@@ -236,6 +298,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
 
     // If an advance payment was recorded on invoice creation
     const advAmount = Number(invoice.advanceAmount || req.body.advanceAmount || 0);
+    let advanceReceipt = null;
     if (advAmount > 0) {
         invoice.amountPaid = advAmount;
         invoice.balanceDue = Math.max(0, +(invoice.grandTotal - advAmount).toFixed(2));
@@ -248,54 +311,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         invoice.lastPaymentDate = new Date();
         await invoice.save();
 
-        const Payment = (await import('../models/Payment.js')).default;
-        const advPayment = new Payment({
-            direction: 'received',
-            customerId: invoice.customerId || undefined,
-            amount: advAmount,
-            method: req.body.paymentMethod || 'cash',
-            paymentDate: new Date(),
-            partyName: invoice.vehicleOwner || invoice.customerSnapshot?.name || 'Customer',
-            customerPhone: req.body.recipientPhone || invoice.customerPhone || invoice.customerSnapshot?.mobile || invoice.customerSnapshot?.phone || '', // WhatsApp only as last fallback (in smsService)
-            vehicleNo: invoice.vehicleNo || '',
-            allocations: [{
-                documentType: 'invoice',
-                documentId: invoice._id,
-                documentNumber: invoice.invoiceNumber,
-                amount: advAmount,
-                docTotal: invoice.grandTotal,
-                balanceDue: invoice.balanceDue
-            }],
-            notes: `Advance payment for Invoice ${invoice.invoiceNumber}`,
-            receivedBy: req.user._id,
-            createdBy: req.user._id
-        });
-        await advPayment.save();
-
-        if (req.body.bankAccountId && req.body.paymentMethod !== 'cash') {
-            const BankAccount = (await import('../models/BankAccount.js')).default;
-            const bankAccount = await BankAccount.findById(req.body.bankAccountId);
-            if (bankAccount) {
-                bankAccount.balance = +(bankAccount.balance + advAmount).toFixed(2);
-                await bankAccount.save();
-            }
-        }
-
-        // Dispatch Payment Receipt SMS
-        const shouldSendPaySms = req.body.sendSms !== false && req.body.sendSms !== 'false';
-        if (shouldSendPaySms) {
-            let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
-            if (!hostOrigin || hostOrigin.includes('localhost:5000') || hostOrigin.includes(':5000')) {
-                hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
-            }
-            if (hostOrigin.includes(',')) hostOrigin = hostOrigin.split(',')[0].trim();
-
-            import('../services/smsService.js').then(({ sendPaymentReceiptSms }) => {
-                sendPaymentReceiptSms(advPayment, hostOrigin).catch((err) =>
-                    console.error('[Invoice Advance Payment Receipt SMS Error]:', err.message)
-                );
-            }).catch(() => {});
-        }
+        advanceReceipt = receiptSummary(await recordInvoiceAdvancePayment(invoice, advAmount, req));
     }
 
     if (req.body.sendSms === true && (req.body.recipientPhone || invoice.customerPhone)) {
@@ -322,7 +338,7 @@ export const createInvoice = asyncHandler(async (req, res) => {
         .populate('customerId', 'displayName customerCode')
         .populate('salesOrderIds', 'orderNumber');
 
-    res.status(201).json({ success: true, data: populated });
+    res.status(201).json({ success: true, data: populated, advanceReceipt });
 });
 
 /**
@@ -807,7 +823,18 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     if (specifications !== undefined) invoice.specifications = specifications;
     if (warrantyInfo !== undefined) invoice.warrantyInfo = warrantyInfo;
     if (advancePercentage !== undefined) invoice.advancePercentage = Number(advancePercentage) || 0;
-    if (advanceAmount !== undefined) invoice.advanceAmount = Number(advanceAmount) || 0;
+    // An advance raised on edit is saved as a payment receipt after the invoice is saved (see below),
+    // so the advance field only changes here when it goes down.
+    const previousAdvance = Number(invoice.advanceAmount || 0);
+    let advanceIncrease = 0;
+    if (advanceAmount !== undefined) {
+        const requestedAdvance = Math.max(0, Number(advanceAmount) || 0);
+        if (requestedAdvance > previousAdvance + 0.009) {
+            advanceIncrease = +(requestedAdvance - previousAdvance).toFixed(2);
+        } else {
+            invoice.advanceAmount = requestedAdvance;
+        }
+    }
     if (showAdvanceOnInvoice !== undefined) invoice.showAdvanceOnInvoice = Boolean(showAdvanceOnInvoice);
     if (discountPercent !== undefined) invoice.discountPercent = Number(discountPercent) || 0;
     if (shippingCost !== undefined) invoice.shippingCost = Number(shippingCost) || 0;
@@ -832,6 +859,23 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     invoice.updatedBy = req.user._id;
 
     await invoice.save();
+
+    // New/extra advance entered while editing: record it as a payment receipt (never more than what is still owed)
+    let advanceReceipt = null;
+    if (advanceIncrease > 0) {
+        const outstanding = Math.max(0, +(Number(invoice.grandTotal || 0) - Number(invoice.amountPaid || 0)).toFixed(2));
+        const advPay = Math.min(advanceIncrease, outstanding);
+        if (advPay > 0) {
+            invoice.amountPaid = +(Number(invoice.amountPaid || 0) + advPay).toFixed(2);
+            invoice.advanceAmount = +(previousAdvance + advPay).toFixed(2);
+            invoice.balanceDue = Math.max(0, +(Number(invoice.grandTotal || 0) - invoice.amountPaid).toFixed(2));
+            invoice.paymentStatus = invoice.balanceDue === 0 && invoice.grandTotal > 0 ? 'paid' : 'partially_paid';
+            if (invoice.paymentStatus === 'paid') invoice.fullyPaidAt = new Date();
+            invoice.lastPaymentDate = new Date();
+            await invoice.save();
+            advanceReceipt = receiptSummary(await recordInvoiceAdvancePayment(invoice, advPay, req));
+        }
+    }
 
     if (invoice.customerId) {
         await updateCustomerBalance(invoice.customerId);
@@ -876,7 +920,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
         .populate('editHistory.editedBy', 'firstName lastName username role email')
         .populate('updatedBy', 'firstName lastName username role email');
 
-    res.json({ success: true, data: populated });
+    res.json({ success: true, data: populated, advanceReceipt });
 });
 
 /**

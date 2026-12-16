@@ -344,7 +344,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const metaHeight = latestEdit ? 115 : 95;
     const tableHeaderHeight = 28;
 
-    const totalsHeight = (advancePaid > 0 ? 80 : 55) + (totalDiscount > 0 ? 18 : 0);
+    // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).
+    const showAdvanceLines = advancePaid > 0 && !isInvoice;
+    const totalsHeight = (showAdvanceLines ? 80 : 55) + (totalDiscount > 0 ? 18 : 0);
     let termsLines = isInvoice ? 1 : 4;
     if (conditionOfPayments) termsLines += Math.max(0, conditionOfPayments.split('\n').length - 1);
     if (warrantyCondition) termsLines += Math.max(0, warrantyCondition.split('\n').length - 1);
@@ -885,13 +887,14 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                     </div>
                 )}
                 {/* GRAND TOTAL */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
+                {/* GRAND TOTAL is double underlined (invoices, quotations, estimates) */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4, borderBottom: '3px double #0f172a', paddingBottom: 3 }}>
                     <span>GRAND TOTAL</span>
                     <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: 13.5 }}>{fmt(grandTotal)}</span>
                 </div>
 
-                {/* Advance Paid & Balance Due */}
-                {advancePaid > 0 && (
+                {/* Advance Paid & Balance Due (quotations/estimates only, never on invoices) */}
+                {showAdvanceLines && (
                     <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500, marginTop: 4, color: '#166534', fontSize: 12 }}>
                             <span>ADVANCE PAID</span>

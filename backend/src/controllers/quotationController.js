@@ -68,6 +68,61 @@ export const createQuotation = asyncHandler(async (req, res) => {
         req
     });
 
+    // Advance entered in the quotation/estimate form when creating: save it as a payment receipt.
+    // Only when the form asks (recordAdvancePayment), so copies/other callers never make receipts.
+    // quotation.advanceAmount already counts it (payments made later add to it), so it is not added again.
+    let advanceReceipt = null;
+    const createAdvance = Number(quotation.advanceAmount || 0);
+    const recordAdvance = req.body.recordAdvancePayment === true || req.body.recordAdvancePayment === 'true';
+    if (recordAdvance && createAdvance > 0) {
+        const { default: Payment } = await import('../models/Payment.js');
+        const qType = quotation.documentType === 'estimate' ? 'estimate' : 'quotation';
+        const advPayment = new Payment({
+            direction: 'received',
+            customerId: quotation.customerId || undefined,
+            bankAccountId: req.body.bankAccountId || undefined,
+            amount: createAdvance,
+            method: req.body.paymentMethod || 'cash',
+            paymentDate: new Date(),
+            partyName: quotation.vehicleOwner || quotation.customerName || 'Valued Customer',
+            customerPhone: quotation.customerPhone || quotation.contactPerson?.mobile || quotation.contactPerson?.phone || '', // WhatsApp only as last fallback (in smsService)
+            vehicleNo: quotation.vehicleNo || '',
+            allocations: [{
+                documentType: qType,
+                documentId: quotation._id,
+                documentNumber: quotation.quoteNumber,
+                amount: createAdvance
+            }],
+            notes: `Advance payment for ${qType === 'estimate' ? 'Estimate' : 'Quotation'} ${quotation.quoteNumber}`,
+            receivedBy: req.user._id,
+            createdBy: req.user._id
+        });
+        await advPayment.save();
+        advanceReceipt = { _id: advPayment._id, paymentNumber: advPayment.paymentNumber, publicToken: advPayment.publicToken, amount: advPayment.amount };
+
+        if (req.body.bankAccountId && req.body.paymentMethod !== 'cash') {
+            const { default: BankAccount } = await import('../models/BankAccount.js');
+            const bankAccount = await BankAccount.findById(req.body.bankAccountId);
+            if (bankAccount) {
+                bankAccount.balance = +(bankAccount.balance + createAdvance).toFixed(2);
+                await bankAccount.save();
+            }
+        }
+
+        // Separate receipt SMS only when the form is not putting the receipt link in its own SMS
+        const combineReceiptSms = req.body.combineReceiptSms === true || req.body.combineReceiptSms === 'true';
+        if (!combineReceiptSms && req.body.sendSms !== false && req.body.sendSms !== 'false') {
+            let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
+            if (!hostOrigin || hostOrigin.includes(':5000')) {
+                hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
+            }
+            if (hostOrigin.includes(',')) hostOrigin = hostOrigin.split(',')[0].trim();
+            import('../services/smsService.js').then(({ sendPaymentReceiptSms }) => {
+                sendPaymentReceiptSms(advPayment, hostOrigin).catch(() => {});
+            }).catch(() => {});
+        }
+    }
+
     // Send SMS with public document link only if explicitly requested/confirmed
     const targetPhone = req.body.recipientPhone || quotation.customerPhone || req.body.customerPhone;
     if (targetPhone && req.body.sendSms === true) {
@@ -89,7 +144,7 @@ export const createQuotation = asyncHandler(async (req, res) => {
             .catch(err => console.error('[Quotation SMS Dispatch Error]:', err.message));
     }
 
-    res.status(201).json({ success: true, data: quotation });
+    res.status(201).json({ success: true, data: quotation, advanceReceipt });
 });
 
 const buildFlexibleVehicleRegex = (raw) => {

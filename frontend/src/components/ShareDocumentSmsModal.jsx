@@ -18,7 +18,8 @@ export default function ShareDocumentSmsModal({
     document = null,
     isPostAction = false,
     actionTitle = '',
-    initialCustomMessage = ''
+    initialCustomMessage = '',
+    advanceReceipt = null // { paymentNumber, publicToken, amount }: advance receipt link added to the same SMS
 }) {
     const [fetchedDoc, setFetchedDoc] = useState(null);
     const [recipientMode, setRecipientMode] = useState('saved'); // 'saved' | 'custom'
@@ -124,8 +125,12 @@ export default function ShareDocumentSmsModal({
 
     // Build default SMS template message
     const defaultMessage = useMemo(() => {
-        return `Dear ${clientName}, here is the link to view your GLX Industries ${docTypeTitle} (${docCode}): ${publicLink}`;
-    }, [clientName, docTypeTitle, docCode, publicLink]);
+        const base = `Dear ${clientName}, here is the link to view your GLX Industries ${docTypeTitle} (${docCode}): ${publicLink}`;
+        if (!advanceReceipt?.publicToken) return base;
+        const amt = Number(advanceReceipt.amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 });
+        const receiptLink = `${window.location.origin}/public/documents/${advanceReceipt.publicToken}`;
+        return `${base} Advance Payment of Rs. ${amt} received. Receipt ${advanceReceipt.paymentNumber || ''}: ${receiptLink}`;
+    }, [clientName, docTypeTitle, docCode, publicLink, advanceReceipt]);
 
     // Reset / initialize state on open
     useEffect(() => {

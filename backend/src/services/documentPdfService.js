@@ -325,8 +325,15 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
 
                 pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#000000').text('GRAND TOTAL', summaryX, rY);
                 pdfDoc.text(fmtNum(grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
+                {
+                    // GRAND TOTAL is double underlined (invoices, quotations, estimates)
+                    const uY = rY + 13;
+                    pdfDoc.moveTo(summaryX, uY).lineTo(summaryX + summaryWidth, uY).lineWidth(0.8).strokeColor('#000000').stroke();
+                    pdfDoc.moveTo(summaryX, uY + 2.5).lineTo(summaryX + summaryWidth, uY + 2.5).lineWidth(0.8).strokeColor('#000000').stroke();
+                }
 
-                if (advance > 0) {
+                // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).
+                if (advance > 0 && !isInvoice) {
                     rY += 16;
                     pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#166534').text('ADVANCE PAID', summaryX, rY);
                     pdfDoc.text(`-${fmtNum(advance)}`, summaryX, rY, { width: summaryWidth, align: 'right' });

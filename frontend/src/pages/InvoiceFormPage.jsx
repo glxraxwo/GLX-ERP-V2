@@ -1533,6 +1533,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     advancePercentage: showAdvance ? (+advancePercentage || 0) : 0,
                     advanceAmount: showAdvance ? (+advanceAmount || 0) : 0,
                     showAdvanceOnInvoice: showAdvance,
+                    // Advance receipt link goes in the same SMS as the invoice link (SMS window after saving)
+                    combineReceiptSms: true,
                     notes: notes || undefined,
                     remarks: remarks || undefined,
                     conditionOfPayments: conditionOfPayments || undefined,
@@ -1583,6 +1585,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docId: editDocId,
                         docType: 'invoice',
                         doc: updatedInvoice,
+                        advanceReceipt: res?.advanceReceipt || null,
                         actionTitle: `Invoice ${existingInvoice?.invoiceNumber || ''} Updated`,
                         defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices/${editDocId}`)
@@ -1598,6 +1601,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docId: createdInvoice._id,
                         docType: 'invoice',
                         doc: createdInvoice,
+                        advanceReceipt: result?.advanceReceipt || null,
                         actionTitle: `Invoice ${createdInvoice.invoiceNumber || ''} Created`,
                         defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices/${createdInvoice._id}`)
@@ -1668,6 +1672,9 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     advancePercentage: showAdvance ? (+advancePercentage || 0) : 0,
                     advanceAmount: showAdvance ? (+advanceAmount || 0) : 0,
                     balanceAmount: showAdvance ? Math.max(0, totals.grand - (+advanceAmount || 0)) : totals.grand,
+                    // New quotation/estimate with an advance: the advance is saved as a payment receipt,
+                    // and its link goes in the same SMS as the document link
+                    ...(!editDocId && showAdvance && (+advanceAmount || 0) > 0 ? { recordAdvancePayment: true, combineReceiptSms: true } : {}),
                     notes: notes || undefined,
                     status: existingInvoice?.status || 'draft',
                 };
@@ -1711,6 +1718,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         docId: createdQuote?._id,
                         docType: effectiveDocType,
                         doc: createdQuote,
+                        advanceReceipt: res?.advanceReceipt || null,
                         actionTitle: `${docLabel} Created`,
                         defaultPhone: customerPhone || selectedCustomer?.primaryContact?.mobile || selectedCustomer?.primaryContact?.phone || selectedCustomer?.phone || customerWhatsapp || '', // customer phone first, WhatsApp last
                         onFinish: () => navigate(`/invoices?tab=${effectiveDocType === 'estimate' ? 'estimates' : 'quotations'}`)
@@ -4258,6 +4266,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     defaultPhone={postActionSms.defaultPhone}
                     isPostAction={true}
                     actionTitle={postActionSms.actionTitle}
+                    advanceReceipt={postActionSms.advanceReceipt}
                 />
             )}
         </div>
