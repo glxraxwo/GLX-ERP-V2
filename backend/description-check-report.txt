@@ -1,0 +1,414 @@
+Description check, last 30 days (since 2026-11-15 12:12 UTC). Read only, nothing changed.
+
+=== 1. Product description changes recorded in the audit log ===
+
+2026-11-17 20:29 UTC  WARRANTY (P-GEN-187-26299-1147)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )
+   AFTER : 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )++++
+
+2026-11-17 20:29 UTC  WARRANTY (P-GEN-187-26299-1147)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )++++
+   AFTER : 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )
+
+2026-11-18 07:04 UTC  EV 3 Wheet CARGO BODY 6 feet (P-LBD-257-26299-1217)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Budget Aluminium Cargo Lorry Box ( BUDGET MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 is…
+   AFTER : Body Model : 6.0 Feet Cargo 3 Wheel Box ( BUDGET MODEL ) Vehicle Model : EV PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 is re…
+
+2026-11-18 07:07 UTC  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   AFTER : 3 Years For Body Structure ( Condition Apply ) 3 Years Full Body Waterproofing. ( Condition Apply ) 1Years For All Doors ( Condition Apply )…
+
+2026-11-18 08:22 UTC  LORRY BODY 14.5 feet (P-LBD-136-26299-1096)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original…
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original…
+
+2026-11-18 08:25 UTC  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: 3 Years For Body Structure ( Condition Apply ) 3 Years Full Body Waterproofing. ( Condition Apply ) 1Years For All Doors ( Condition Apply )…
+   AFTER : 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+
+2026-11-18 17:12 UTC  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : JAC 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar & J…
+   AFTER : Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : JAC 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar & J…
+
+2026-11-18 17:13 UTC  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : JAC 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar & J…
+   AFTER : Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar &…
+
+2026-11-18 17:16 UTC  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar &…
+   AFTER : Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar &…
+
+2026-11-18 17:21 UTC  Extra Works Inside Panels (P-SRV-227-26299-1187)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: ( Laying 1.2mm Aluminum Checker Plate on the Inner floor )
+   AFTER : 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+2026-11-19 11:19 UTC  LORRY BODY 8.5 MODEL [ 8 feet 5 inch] (P-LBD-122-26299-1082)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : New Sri Lanka Mahindra Bolero 01. Non Rivet Aluminium Color…
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : 01. Non Rivet Aluminium Color Body 02. Japan Model Original…
+
+2026-11-19 11:19 UTC  LORRY BODY 8.5 MODEL [ 8 feet 5 inch] (P-LBD-122-26299-1082)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : 01. Non Rivet Aluminium Color Body 02. Japan Model Original…
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : 01. Non Rivet Aluminium Color Body 02. Japan Model Original…
+
+2026-11-19 11:46 UTC  Extra Works Inside Panels (P-SRV-227-26299-1187)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+   AFTER : 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+2026-11-20 04:42 UTC  LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB 01. Non Rivet White Color Body 02. Japan Model Original Corner Set Bar & Japan M…
+   AFTER : Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+
+2026-11-24 07:04 UTC  LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+   AFTER : Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+
+2026-12-04 05:14 UTC  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+2026-12-04 05:16 UTC  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+2026-12-04 06:34 UTC  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar &…
+   AFTER : Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ..... 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Mod…
+
+2026-12-08 12:27 UTC  LORRY BODY 18.5 feet (P-LBD-139-26299-1099)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original…
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original…
+
+2026-12-10 07:00 UTC  Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano) 03.PVC Original Do…
+   AFTER : ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano) 03.PVC Original D…
+
+2026-12-10 07:01 UTC  Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano) 03.PVC Original D…
+   AFTER : ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano) 03.PVC Original D…
+
+2026-12-10 07:02 UTC  Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano) 03.PVC Original D…
+   AFTER : ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano] 03.PVC Original D…
+
+2026-12-10 07:04 UTC  Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano] 03.PVC Original D…
+   AFTER : ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano ] 03.PVC Original …
+
+2026-12-14 20:19 UTC  Fully Ventilation Louver Box (P-LBD-247-26299-1207)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan M…
+   AFTER : Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan M…
+
+2026-12-14 21:06 UTC  Fully Ventilation Louver Box (P-LBD-247-26299-1207)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan M…
+   AFTER : Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL ) Vehicle Model : ISUZU 01. Japan Model Original Corner Set Bar …
+
+2026-12-15 09:48 UTC  Repair Works (P-SRV-041-26299-1002)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Rear Door Frame / Light Guard ** Not Include Paint Work**
+   AFTER : (empty)
+
+2026-12-15 11:39 UTC  EXTRA (P-GEN-245-26299-1205)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets WHITE SHEET
+   AFTER : Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+2026-12-15 11:41 UTC  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)  by GLX Admin  via "Save to Product" button (only description sent)
+   BEFORE: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   AFTER : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+=== 2. Products whose description was changed and later went back ===
+
+WARRANTY (P-GEN-187-26299-1147): went back to an older text on 2026-11-17 20:29 UTC
+   Lost text  : 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )++++
+   Went back to: 5 Years For Body Structure 5 Years Full Body Waterproofing. 1 year For All Doors ( Condition Apply )
+
+WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198): went back to an older text on 2026-11-18 08:25 UTC
+   Lost text  : 3 Years For Body Structure ( Condition Apply ) 3 Years Full Body Waterproofing. ( Condition Apply ) 1Years For All Doors ( Condition Apply )…
+   Went back to: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+
+=== 3. Products updated with no audit entry (possible automatic save from a document) ===
+2026-12-15 09:48 UTC  Paint Works (P-SRV-042-26299-1003)  by GLX Admin  now: Out Side Body **It is not possible to bring its quality to the highest possible level...**
+2026-12-15 09:48 UTC  Full Roof Body Sealant Works (WURTH - Germany) (P-CNS-059-26299-1019)  by GLX Admin  now: (6 th Month Warranty)
+2026-12-14 21:48 UTC  Door Frame Rear (P-GEN-083-26299-1043)  by GLX Admin  now: ** Bottom Frame Replacement** ** 4 x 2 box Bar 3mm**
+2026-11-18 08:30 UTC  TOOL BOX (P-GEN-26322-01)  by ?  now: 2mm MS Sheet / Zincpospait Paint
+2026-12-08 12:32 UTC  Side Squirting Panel (P-LBD-26342-01)  by ?  now: 2 Side Panel
+2026-12-08 12:40 UTC  Deduction  (Special Discount) (P-LBD-26342-03)  by ?  now: (empty)
+2026-12-15 09:48 UTC  Door Repair Works (P-SRV-26348-01)  by GLX Admin  now: 01. Door Repair 02. Door Beading Replacement ** Beading for 0.75 inch x 0.75 inch Box Bar** **60 feet**
+
+=== 4. Quotation / estimate / invoice lines whose description differs from the product now ===
+
+quotation JA/QT/00960  (updated 2026-12-15 11:40 UTC)  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+quotation JA/QT/00959  (updated 2026-12-15 11:40 UTC)  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+quotation JA/QT/00958  (updated 2026-12-15 10:31 UTC)  MS Sheet  Works 2mm (14G) (P-ALU-237-26299-1197)
+   On document: mk,,m
+   Product now: (empty)
+
+quotation JA/QT/00957  (updated 2026-12-15 09:48 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: New Spare Wheel Bracket **Not Original**
+   Product now: Footboard
+
+quotation JA/QT/00939  (updated 2026-12-15 05:45 UTC)  LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)
+   On document: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+   Product now: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+
+quotation JA/QT/00939  (updated 2026-12-15 05:45 UTC)  EXTRA (P-GEN-245-26299-1205)
+   On document: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets WHITE SHEET
+   Product now: Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+quotation JA/QT/00939  (updated 2026-12-15 05:45 UTC)  Height Increase (P-GEN-232-26299-1192)
+   On document: 4 feet to 5 feet
+   Product now: USA WADIKIRIMATA
+
+quotation JA/QT/00939  (updated 2026-12-15 05:45 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00956  (updated 2026-12-14 21:48 UTC)  Full Roof Body Sealant Works (WURTH - Germany) (P-CNS-059-26299-1019)
+   On document: (6 th Month Warranty) 22 feet Box Fully Sealant Repair
+   Product now: (6 th Month Warranty)
+
+quotation JA/QT/00955  (updated 2026-12-14 21:36 UTC)  Door Repair Works (P-SRV-26348-01)
+   On document: 01. Rear 2 Doors Beading Replacement 02. Side Door Beading Replacement ** One Side Beading for 1.5 inch x 1.5 inch Box Bar** **60 feet**
+   Product now: 01. Door Repair 02. Door Beading Replacement ** Beading for 0.75 inch x 0.75 inch Box Bar** **60 feet**
+
+quotation JA/QT/00953  (updated 2026-12-14 07:39 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Rear Door Frame / Light Guard ** Not Include Paint Work**
+   Product now: Footboard
+
+quotation JA/QT/00950  (updated 2026-12-10 07:50 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: Laying 2mm MS Sheeting to a Height of 2 feet inside the Body ( 2 Side Panel & Front Panel )
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00948  (updated 2026-12-09 07:05 UTC)  Set Bar Corner (1 feet) (P-GEN-080-26299-1040)
+   On document: Gull Body Corner Panel Replacing Work
+   Product now: (empty)
+
+quotation JA/QT/00948  (updated 2026-12-09 07:05 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Full Roof Aluminium Sheet Replacing Work ****1mm Aluminium 4 Sheet / 3M Brand Body Sealant (Made In USA)/ VHB Tape (Made In USA)****
+   Product now: Footboard
+
+quotation JA/QT/00948  (updated 2026-12-09 07:05 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Front Panel 1.2mm Aluminium 1 Sheet Replacing
+   Product now: Footboard
+
+quotation JA/QT/00948  (updated 2026-12-09 07:05 UTC)  Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)
+   On document: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet ( amano) 03.PVC Original D…
+   Product now: ( Without Locks / Door Only) 01.Waterproof Shutter Board (MERBOOK Brand) 02.Powder Coated Zinc Alloy 0.35mm Sheet [ amano ] 03.PVC Original …
+
+quotation JA/QT/00948  (updated 2026-12-09 07:05 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: 3 Patch Repair (48 inch X 18 inch )
+   Product now: Footboard
+
+quotation JA/QT/00947  (updated 2026-12-08 12:42 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: Inside Panel Laying Plywood Sheet to 1.5mm Aluminium Sheet Roof Panel Laying Plywood Sheet to 1.2mm Aluminium Sheet
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00947  (updated 2026-12-08 12:42 UTC)  Height Increase (P-GEN-232-26299-1192)
+   On document: 7 feet to 8 feet
+   Product now: USA WADIKIRIMATA
+
+quotation JA/QT/00947  (updated 2026-12-08 12:42 UTC)  Deduction  (Special Discount) (P-LBD-26342-03)
+   On document: *** One Side Panel Not Included *** *** + Side Frame***
+   Product now: (empty)
+
+quotation JA/QT/00947  (updated 2026-12-08 12:42 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00946  (updated 2026-12-05 17:05 UTC)  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)
+   On document: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Mod…
+   Product now: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ..... 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Mod…
+
+quotation JA/QT/00946  (updated 2026-12-05 17:05 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Mud Guard (Extra Large) (P-ACC-090-26299-1050)
+   On document: Mud Guard (Extra Large) Set
+   Product now: (empty)
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Designed Works (P-SRV-040-26299-1001)
+   On document: Deck Door 2mm MS Sheet
+   Product now: (empty)
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Side Guard (Extra Large) (P-ACC-098-26299-1058)
+   On document: 3 inch x 1.5 inch Box Bar
+   Product now: (empty)
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: 3 inch X 1 inch Kempas Wood Replacing (2 Nos)
+   Product now: Footboard
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Front Panel
+   Product now: Footboard
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Rear Door Repair Works 32" 3 inch x 1.5 inch Box Bar (2 Nos)
+   Product now: Footboard
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Removing the Rear Power Door Bracket
+   Product now: Footboard
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Repair Works (P-SRV-041-26299-1002)
+   On document: Battery Bracket MS Pate
+   Product now: Footboard
+
+quotation JA/QT/00945  (updated 2026-12-04 21:04 UTC)  Paint Works (P-SRV-042-26299-1003)
+   On document: 01. Doors 02. Side Guard 03. Foot Board 04. Light Guard 05. Mud Guard
+   Product now: Out Side Body **It is not possible to bring its quality to the highest possible level...**
+
+quotation JA/QT/00944  (updated 2026-12-04 06:40 UTC)  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)
+   On document: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : KIA 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Model…
+   Product now: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ..... 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Mod…
+
+quotation JA/QT/00944  (updated 2026-12-04 06:40 UTC)  Extra Works (P-SRV-211-26299-1171)
+   On document: Front Panel Small Door (2.5 feet X 1.5 feet)
+   Product now: (empty)
+
+quotation JA/QT/00944  (updated 2026-12-04 06:40 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00940  (updated 2026-12-04 05:19 UTC)  3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 …
+
+quotation JA/QT/00940  (updated 2026-12-04 05:19 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00940  (updated 2026-12-04 05:19 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00927  (updated 2026-11-21 05:36 UTC)  LORRY BODY 9.5 feet (P-LBD-128-26299-1088)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : FOTON 01. Non Rivet Aluminium Color Body 02. Japan Model Or…
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ... 01. Non Rivet Aluminium Color Body 02. Japan Model Orig…
+
+quotation JA/QT/00927  (updated 2026-11-21 05:36 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00927  (updated 2026-11-21 05:36 UTC)  EXTRA (P-GEN-245-26299-1205)
+   On document: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets ( CHANGE WHITE SHEETS )
+   Product now: Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+quotation JA/QT/00927  (updated 2026-11-21 05:36 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: Laying 1.2mm Aluminium Chequer Plate to a Height of 2 feet inside the Body ( 2 Side Panels & Front Panel)
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00923  (updated 2026-11-19 15:25 UTC)  LORRY BODY 9.5 feet (P-LBD-128-26299-1088)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : FOTON 01. Non Rivet Aluminium Color Body 02. Japan Model Or…
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ... 01. Non Rivet Aluminium Color Body 02. Japan Model Orig…
+
+quotation JA/QT/00923  (updated 2026-11-19 15:25 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00937  (updated 2026-11-19 11:27 UTC)  Extra Works (P-SRV-211-26299-1171)
+   On document: 1.2 mm Stainless Steel Sheet Works 01. 2 Mud Guard Set 02. Light Guard
+   Product now: (empty)
+
+quotation JA/QT/00937  (updated 2026-11-19 11:27 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00937  (updated 2026-11-19 11:27 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00936  (updated 2026-11-18 17:24 UTC)  LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)
+   On document: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ISUZU 01. Non Rivet Aluminium Body 02. Japan Model Original Corner Set Bar &…
+   Product now: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX Vehicle Model : ..... 01. Non Rivet Body 02. Japan Model Original Corner Set Bar & Japan Mod…
+
+quotation JA/QT/00936  (updated 2026-11-18 17:24 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+quotation JA/QT/00936  (updated 2026-11-18 17:24 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00935  (updated 2026-11-18 08:38 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+quotation JA/QT/00935  (updated 2026-11-18 08:38 UTC)  Body Light (Taiwan) (P-ACC-077-26299-1037)
+   On document: body light 8
+   Product now: (empty)
+
+quotation JA/QT/00935  (updated 2026-11-18 08:38 UTC)  Body Light (Taiwan) (P-ACC-077-26299-1037)
+   On document: Rear Flash Light 2
+   Product now: (empty)
+
+quotation JA/QT/00935  (updated 2026-11-18 08:38 UTC)  Battery Bracket (P-ACC-185-26299-1145)
+   On document: Battery Cover / Aluminium Chequre plate
+   Product now: (empty)
+
+quotation JA/QT/00935  (updated 2026-11-18 08:38 UTC)  Cargo Railing Normal (P-GEN-225-26299-1185)
+   On document: Imported Brand New / 2 Line in 3 Side
+   Product now: (empty)
+
+quotation JA/QT/00934  (updated 2026-11-18 07:08 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 3 Years For Body Structure ( Condition Apply ) 3 Years Full Body Waterproofing. ( Condition Apply ) 1Years For All Doors ( Condition Apply )…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+invoice JA/INV/00053  (updated 2026-12-15 05:45 UTC)  LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)
+   On document: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+   Product now: Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated ***…
+
+invoice JA/INV/00053  (updated 2026-12-15 05:45 UTC)  EXTRA (P-GEN-245-26299-1205)
+   On document: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets WHITE SHEET
+   Product now: Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+invoice JA/INV/00053  (updated 2026-12-15 05:45 UTC)  Height Increase (P-GEN-232-26299-1192)
+   On document: 4 feet to 5 feet
+   Product now: USA WADIKIRIMATA
+
+invoice JA/INV/00053  (updated 2026-12-15 05:45 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+invoice JA/INV/00050  (updated 2026-12-08 06:43 UTC)  LORRY BODY 8.5 MODEL (8 feet 5 inch) (P-LBD-123-26299-1083)
+   On document: Body Model : HIGH DENSITY SHEET Cargo Box ( JAPAN MODEL ) Vehicle Model : New Sri Lanka Mahindra Bolero 01. Non Rivet White Color Body 02. J…
+   Product now: Body Model : HIGH DENSITY SHEET Cargo Box ( JAPAN MODEL ) Vehicle Model : New Sri Lanka Mahindra Bolero 01. Non Rivet White Color Body 02. J…
+
+invoice JA/INV/00050  (updated 2026-12-08 06:43 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: NO WARRANTY ORIGINAL DECK 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+invoice JA/INV/00047  (updated 2026-11-24 07:26 UTC)  EXTRA (P-GEN-245-26299-1205)
+   On document: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets WHITE SHEET
+   Product now: Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+invoice JA/INV/00047  (updated 2026-11-24 07:26 UTC)  Height Increase (P-GEN-232-26299-1192)
+   On document: 4 feet to 5 feet
+   Product now: USA WADIKIRIMATA
+
+invoice JA/INV/00047  (updated 2026-11-24 07:26 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+invoice JA/INV/00044  (updated 2026-11-21 05:36 UTC)  LORRY BODY 9.5 feet (P-LBD-128-26299-1088)
+   On document: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : FOTON 01. Non Rivet Aluminium Color Body 02. Japan Model Or…
+   Product now: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : ... 01. Non Rivet Aluminium Color Body 02. Japan Model Orig…
+
+invoice JA/INV/00044  (updated 2026-11-21 05:36 UTC)  WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)
+   On document: 10 Years For Body Structure ( Condition Apply ) 10 Years Full Body Waterproofing. ( Condition Apply ) 03 Years For All Doors ( Condition App…
+   Product now: 5 Years For Body Structure ( Condition Apply ) 5 Years Full Body Waterproofing. ( Condition Apply ) 1 Years For All Doors ( Condition Apply …
+
+invoice JA/INV/00044  (updated 2026-11-21 05:36 UTC)  EXTRA (P-GEN-245-26299-1205)
+   On document: Out Side Body 1.2mm Aluminium Sheet To High Density Composite Sheets ( CHANGE WHITE SHEETS )
+   Product now: Out Side Body 1.2mm Aluminium Sheet To 3mm High Density Composite Sheets WHITE SHEET
+
+invoice JA/INV/00044  (updated 2026-11-21 05:36 UTC)  Extra Works Inside Panels (P-SRV-227-26299-1187)
+   On document: Laying 1.2mm Aluminium Chequer Plate to a Height of 2 feet inside the Body ( 2 Side Panels & Front Panel)
+   Product now: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides …
+
+Summary: 28 description changes, 2 went back to older text, 7 changed without audit entry, 69 document lines differ from product.

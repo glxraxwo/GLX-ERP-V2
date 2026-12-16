@@ -484,6 +484,15 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                 balanceDue = Math.max(0, fullTotal - totalPaid);
             }
 
+            // Breakdown: Full Amount = Total Paid (earlier + this payment) + Balance Due
+            const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+            const thisPaymentApplied = r2(allocations.length > 0 && totalAlloc > 0 ? totalAlloc : totalPaid);
+            let totalPaidToDate = r2(fullTotal - balanceDue);
+            if (totalPaidToDate < thisPaymentApplied) totalPaidToDate = thisPaymentApplied;
+            if (totalPaidToDate > fullTotal) totalPaidToDate = r2(fullTotal);
+            balanceDue = r2(Math.max(0, fullTotal - totalPaidToDate));
+            const paidEarlier = r2(Math.max(0, totalPaidToDate - thisPaymentApplied));
+
             let methodLabel = (payment.method || 'cash').toUpperCase().replace('_', ' ');
             let methodDetails = '';
             if (payment.method === 'cheque') {
@@ -628,7 +637,7 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                 pdfDoc.moveDown(0.5);
                 const summaryY = pdfDoc.y + 12;
                 const summaryWidth = 220;
-                const summaryX = pdfDoc.page.width - 36 - summaryWidth;
+                const summaryX = pdfDoc.page.width - 42 - summaryWidth;
 
                 // Left: Remarks & Amount in Words
                 const leftWidth = summaryX - 36 - 20;
@@ -648,33 +657,63 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                     pdfDoc.font('Helvetica').fontSize(7.5).fillColor('#475569').text(`Deposited To: ${bName} (${bAcc})`, 36, pdfDoc.y + 6, { width: leftWidth });
                 }
 
-                // Right: Totals (Full Total, Paid Amount, Balance Due) matching Quotation / Invoice template
+                // Right: Payment breakdown (Full Amount, This Payment, Total Paid box, Balance Due)
                 let rY = summaryY;
+                const bx = summaryX - 6, bw = summaryWidth + 12;
 
-                pdfDoc.font('Helvetica').fontSize(8).fillColor('#64748B').text('FULL TOTAL', summaryX, rY);
-                pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#1E293B').text(fmtNum(fullTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
-                rY += 14;
-
-                pdfDoc.moveTo(summaryX, rY).lineTo(summaryX + summaryWidth, rY).lineWidth(0.5).strokeColor('#CBD5E1').stroke();
-                rY += 5;
-
-                pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F172A').text(isVoucher ? 'TOTAL PAID' : 'PAID AMOUNT', summaryX, rY);
-                pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F172A').text(fmtNum(totalPaid), summaryX, rY, { width: summaryWidth, align: 'right' });
-                rY += 15;
-
-                pdfDoc.moveTo(summaryX, rY).lineTo(summaryX + summaryWidth, rY).lineWidth(1.2).strokeColor('#0F172A').stroke();
-                rY += 5;
-
-                pdfDoc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A')
-                    .text('BALANCE DUE', summaryX, rY);
-                pdfDoc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A')
-                    .text(fmtNum(balanceDue), summaryX, rY, { width: summaryWidth, align: 'right' });
-
-                if (unalloc > 0) {
+                // Full Amount / Total Paid / Balance Due in a small light grey box (no bold)
+                const greyRows = [['FULL AMOUNT', fullTotal, '#1E293B'], ['TOTAL PAID AMOUNT', totalPaidToDate, '#047857'], ['REMAINING BALANCE DUE', balanceDue, '#B91C1C']];
+                const showUnalloc = unalloc > 0 && allocations.length > 0;
+                const greyH = 3 + 2 + 14 * 2 + 5 + 9 + 5 + (showUnalloc ? 14 : 0);
+                pdfDoc.save();
+                pdfDoc.lineWidth(0.8).roundedRect(bx, rY - 3, bw, greyH, 4).fillAndStroke('#F8FAFC', '#E9EEF4');
+                pdfDoc.restore();
+                rY += 2;
+                greyRows.forEach(([label, val, color], i) => {
+                    if (i === 2) {
+                        rY += 1;
+                        pdfDoc.moveTo(summaryX, rY - 2).lineTo(summaryX + summaryWidth, rY - 2).lineWidth(0.6).strokeColor('#CBD5E1').stroke();
+                        rY += 4;
+                    }
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(color).text(label, summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(color).text(fmtNum(val), summaryX, rY, { width: summaryWidth, align: 'right' });
                     rY += 14;
-                    pdfDoc.font('Helvetica').fontSize(8).fillColor('#475569').text('UNALLOCATED CREDIT', summaryX, rY);
-                    pdfDoc.text(fmtNum(unalloc), summaryX, rY, { width: summaryWidth, align: 'right' });
+                });
+                if (showUnalloc) {
+                    pdfDoc.font('Helvetica').fontSize(8).fillColor('#475569').text('UNALLOCATED CREDIT', summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8).fillColor('#475569').text(fmtNum(unalloc), summaryX, rY, { width: summaryWidth, align: 'right' });
+                    rY += 14;
                 }
+                rY = summaryY - 3 + greyH + 18;
+                // THIS PAYMENT in a blue box with its payment method and earlier payments
+                const boxH = 6 + 16 + 12 + (methodDetails ? 12 : 0) + 4 + 8 + 6;
+                pdfDoc.save();
+                pdfDoc.lineWidth(0.8).roundedRect(bx, rY - 3, bw, boxH, 4).fillAndStroke('#DBEAFE', '#60A5FA');
+                pdfDoc.restore();
+                let by = rY + 3;
+                pdfDoc.font('Helvetica-Bold').fontSize(9.75).fillColor('#1E3A8A').text('THIS PAYMENT', summaryX, by);
+                pdfDoc.font('Helvetica-Bold').fontSize(10.75).fillColor('#1D4ED8').text(fmtNum(thisPaymentApplied), summaryX, by - 0.5, { width: summaryWidth, align: 'right' });
+                by += 16;
+                pdfDoc.font('Helvetica').fontSize(7.5).fillColor('#1E40AF').text('Payment Method', summaryX, by);
+                pdfDoc.font('Helvetica-Bold').fontSize(7.5);
+                const mW = pdfDoc.widthOfString(methodLabel) + 12;
+                pdfDoc.save();
+                pdfDoc.roundedRect(summaryX + summaryWidth - mW, by - 2, mW, 11, 5).fill('#2563EB');
+                pdfDoc.restore();
+                pdfDoc.font('Helvetica-Bold').fontSize(7.5).fillColor('#FFFFFF').text(methodLabel, summaryX + summaryWidth - mW, by, { width: mW, align: 'center' });
+                by += 12;
+                if (methodDetails) {
+                    pdfDoc.font('Helvetica').fontSize(7).fillColor('#1E40AF').text(methodDetails, summaryX, by, { width: summaryWidth, align: 'right' });
+                    by += 12;
+                }
+                pdfDoc.save();
+                pdfDoc.moveTo(summaryX, by).lineTo(summaryX + summaryWidth, by).lineWidth(0.5).dash(1.5, { space: 1.5 }).strokeColor('#93C5FD').stroke();
+                pdfDoc.undash();
+                pdfDoc.restore();
+                by += 4;
+                pdfDoc.font('Helvetica').fontSize(7).fillColor('#3B5B9A').text('Earlier Payments', summaryX, by);
+                pdfDoc.font('Helvetica').fontSize(7).fillColor('#3B5B9A').text(fmtNum(paidEarlier), summaryX, by, { width: summaryWidth, align: 'right' });
+                rY = rY - 3 + boxH;
 
                 // Bottom: Signatures, red print timestamp, and QR Code
                 const bottomY = Math.max(pdfDoc.y + 14, rY + 14);
@@ -710,8 +749,15 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                     ? `https://glxgroup.lk/public/documents/${payment.publicToken}` 
                     : `https://glxgroup.lk/public/documents/${docCode}`;
                 try {
-                    const qrBuffer = await QRCode.toBuffer(qrString, { width: 70, margin: 1 });
-                    pdfDoc.image(qrBuffer, pdfDoc.page.width - 36 - 70, bottomY + 12, { width: 70, height: 70 });
+                    const qrBuffer = await QRCode.toBuffer(qrString, { width: 140, margin: 0 });
+                    const qrSize = 66, qrPad = 5;
+                    const frameW = qrSize + qrPad * 2, frameH = qrSize + qrPad * 2 + 10;
+                    const frameX = pdfDoc.page.width - 36 - frameW;
+                    pdfDoc.save();
+                    pdfDoc.lineWidth(0.6).roundedRect(frameX, bottomY, frameW, frameH, 4).stroke('#E2E8F0');
+                    pdfDoc.restore();
+                    pdfDoc.image(qrBuffer, frameX + qrPad, bottomY + qrPad, { width: qrSize, height: qrSize });
+                    pdfDoc.font('Helvetica').fontSize(6.5).fillColor('#64748B').text('Scan to verify', frameX, bottomY + qrPad + qrSize + 2, { width: frameW, align: 'center', lineBreak: false });
                 } catch (qrErr) {}
 
                 // Draw outer card border around the receipt matching online view

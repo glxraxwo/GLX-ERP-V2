@@ -162,6 +162,17 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
         balanceDue = Math.max(0, fullTotal - totalAmount);
     }
 
+    // Breakdown: Full Amount = Total Paid (earlier + this payment) + Balance Due.
+    // "This payment" counted against the document(s) is the allocated part; any
+    // unallocated part is shown separately as credit.
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const thisPaymentApplied = r2(allocations.length > 0 && totalAllocated > 0 ? totalAllocated : totalAmount);
+    let totalPaidToDate = r2(fullTotal - balanceDue);
+    if (totalPaidToDate < thisPaymentApplied) totalPaidToDate = thisPaymentApplied;
+    if (totalPaidToDate > fullTotal) totalPaidToDate = r2(fullTotal);
+    balanceDue = r2(Math.max(0, fullTotal - totalPaidToDate));
+    const paidEarlier = r2(Math.max(0, totalPaidToDate - thisPaymentApplied));
+
     let methodLabel = (payment.method || 'cash').toUpperCase().replace('_', ' ');
     let methodDetails = '';
     if (payment.method === 'cheque') {
@@ -588,46 +599,51 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                             )}
                         </div>
 
-                        {/* Right: Totals block matching Quotation / Invoice template */}
-                        <div style={{ minWidth: 260 }}>
-                            {/* FULL TOTAL */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500, marginBottom: 4, color: '#64748b', fontSize: 12 }}>
-                                <span>FULL TOTAL</span>
-                                <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', color: '#1e293b', fontWeight: 500 }}>{fmt(fullTotal)}</span>
+                        {/* Right: Full Amount, Total Paid Amount, Remaining Balance Due + This Payment box */}
+                        <div style={{ minWidth: 290 }}>
+                            {/* Full Amount / Total Paid / Balance Due in a small light grey box (no bold) */}
+                            <div style={{ padding: '5px 10px', background: '#f8fafc', border: '1px solid #e9eef4', borderRadius: 6, fontSize: 12.5, fontWeight: 400, lineHeight: 1.5, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                                {[
+                                    ['FULL AMOUNT', fullTotal, '#1e293b', null],
+                                    ['TOTAL PAID AMOUNT', totalPaidToDate, '#047857', null],
+                                    ['REMAINING BALANCE DUE', balanceDue, '#b91c1c', '1px solid #cbd5e1'],
+                                ].map(([label, val, color, borderTop]) => (
+                                    <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, color, padding: '2px 0', ...(borderTop ? { borderTop, marginTop: 3, paddingTop: 4 } : {}) }}>
+                                        <span style={{ fontWeight: 400 }}>{label}</span>
+                                        <span style={{ fontWeight: 400, fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{fmt(val)}</span>
+                                    </div>
+                                ))}
+                                {unallocated > 0 && allocations.length > 0 && (
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 400, marginTop: 3, color: '#475569', fontSize: 11.5, borderTop: '1px dashed #cbd5e1', paddingTop: 3 }}>
+                                        <span>UNALLOCATED CREDIT</span>
+                                        <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums' }}>{fmt(unallocated)}</span>
+                                    </div>
+                                )}
                             </div>
 
-                            {/* PAID AMOUNT */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 12, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
-                                <span>{isVoucher ? 'TOTAL PAID' : 'PAID AMOUNT'}</span>
-                                <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: 12.5 }}>{fmt(totalAmount)}</span>
-                            </div>
-
-                            {/* BALANCE DUE */}
-                            <div style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between', 
-                                fontWeight: 600, 
-                                fontSize: 12.5, 
-                                color: '#0f172a', 
-                                marginTop: 4, 
-                                borderTop: '1.5px solid #0f172a', 
-                                paddingTop: 4 
-                            }}>
-                                <span>BALANCE DUE</span>
-                                <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: 13 }}>{fmt(balanceDue)}</span>
-                            </div>
-
-                            {unallocated > 0 && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500, marginTop: 4, color: '#475569', fontSize: 11.5, borderTop: '1px dashed #cbd5e1', paddingTop: 3 }}>
-                                    <span>UNALLOCATED CREDIT</span>
-                                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{fmt(unallocated)}</span>
+                            {/* THIS PAYMENT in a blue box with its payment method and earlier payments */}
+                            <div style={{ marginTop: 14, padding: '7px 10px', background: '#dbeafe', border: '1px solid #60a5fa', borderRadius: 6, color: '#1e3a8a', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13.5 }}>
+                                    <span>THIS PAYMENT</span>
+                                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#1d4ed8' }}>{fmt(thisPaymentApplied)}</span>
                                 </div>
-                            )}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, fontSize: 11 }}>
+                                    <span style={{ color: '#1e40af', fontWeight: 500 }}>Payment Method</span>
+                                    <span style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '1px 8px', borderRadius: 10, letterSpacing: 0.4, fontSize: 10.5 }}>{methodLabel}</span>
+                                </div>
+                                {methodDetails && (
+                                    <div style={{ textAlign: 'right', fontSize: 10.5, color: '#1e40af', marginTop: 2 }}>{methodDetails}</div>
+                                )}
+                                <div style={{ fontSize: 10.5, color: '#3b5b9a', marginTop: 3, borderTop: '1px dashed #93c5fd', paddingTop: 3, display: 'flex', justifyContent: 'space-between', fontVariantNumeric: 'tabular-nums' }}>
+                                    <span>Earlier Payments</span>
+                                    <span>{fmt(paidEarlier)}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     {/* ── 5. FOOTER: Signatures (left) + QR Code (right) (Immediately after Totals, NOT at page bottom) ── */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 8, marginTop: 10, pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingTop: 8, marginTop: 10, pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                         <div>
                             <div style={{ fontSize: 10.5, fontWeight: 400, marginBottom: 2, color: '#475569' }}>
                                 Yours Faithfully,
@@ -687,8 +703,9 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                         </div>
 
                         {/* QR Code */}
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <QRCodeSVG value={qrString} size={76} level="M" />
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '6px 6px 4px', border: '1px solid #e2e8f0', borderRadius: 6, background: '#fff' }}>
+                            <QRCodeSVG value={qrString} size={80} level="M" />
+                            <div style={{ fontSize: 8.5, color: '#64748b', marginTop: 3, letterSpacing: 0.3 }}>Scan to verify</div>
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,1482 @@
+Description history report (read only). Generated 2026-12-15T12:51:15.758Z
+Sources scanned: {"DB backup 2026-11-05 products":221,"DB backup \"latest\" products":221,"products snapshot":6,"docs backup 2026-11-05":234,"docs removed_before_2026-10-20":224,"live quotations":29,"live invoices":5,"audit products":54}
+Products with at least one other version: 31 of 225
+
+==========================================================================================
+3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)  id 6aded8c2cb8649ed845cb32c
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  PIAGIO CARGO 3 WHEEL
+*** Note that the price of the door 4 is reduced and the price is calculated *****
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar
+03. Rear 2 Doors *** PVC or MERBOOK SHUTTER Board***
+04. Rear Gutter
+05. Rear Light Guard
+06. Taiwan Lock Set & Hinges
+07. Door Stopper Set ( T Type)
+08. Taiwan Door Beading Set
+09. Out Side Body 1.1mm Aluminium  (** Mirror Aluminium** )
+10. Outside Roof 0.8mm Aluminium Sheet
+11. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+12. Body Structure [ 1 X 1 1.1mm GI Square Hollow Bar ]
+13. Rear Door Frame [ 2X2 1.6mm GI Square Hollow Bar ]
+14. Original Taiwan 4 nos Body Lights
+15. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+*****************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 5 Feet 6 Inch
+Width   -  54 inch
+Height  -  4 Feet
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 5x; newest 2026-12-04 05:16)
+  Sources: audit update (before) @ 2026-12-04 05:16; audit update (before) @ 2026-12-04 05:14; audit update (after) @ 2026-12-04 05:14; DB backup 2026-11-05 products @ 2026-10-26 04:36; DB backup "latest" products @ 2026-10-26 04:36
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  PIAGIO CARGO 3 WHEEL
+*** Note that the price of the door 4 is reduced and the price is calculated *****
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar
+03. Rear 2 Doors *** PVC or MERBOOK SHUTTER Board***
+04. Rear Gutter
+05. Rear Light Guard
+06. Taiwan Lock Set & Hinges
+07. Door Stopper Set ( T Type)
+08. Taiwan Door Beading Set
+09. Out Side Body 1.1mm Aluminium  (** Mirror Aluminium** )
+10. Outside Roof 0.8mm Aluminium Sheet
+11. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+12. Body Structure [ 1 X 1 1.1mm GI Square Hollow Bar ]
+13. Rear Door Frame [ 2X2 1.6mm GI Square Hollow Bar ]
+14. Original Taiwan 4 nos Body Lights
+15. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+*****************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+  -- Version 2 [document line only] (seen 2x; newest 2026-10-28 10:57)
+  Sources: backup 2026-11-05 quotation JA/QT/00926 @ 2026-10-28 10:57; live DB quotation JA/QT/00926 @ 2026-10-28 10:57
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  PIAGIO CARGO 3 WHEEL
+*** Note that the price of the door 4 is reduced and the price is calculated *****
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar
+03. Rear 2 Doors *** PVC or MERBOOK SHUTTER Board***
+04. Rear Gutter
+05. Rear Light Guard
+06. Taiwan Lock Set & Hinges
+07. Door Stopper Set ( T Type)
+08. Taiwan Door Beading Set
+09. Out Side Body 1.1mm Aluminium  (** Mirror Aluminium** )
+10. Outside Roof 0.8mm Aluminium Sheet
+11. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+12. Body Structure [ 1 X 1 1.1mm GI Square Hollow Bar ]
+13. Rear Door Frame [ 2X2 1.6mm GI Square Hollow Bar ]
+14. Original Taiwan 4 nos Body Lights
+15. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+
+==========================================================================================
+Battery Bracket (P-ACC-185-26299-1145)  id 6aded90ccb8649ed845cb40a
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-11-18 08:38)
+  Sources: live DB quotation JA/QT/00935 @ 2026-11-18 08:38
+  Text: Battery Cover / Aluminium Chequre plate
+
+
+==========================================================================================
+Body Light (Taiwan) (P-ACC-077-26299-1037)  id 6aded89ecb8649ed845cb2c6
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-11-18 08:38)
+  Sources: live DB quotation JA/QT/00935 @ 2026-11-18 08:38
+  Text: body light 8
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-11-18 08:38)
+  Sources: live DB quotation JA/QT/00935 @ 2026-11-18 08:38
+  Text: Rear Flash Light 2
+
+
+==========================================================================================
+Cargo Lorry Body DOOR Reconstruction (P-LBD-180-26299-1140)  id 6aded908cb8649ed845cb3fb
+CURRENT: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet [ amano ]
+03.PVC Original Door Beading   [ Made in TAIWAN ]
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-10 07:04)
+  Sources: audit update (before) @ 2026-12-10 07:04; audit update (after) @ 2026-12-10 07:02
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet [ amano]
+03.PVC Original Door Beading   [ Made in TAIWAN ]
+
+  -- Version 2 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-10 07:02)
+  Sources: audit update (before) @ 2026-12-10 07:02; audit update (after) @ 2026-12-10 07:01
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet [ amano)
+03.PVC Original Door Beading   [ Made in TAIWAN ]
+
+  -- Version 3 [WAS ON THE PRODUCT] (seen 4x; newest 2026-12-10 07:01)
+  Sources: audit update (before) @ 2026-12-10 07:01; audit update (after) @ 2026-12-10 07:01; audit update (after) @ 2026-12-10 07:00
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet [ amano)
+03.PVC Original Door Beading   [ Made in TAIWAN)
+
+  -- Version 4 [WAS ON THE PRODUCT] (seen 3x; newest 2026-12-10 07:00)
+  Sources: audit update (before) @ 2026-12-10 07:00; DB backup 2026-11-05 products @ 2026-10-26 04:37; DB backup "latest" products @ 2026-10-26 04:37
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet [ amano)
+03.PVC Original Door Beading   [ Made in TAIWAN)
+
+  -- Version 5 [document line only] (seen 1x; newest 2026-12-09 07:05)
+  Sources: live DB quotation JA/QT/00948 @ 2026-12-09 07:05
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.35mm  Sheet ( amano)
+03.PVC Original Door Beading   [ Made in TAIWAN)
+
+  -- Version 6 [document line only] (seen 2x; newest 2026-10-28 03:31)
+  Sources: backup 2026-11-05 quotation JA/QT/00924 @ 2026-10-28 03:31; live DB quotation JA/QT/00924 @ 2026-10-28 03:31
+  Text: ( Without Locks / Door Only)
+01.Waterproof Shutter Board (MERBOOK Brand)
+02.Powder Coated Zinc Alloy 0.47mm  Sheet [ amano)
+03.PVC Original Door Beading   [ Made in TAIWAN)
+
+==========================================================================================
+Cargo Railing Normal (P-GEN-225-26299-1185)  id 6aded937cb8649ed845cb482
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-11-18 08:38)
+  Sources: live DB quotation JA/QT/00935 @ 2026-11-18 08:38
+  Text: Imported Brand New / 2 Line in 3 Side
+
+==========================================================================================
+Deduction  (Special Discount) (P-LBD-26342-03)  id 6b17faa80d5c10f14b77d352
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-08 12:42)
+  Sources: live DB quotation JA/QT/00947 @ 2026-12-08 12:42
+  Text: *** One Side Panel Not Included ***
+*** + Side Frame***
+
+==========================================================================================
+Designed Works (P-SRV-040-26299-1001)  id 6aded867cb8649ed845cb25a
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Deck Door 2mm MS Sheet
+
+==========================================================================================
+Door Repair Works (P-SRV-26348-01)  id 6b2060a4ffbbb6f5c0d75e72
+CURRENT: 01. Door Repair
+02. Door Beading Replacement 
+** Beading for 0.75 inch x 0.75 inch Box Bar**
+**60 feet**
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-14 21:36)
+  Sources: live DB quotation JA/QT/00955 @ 2026-12-14 21:36
+  Text: 01. Rear 2 Doors Beading Replacement 
+02. Side Door Beading Replacement 
+** One Side Beading for 1.5 inch x 1.5 inch Box Bar**
+**60 feet**
+
+==========================================================================================
+EV 3 Wheet CARGO BODY 6 feet (P-LBD-257-26299-1217)  id 6aded960cb8649ed845cb4e2
+CURRENT: Body Model : 6.0 Feet Cargo 3 Wheel Box ( BUDGET MODEL )
+Vehicle Model :  EV PIAGIO CARGO 3 WHEEL
+
+*** Note that the price of the door 4 is reduced and the price is calculated ***
+
+01. Rivet Body
+02. ************************
+03. Rear 2 Doors (No Rubber Beading / Solid Doors)
+04. Rear Gutter
+05. *************************
+06. 1 Side Door Lock Set &  Hinges
+07. Door Stopper Set ( T Type)
+08. No Rubber Beading
+09. Out Side Body 4mm Hydensity White Sheet
+10. Outside Roof 0.8mm Aluminium Sheet
+11. ****Inside Plywood Sheets****
+12. Body Structure [ 2 X 1   1.2mm GI Square Hollow Bar ]
+13. Rear Door Frame [ 2 X 2  1.6mm GI Square Hollow Bar ]
+14. 4 Body Lights
+15. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-18 07:04)
+  Sources: audit update (before) @ 2026-11-18 07:04; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: Body Model : Budget Aluminium Cargo Lorry Box ( BUDGET MODEL )
+Vehicle Model :  PIAGIO CARGO 3 WHEEL
+*** Note that the price of the door 4 is reduced and the price is calculated *****
+01. Rivet Body
+02. ************************
+03. Rear 2 Doors (No Rubber Beading / Solid Doors)
+04. Rear Gutter
+05. *************************
+06. 1 Side Door Lock Set &  Hinges
+07. Door Stopper Set ( T Type)
+08. No Rubber Beading
+09. Out Side Body 1mm Aluminium  (** Mirror Aluminium** )
+10. Outside Roof 0.8mm Aluminium Sheet
+11. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+12. Body Structure [ 1 X 1 1.1mm GI Square Hollow Bar ]
+13. Rear Door Frame [ 2X2 1.6mm GI Square Hollow Bar ]
+14. No Body Lights
+15. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+*****************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+==========================================================================================
+EXTRA (P-GEN-245-26299-1205)  id 6aded94fcb8649ed845cb4be
+CURRENT: Out Side Body 1.2mm  Aluminium Sheet To 3mm High Density Composite Sheets
+WHITE SHEET
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 6x; newest 2026-12-15 11:39)
+  Sources: audit update (before) @ 2026-12-15 11:39; live DB quotation JA/QT/00939 @ 2026-12-15 05:45; live DB invoice JA/INV/00053 @ 2026-12-15 05:45; live DB invoice JA/INV/00047 @ 2026-11-24 07:26; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: Out Side Body 1.2mm  Aluminium Sheet To High Density Composite Sheets
+WHITE SHEET
+
+  -- Version 2 [document line only] (seen 5x; newest 2026-11-21 05:36)
+  Sources: live DB quotation JA/QT/00927 @ 2026-11-21 05:36; live DB invoice JA/INV/00044 @ 2026-11-21 05:36; backup 2026-11-05 invoice JA/INV/SAFE/00041 @ 2026-10-30 00:34; live DB invoice JA/INV/SAFE/00041 @ 2026-10-30 00:34; backup 2026-11-05 quotation JA/QT/00927 @ 2026-10-29 18:01
+  Text: Out Side Body 1.2mm  Aluminium Sheet To High Density Composite Sheets 
+( CHANGE WHITE SHEETS )
+
+==========================================================================================
+Extra Works (P-SRV-211-26299-1171)  id 6aded92acb8649ed845cb458
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-04 06:40)
+  Sources: live DB quotation JA/QT/00944 @ 2026-12-04 06:40
+  Text: Front Panel Small Door 
+(2.5 feet X 1.5 feet)
+
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-11-19 11:27)
+  Sources: live DB quotation JA/QT/00937 @ 2026-11-19 11:27
+  Text: 1.2 mm Stainless Steel Sheet Works
+01. 2 Mud Guard Set
+02. Light Guard
+
+
+
+==========================================================================================
+Extra Works Inside Panels (P-SRV-227-26299-1187)  id 6aded93bcb8649ed845cb488
+CURRENT: Laying 2mm MS Sheeting to a Height of 2 feet inside the Body
+( 2 Side Panel & Front Panel )
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-15 12:19)
+  Sources: before today's restore @ 2026-12-15 12:19; audit update (after) @ 2026-11-19 11:46
+  Text: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor
+02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY  Sheets
+03. 3 Sides & Roof Panel Laying Normal Regiform Sheets
+04. Laying 2mm MS Sheeting to a Height of 4 feet inside the Body
+05. Laying 1.2mm Aluminium Chequer plate to a Height of 2 feet inside the Body
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-12-08 12:42)
+  Sources: live DB quotation JA/QT/00947 @ 2026-12-08 12:42
+  Text: Inside  Panel Laying Plywood Sheet to 1.5mm Aluminium Sheet
+Roof Panel Laying Plywood Sheet to 1.2mm Aluminium Sheet
+
+  -- Version 3 [document line only] (seen 1x; newest 2026-12-04 05:19)
+  Sources: live DB quotation JA/QT/00940 @ 2026-12-04 05:19
+  Text: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor
+02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY  Sheets
+
+
+  -- Version 4 [document line only] (seen 2x; newest 2026-11-21 05:36)
+  Sources: live DB quotation JA/QT/00927 @ 2026-11-21 05:36; live DB invoice JA/INV/00044 @ 2026-11-21 05:36
+  Text: Laying 1.2mm Aluminium Chequer Plate to a Height of 2 feet inside the Body
+( 2 Side Panels & Front Panel)  
+
+  -- Version 5 [WAS ON THE PRODUCT] (seen 5x; newest 2026-11-19 11:46)
+  Sources: audit update (before) @ 2026-11-19 11:46; live DB quotation JA/QT/00936 @ 2026-11-18 17:24; audit update (before) @ 2026-11-18 17:22; audit update (after) @ 2026-11-18 17:22; audit update (after) @ 2026-11-18 17:21
+  Text: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor
+02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY  Sheets
+03. 3 Sides & Roof Panel Laying Normal Regiform Sheets
+
+  -- Version 6 [document line only] (seen 1x; newest 2026-11-19 11:27)
+  Sources: live DB quotation JA/QT/00937 @ 2026-11-19 11:27
+  Text: 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor
+
+
+  -- Version 7 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-18 17:21)
+  Sources: audit update (before) @ 2026-11-18 17:21; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: (  Laying 1.2mm Aluminum Checker Plate on the Inner floor  )
+
+==========================================================================================
+Full Roof Body Sealant Works (WURTH - Germany) (P-CNS-059-26299-1019)  id 6aded884cb8649ed845cb290
+CURRENT: (6 th Month Warranty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-14 21:48)
+  Sources: live DB quotation JA/QT/00956 @ 2026-12-14 21:48
+  Text: (6 th Month Warranty)
+22 feet Box Fully Sealant Repair 
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-11-12 17:07)
+  Sources: live DB quotation JA/QT/00932 @ 2026-11-12 17:07
+  Text: ***Rear Gutter****
+
+
+==========================================================================================
+Fully Ventilation Louver Box (P-LBD-247-26299-1207)  id 6aded950cb8649ed845cb4c4
+CURRENT: Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+
+01. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+02. Rear 2 Louver Doors  & Side Louver Door
+03. Rear Gutter
+04. Rear Footboard
+05. Rear Light Guard  (1.2mm S/S   Sheet )
+06. 2 Mud Guard Set (1.2mm S/S   Sheet )
+07. Taiwan Lock Set & Hinges  (Steel)
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. HEAT PROOF Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11. 2 Side Body 1.2mm Aluminium Louver
+12. Inside Body Full Leyer 2 deck / Full Ventilation System with 8 Blower Fan
+13. Floor Board will be Covered 3mm S/S Sheets
+14. Front Side will be Covered 2mm S/S   Sheet   ( 1 Sheet)
+15. Body Structure [ 2  X 2    1.6mm GI Square Hollow Bar ]
+16. Under Framework [ 4 X 2    2mm GI Square Hollow Bar ]
+17. Rear Door Frame [ 4 X 2    2mm GI Square Hollow Bar ]
+18. Original Taiwan 4 nos Body Lights
+19. Inside 1 nos Light ( LED Normal Strip Light )
+20. 8 Original U Bolt Set With Original Plate
+21. 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-14 21:06)
+  Sources: audit update (before) @ 2026-12-14 21:06; audit update (after) @ 2026-12-14 20:19
+  Text: Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Louver Doors  & Side Louver Door
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. HEAT PROOF Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11. Outside Body 1.2mm Aluminium Louver
+12. Inside Body Full Leyar 2 deck / Full Ventilation System with 8 Blower Fan
+13. Floor Board [ 3 mm Aluminium Chequer Plate]
+14. Body Structure [ 2  X 2    1.6mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    2mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    2mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 16.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 2 [WAS ON THE PRODUCT] (seen 5x; newest 2026-12-14 20:19)
+  Sources: audit update (before) @ 2026-12-14 20:19; audit update (after) @ 2026-12-14 20:19; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: Body Model : Japan Model Aluminium Fully Ventilation Louver Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Louver Doors  & Side Louver Door
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. HEAT PROOF Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11. Outside Body 1.2mm Aluminium Louver
+12. Inside Body Full Leyar 2 deck / Full Ventilation System with 6 Blower Fan
+13. Floor Board [ 3 mm Aluminium Chequer Plate]
+14. Body Structure [ 2  X 2    1.6mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    2mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    2mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 16.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+100% MADE IN GLX SRI LANKA
+***************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+==========================================================================================
+Height Increase (P-GEN-232-26299-1192)  id 6aded93fcb8649ed845cb497
+CURRENT: 4 feet  to 5 feet
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 3x; newest 2026-12-15 12:19)
+  Sources: before today's restore @ 2026-12-15 12:19; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: USA WADIKIRIMATA
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-12-08 12:42)
+  Sources: live DB quotation JA/QT/00947 @ 2026-12-08 12:42
+  Text: 7 feet to 8 feet
+
+==========================================================================================
+LORRY BODY 14.5 feet (P-LBD-136-26299-1096)  id 6aded8ddcb8649ed845cb377
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors 
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11. Outside Body 1.2mm Aluminium Sheet
+12. Inside Body  [ 3 Side 9mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 3 mm MS Metal Sheet GINDAAL Brand ]
+14. Body Structure [ 1.5  X 1.5     1.4mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    2mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    2mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 14.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-18 08:22)
+  Sources: audit update (before) @ 2026-11-18 08:22; DB backup 2026-11-05 products @ 2026-10-26 04:36; DB backup "latest" products @ 2026-10-26 04:36
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors  & Side Door   **** ( Waterproof Board MERBOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11. Outside Body 1.2mm Aluminium Sheet  or Aluminium Corrugated 0.8mm Sheet
+12. Inside Body  [ 3 Side 9mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 3 mm MS Metal Sheet GINDAAL Brand ]
+14. Body Structure [ 1.5  X 1.5     1.4mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    2mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    2mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 14.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+100% MADE IN GLX SRI LANKA
+***************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+==========================================================================================
+LORRY BODY 18.5 feet (P-LBD-139-26299-1099)  id 6aded8decb8649ed845cb380
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors & Side Door ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Lock Set & Hinges ( Made in Taiwan )
+08. Door Stopper Set ( T Type)
+09. Door Beading Set ( Made in Taiwan )
+10. Out Side Body 1.5mm Aluminium Sheet (** Mirror Aluminium** )
+11. Outside Roof 1.2mm Aluminium Sheet  (**Roof Body Sealant 3M USA**)
+12. Inside Body  [ 3 Side 12mm Plywood's Sheet &  Roof 9mm Plywood's Sheet ]
+13. Floor Board [ 4 mm MS Metal Sheet ]  (** GINDAAL Brand **)
+14. Body Structure [ 1.5  X 1.5     1.6mm GI Square Hollow Bar ] (** MELAWA or THAYAN LANKA**)
+15. Under Framework [ 4 X 2    3mm GI Square Hollow Bar ] (** MELAWA or THAYAN LANKA**)
+16. Rear Door Frame [ 4 X 2    3mm GI Square Hollow Bar ] (** MELAWA or THAYAN LANKA**)
+17. Original 4 nos Body Lights ( Made in Taiwan )
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate ( Made in Taiwan )
+20. Upper Chassis Bar (** Original Kempas Wood 2 X 2 Bars**)
+21. 18.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ] (** MELAWA or THAYAN LANKA**)
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 3x; newest 2026-12-08 12:27)
+  Sources: audit update (before) @ 2026-12-08 12:27; DB backup 2026-11-05 products @ 2026-10-26 04:36; DB backup "latest" products @ 2026-10-26 04:36
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors & Side Door ***** ( Waterproof Board MERBOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.5mm Aluminium Sheet (** Miror Aluminium** )
+11. Outside Roof 1.2mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+12. Inside Body  [ 3 Side 12mm Plywoods Sheet &  Roof 9mm Plywoods Sheet ]
+13. Floor Board [ 4 mm MS Metal Sheet GINDAAL Brand ]
+14. Body Structure [ 1.5  X 1.5     1.6mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    3mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    3mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 18.5 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+100% MADE IN GLX SRI LANKA
+*******************************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 MothS you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-11-14 03:55)
+  Sources: live DB quotation JA/QT/00933 @ 2026-11-14 03:55
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  LEYLAND
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors & Side Door ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.5mm Aluminium Sheet (** Miror Aluminium** )
+11. Outside Roof 1.2mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+12. Inside Body  [ 3 Side 12mm Plywoods Sheet &  Roof 9mm Plywoods Sheet ]
+13. Floor Board [ 3 mm MS Metal Sheet GINDAAL Brand ]
+14. Body Structure [ 1.5  X 1.5     1.6mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    3mm & 2mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    3mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 19 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+
+==========================================================================================
+LORRY BODY 20  feet (P-LBD-140-26299-1100)  id 6aded8e0cb8649ed845cb383
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ISUZU
+
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm Aluminium Sheet (** Miror Aluminium** )
+11. Outside Roof 1.2mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+12. Inside Body  [ 3 Side 12mm Plywoods Sheet &  Roof 9mm Plywoods Sheet ]
+13. Floor Board [ 3mm MS Metal Sheet GINDAAL Brand ]
+14. Body Structure [ 1.5  X 1.5     1.6mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    3mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    3mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+20. 20 feet 2 Under Bar [ 4 X 2    3mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 1x; newest 2026-10-28 04:57)
+  Sources: audit update (before) @ 2026-10-28 04:57
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ---
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.5mm Aluminium Sheet (** Miror Aluminium** )
+11. Outside Roof 1.1mm Aluminium Sheet
+12. Inside Body  [ 3 Side 9mm Plywoods Sheet &  Roof 9mm Plywoods Sheet ]
+13. Floor Board [ 4 mm MS Gingaal MS Sheet ]
+14. Body Structure [ 1.5  X 1.5     1.4mm GI Square Hollow Bar ]
+15. Under Framework [ 4 X 2    3mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    3mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 8 Original U Bolt Set With Original Plate
+100% MADE IN GLX SRI LANKA
+
+==========================================================================================
+LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)  id 6aded8c5cb8649ed845cb338
+CURRENT: Body Model :  ( JAPAN MODEL )
+Vehicle Model :  JAPAN MINI CAB
+
+*** Note that the price of the door 4 is reduced and the price is calculated ***
+
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. XXXXXXXXXXX
+06. XXXXXXXXXXX
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm Aluminium Sheet
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. XXXXXXXXXX
+14. Body Structure     [ 1 X 1      1.1mm GI Square Hollow Bar ]
+15. XXXXXXXX
+16. Rear Door Frame     [ 2 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 6 Feet 25 Inch
+Width   -  57 inch
+Height  -  4 Feet
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 3x; newest 2026-12-15 12:19)
+  Sources: before today's restore @ 2026-12-15 12:19; live DB invoice JA/INV/00047 @ 2026-11-24 07:26; audit update (after) @ 2026-11-24 07:04
+  Text: Body Model :  ( JAPAN MODEL )
+Vehicle Model :  JAPAN MINI CAB
+
+*** Note that the price of the door 4 is reduced and the price is calculated ***
+
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. XXXXXXXXXXX
+06. XXXXXXXXXXX
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm Aluminium Sheet
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. XXXXXXXXXX
+14. Body Structure     [ 1 X 1      1.2mm GI Square Hollow Bar ]
+15. XXXXXXXX
+16. Rear Door Frame     [ 2 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 6 Feet 25 Inch
+Width   -  57 inch
+Height  -  4 Feet
+
+  -- Version 2 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-20 04:42)
+  Sources: audit update (before) @ 2026-11-20 04:42; DB backup 2026-11-05 products @ 2026-10-26 04:36; DB backup "latest" products @ 2026-10-26 04:36
+  Text: Body Model :  ( JAPAN MODEL )
+Vehicle Model :  JAPAN MINI CAB
+01. Non Rivet White Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. XXXXXXXXXXX
+06. XXXXXXXXXXX
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm Aluminium Sheet
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. XXXXXXXXXX
+14. Body Structure     [ 1 X 1      1.1mm GI Square Hollow Bar ]
+15. XXXXXXXX
+16. Rear Door Frame     [ 2 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+**********************************************
+WARRANTY  JAPAN MODEL G/MA25/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 6 Feet 25 Inch
+Width   -  57 inch
+Height  -  4 Feet
+
+  -- Version 3 [document line only] (seen 1x; newest 2026-11-12 16:02)
+  Sources: live DB quotation JA/QT/00930 @ 2026-11-12 16:02
+  Text: Body Model :  ( JAPAN MODEL )
+Vehicle Model :  JAPAN MINI CAB
+01. Non Rivet White Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. XXXXXXXXXXX
+06. XXXXXXXXXXX
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm Aluminium Sheet
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. XXXXXXXXXX
+14. Body Structure     [ 1 X 1      1.1mm GI Square Hollow Bar ]
+15. XXXXXXXX
+16. Rear Door Frame     [ 2 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 6 Feet 25 Inch
+Width   -  57 inch
+Height  -  4 Feet
+
+==========================================================================================
+LORRY BODY 8.5 MODEL (8 feet 5 inch) (P-LBD-123-26299-1083)  id 6aded8cbcb8649ed845cb350
+CURRENT: Body Model : HIGH DENSITY SHEET Cargo Box ( JAPAN MODEL )
+Vehicle Model :  New Sri Lanka Mahindra Bolero
+01. Non Rivet White Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 3mm White Colore High Density Sheet ( ** GEEWA SHEET ** )
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. Floor Board    [ 2.5 mm MS Metal GINDAAL Sheet ]
+14. Body Structure     [ 1 X 1      1.2mm GI Square Hollow Bar ]
+15. Under Framework     [ 2 X 2      1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame     [ 4 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+**********************************************
+WARRANTY  JAPAN MODEL G/MA25/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 8 Feet 5 Inch
+Width   -  67 inch
+Height  -  5 Feet 6 Inch
+Special Note :
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-08 06:43)
+  Sources: live DB invoice JA/INV/00050 @ 2026-12-08 06:43
+  Text: Body Model : HIGH DENSITY SHEET Cargo Box ( JAPAN MODEL )
+Vehicle Model :  New Sri Lanka Mahindra Bolero
+01. Non Rivet White Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 3mm White Colore High Density Sheet ( ** GEEWA SHEET ** )
+11. Outside Roof 0.8mm Aluminium Sheet ( ** Body Sealant    3M Made In USA ** )
+12. Inside Body  3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ( ** Made in Malaysia ** )
+13. ***ORIGINAT LORRY DECK***
+14. Body Structure     [ 1 X 1      1.2mm GI Square Hollow Bar ]
+15. ***ORIGINAT LORRY DECK***
+16. Rear Door Frame     [ 4 X 2     1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese Model CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.
+We are also a Company that Has Been Licensed by the Department of Motor Transport (RMB) to Design / Manufacture Truck Bodies
+for 6 Consecutive Years Since 2019.
+**********************************************
+WARRANTY  JAPAN MODEL G/MA25/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 8 Feet 5 Inch
+Width   -  67 inch
+Height  -  5 Feet 6 Inch
+Special Note :
+
+==========================================================================================
+LORRY BODY 8.5 MODEL [ 8 feet 5 inch] (P-LBD-122-26299-1082)  id 6aded8cacb8649ed845cb34d
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  
+01. Non Rivet Aluminium Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm  Aluminium Sheet (** Miroor Aluminium** )
+11. Outside Roof 0.8mm Aluminium Sheet ( Bodysealant 3M Made in USA )
+12. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 2 mm MS Metal GINDAAL Sheet ]
+14. Body Structure [ 1 X 1   1.1mm GI Square Hollow Bar ]
+15. Under Framework [ 2 X 2   1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2   1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 8 Feet 5 Inch
+Width   -  60 inch
+Height  -  5 Feet 6 Inch
+Special Note :
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-11-19 11:19)
+  Sources: audit update (before) @ 2026-11-19 11:19; audit update (after) @ 2026-11-19 11:19
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  
+01. Non Rivet Aluminium Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm  Aluminium Sheet (** Miroor Aluminium** )
+11. Outside Roof 0.8mm Aluminium Sheet ( Bodysealant 3M Made in USA )
+12. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 2 mm MS Metal GINDAAL Sheet ]
+14. Body Structure [ 1 X 1   1.1mm GI Square Hollow Bar ]
+15. Under Framework [ 2X2   1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2   1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+
+100% MADE IN GLX SRI LANKA
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 8 Feet 5 Inch
+Width   -  60 inch
+Height  -  5 Feet 6 Inch
+Special Note :
+
+  -- Version 2 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-19 11:19)
+  Sources: audit update (before) @ 2026-11-19 11:19; DB backup 2026-11-05 products @ 2026-10-26 04:36; DB backup "latest" products @ 2026-10-26 04:36
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  New Sri Lanka Mahindra Bolero
+01. Non Rivet Aluminium Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors ***** ( Waterproof Board MERBOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm  Aluminium Sheet (** Miroor Aluminium** )
+11. Outside Roof 0.8mm Aluminium Sheet ( Bodysealant 3M Made in USA )
+12. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 2 mm MS Metal GINDAAL Sheet ]
+14. Body Structure [ 1 X 1   1.1mm GI Square Hollow Bar ]
+15. Under Framework [ 2X2   1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2   1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+---------------------------------------------------------
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+**********************************************
+ORIGINAL RMB Outside Body Dimensions
+Length - 8 Feet 5 Inch
+Width   -  60 inch
+Height  -  5 Feet 6 Inch
+Special Note :
+
+==========================================================================================
+LORRY BODY 9.5 feet (P-LBD-128-26299-1088)  id 6aded8d3cb8649ed845cb35f
+CURRENT: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  ...
+01. Non Rivet Aluminium Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.1mm  Aluminium Sheet (** Miroor Aluminium** )
+11. Outside Roof 0.8mm Aluminium Sheet
+12. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.1mm GI Square Hollow Bar ]
+15. Under Framework [ 2X2   1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2   1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+
+  -- Version 1 [document line only] (seen 7x; newest 2026-11-21 05:36)
+  Sources: live DB quotation JA/QT/00927 @ 2026-11-21 05:36; live DB invoice JA/INV/00044 @ 2026-11-21 05:36; live DB quotation JA/QT/00923 @ 2026-11-19 15:25; backup 2026-11-05 invoice JA/INV/SAFE/00041 @ 2026-10-30 00:34; live DB invoice JA/INV/SAFE/00041 @ 2026-10-30 00:34; backup 2026-11-05 quotation JA/QT/00927 @ 2026-10-29 18:01; backup 2026-11-05 quotation JA/QT/00923 @ 2026-10-27 10:53
+  Text: Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL )
+Vehicle Model :  FOTON
+01. Non Rivet Aluminium Color Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Out Side Body 1.2mm  Aluminium Sheet (** Mirror Aluminium** )
+11. Outside Roof 0.8mm Aluminium Sheet
+12. Inside Body  [ 3 Side 6mm Plywoods Sheet &  Roof 6mm Plywoods Sheet ]
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.1mm GI Square Hollow Bar ]
+15. Under Framework [ 2X2   1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2   1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+100% MADE IN GLX SRI LANKA
+
+==========================================================================================
+LORRY BODY JAPAN MODEL 10.5 feet              (10 YEARs Warranty) (P-LBD-249-26299-1209)  id 6aded952cb8649ed845cb4ca
+CURRENT: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  .....
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet 
+11.*** Outside Body 3mm WHITE Colour HIGH DENSITY White Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywood's Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-05 17:05)
+  Sources: live DB quotation JA/QT/00946 @ 2026-12-05 17:05
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  ISUZU
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet 
+11.*** Outside Body 3mm WHITE Colour HIGH DENSITY White Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywood's Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-12-04 06:40)
+  Sources: live DB quotation JA/QT/00944 @ 2026-12-04 06:40
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  KIA
+01. Non Rivet Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet 
+11.*** Outside Body 3mm WHITE Colour HIGH DENSITY White Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywood's Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 3 [WAS ON THE PRODUCT] (seen 3x; newest 2026-12-04 06:34)
+  Sources: audit update (before) @ 2026-12-04 06:34; live DB quotation JA/QT/00936 @ 2026-11-18 17:24; audit update (after) @ 2026-11-18 17:16
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet 
+11.*** Outside Body 3mm WHITE Colour HIGH DENSITY White Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywood's Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1   1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4 X 2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 4 [WAS ON THE PRODUCT] (seen 2x; newest 2026-11-18 17:16)
+  Sources: audit update (before) @ 2026-11-18 17:16; audit update (after) @ 2026-11-18 17:13
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  ISUZU
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11.***   Outside Body 3mm WHITE Colour HOGH DENSITY GEEWA Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywoods Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2.5 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1 1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 5 [WAS ON THE PRODUCT] (seen 4x; newest 2026-11-18 17:13)
+  Sources: audit update (before) @ 2026-11-18 17:13; audit update (before) @ 2026-11-18 17:12; audit update (after) @ 2026-11-18 17:12
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  JAC
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors & Side Door ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11.***   Outside Body 3mm WHITE Colour HOGH DENSITY GEEWA Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywoods Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2.5 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1 1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+
+100% MADE IN GLX SRI LANKA
+
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+
+  -- Version 6 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-18 17:12)
+  Sources: audit update (before) @ 2026-11-18 17:12; DB backup 2026-11-05 products @ 2026-10-26 04:38; DB backup "latest" products @ 2026-10-26 04:38
+  Text: Body Model : WHITE COLOURHIGH DENSITY CARGO BOX
+Vehicle Model :  JAC
+01. Non Rivet Aluminium Body
+02. Japan Model Original Corner Set Bar &  Japan Model Original Bottom Bar
+03. Rear 2 Doors & Side Door ***** ( Waterproof Board MERBOOK )****
+04. Rear Gutter
+05. Rear Footboard
+06. Rear Light Guard
+07. Taiwan Lock Set & Hinges
+08. Door Stopper Set ( T Type)
+09. Taiwan Door Beading Set
+10. Roof 1mm Aluminium Sheet  ***Roof Body Sealant 3M USA***
+11.***   Outside Body 3mm WHITE Colour HOGH DENSITY GEEWA Sheet ***
+12. Inside Body  3 Side 6mm Plywood’s Sheet &  Roof 6mm Plywoods Sheet ( Made In MALAYSIA  )
+13. Floor Board [ 2.5 mm MS Metal Sheet ]
+14. Body Structure [ 1 X 1 1.2mm GI Square Hollow Bar ]
+15. Under Framework [ 3 X 1.5    1.6mm GI Square Hollow Bar ]
+16. Rear Door Frame [ 4X2    1.6mm GI Square Hollow Bar ]
+17. Original Taiwan 4 nos Body Lights
+18. Inside 1 nos Light ( LED Normal Strip Light )
+19. 6 Original U Bolt Set With Original Plate
+20. 10.5 feet 2 Under Bar [ 4 X 2    2mm GI Square Hollow Bar ]
+100% MADE IN GLX SRI LANKA
+We are a Trusted Japanese CARGO & REFRIGERATOR Truck Body Manufacturing Company in Sri Lanka for 15 years.  We are also a Company that Has Been Licensed by the Department of Motor Transport to Design / Manufacture Truck Bodies for 6 Consecutive Years Since 2019.
+***********************************************************
+Outside Body Dimensions
+Length  - 10 Feet 6 Inch
+Width   -  72 inch
+Height  -  6 Feet
+Special Note :
+************************************************************
+WARRANTY  JAPAN MODEL 10/0255/22
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 MothS you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+==========================================================================================
+Mud Guard (Extra Large) (P-ACC-090-26299-1050)  id 6aded8a7cb8649ed845cb2ed
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Mud Guard (Extra Large) Set
+
+==========================================================================================
+New Side Door & Door Frame Construction (P-GEN-241-26299-1201)  id 6aded949cb8649ed845cb4b2
+CURRENT: 01.Door
+02.Lock Set
+03.Door Stoper
+04.T Lock
+05.Door Frame
+06. Side Gutter
+07. Paint
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-11-12 17:11)
+  Sources: live DB quotation JA/QT/00931 @ 2026-11-12 17:11
+  Text: 01. Door
+02. Lock Set
+03. Door Stoper
+04.T Lock
+05. Door Frame
+06. Side Gutter
+07. Paint
+
+==========================================================================================
+Paint Works (P-SRV-042-26299-1003)  id 6aded86bcb8649ed845cb260
+CURRENT: Out Side Body
+**It is not possible to bring its quality to the highest possible level...**
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: 01. Doors
+02. Side Guard
+03. Foot Board
+04. Light Guard
+05. Mud Guard
+
+==========================================================================================
+Repair Works (P-SRV-041-26299-1002)  id 6aded868cb8649ed845cb25d
+CURRENT: New Spare Wheel Bracket
+**Not Original**
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-15 12:19)
+  Sources: before today's restore @ 2026-12-15 12:19; live DB quotation JA/QT/00957 @ 2026-12-15 09:48
+  Text: Footboard 
+
+  -- Version 2 [WAS ON THE PRODUCT] (seen 2x; newest 2026-12-15 09:48)
+  Sources: audit update (before) @ 2026-12-15 09:48; live DB quotation JA/QT/00953 @ 2026-12-14 07:39
+  Text: Rear Door Frame / Light Guard 
+** Not Include Paint Work**
+
+  -- Version 3 [document line only] (seen 1x; newest 2026-12-09 07:05)
+  Sources: live DB quotation JA/QT/00948 @ 2026-12-09 07:05
+  Text: Full Roof Aluminium Sheet Replacing Work
+
+****1mm Aluminium 4 Sheet / 3M Brand Body Sealant (Made In USA)/ VHB Tape (Made In USA)****
+
+
+  -- Version 4 [document line only] (seen 1x; newest 2026-12-09 07:05)
+  Sources: live DB quotation JA/QT/00948 @ 2026-12-09 07:05
+  Text: Front Panel 1.2mm Aluminium 1 Sheet Replacing 
+
+  -- Version 5 [document line only] (seen 1x; newest 2026-12-09 07:05)
+  Sources: live DB quotation JA/QT/00948 @ 2026-12-09 07:05
+  Text: 3 Patch Repair (48 inch X 18 inch )
+
+  -- Version 6 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: 3 inch X 1 inch Kempas Wood Replacing
+(2 Nos)
+
+  -- Version 7 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Front Panel 
+
+  -- Version 8 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Rear Door Repair Works
+32"  3 inch x 1.5 inch Box Bar 
+(2 Nos)
+
+  -- Version 9 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Removing the Rear Power Door Bracket
+
+  -- Version 10 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: Battery Bracket MS Pate
+
+  -- Version 11 [document line only] (seen 1x; newest 2026-11-12 17:07)
+  Sources: live DB quotation JA/QT/00932 @ 2026-11-12 17:07
+  Text: 3 Door Box Bar Structure 
+3 Door Beading Set  ( 60 feet )
+
+
+  -- Version 12 [document line only] (seen 1x; newest 2026-11-12 17:07)
+  Sources: live DB quotation JA/QT/00932 @ 2026-11-12 17:07
+  Text: Tail Light Bracket
+
+
+  -- Version 13 [document line only] (seen 2x; newest 2026-10-28 03:31)
+  Sources: backup 2026-11-05 quotation JA/QT/00924 @ 2026-10-28 03:31; live DB quotation JA/QT/00924 @ 2026-10-28 03:31
+  Text: Corner Edge Bar Corner Edge Baer
+*** Only Corner Edge Bar ***
+
+  -- Version 14 [document line only] (seen 2x; newest 2026-10-28 03:31)
+  Sources: backup 2026-11-05 quotation JA/QT/00924 @ 2026-10-28 03:31; live DB quotation JA/QT/00924 @ 2026-10-28 03:31
+  Text: 01.Aluminium 4 x 2 feet Pach
+02.Aluminium 2 x 1 feet Pach
+
+==========================================================================================
+Set Bar Corner (1 feet) (P-GEN-080-26299-1040)  id 6aded89fcb8649ed845cb2cf
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-09 07:05)
+  Sources: live DB quotation JA/QT/00948 @ 2026-12-09 07:05
+  Text: Gull Body Corner Panel Replacing Work
+
+==========================================================================================
+Side Guard (Extra Large) (P-ACC-098-26299-1058)  id 6aded8b3cb8649ed845cb305
+CURRENT: (empty)
+
+  -- Version 1 [document line only] (seen 1x; newest 2026-12-04 21:04)
+  Sources: live DB quotation JA/QT/00945 @ 2026-12-04 21:04
+  Text: 3 inch x 1.5 inch Box Bar
+
+==========================================================================================
+WARRANTY (P-GEN-187-26299-1147)  id 6aded90ecb8649ed845cb410
+CURRENT: 5 Years For Body Structure
+5 Years  Full Body Waterproofing.
+1 year For All Doors
+( Condition Apply )
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 2x; newest 2026-11-17 20:29)
+  Sources: audit update (before) @ 2026-11-17 20:29; audit update (after) @ 2026-11-17 20:29
+  Text: 5 Years For Body Structure
+5 Years  Full Body Waterproofing.
+1 year For All Doors
+( Condition Apply )++++
+
+==========================================================================================
+WARRANTY  JAPAN MODEL 10/0255/22 (P-GEN-238-26299-1198)  id 6aded946cb8649ed845cb4a9
+CURRENT: 5 Years For Body Structure  ( Condition Apply )
+5 Years  Full Body Waterproofing.   ( Condition Apply )
+1 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months  you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+  -- Version 1 [WAS ON THE PRODUCT] (seen 27x; newest 2026-12-15 05:45)
+  Sources: live DB quotation JA/QT/00939 @ 2026-12-15 05:45; live DB invoice JA/INV/00053 @ 2026-12-15 05:45; live DB quotation JA/QT/00947 @ 2026-12-08 12:42; live DB quotation JA/QT/00946 @ 2026-12-05 17:05; live DB quotation JA/QT/00944 @ 2026-12-04 06:40; live DB quotation JA/QT/00940 @ 2026-12-04 05:19; live DB invoice JA/INV/00047 @ 2026-11-24 07:26; live DB quotation JA/QT/00927 @ 2026-11-21 05:36 …(+19 more)
+  Text: 10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months  you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+  -- Version 2 [document line only] (seen 1x; newest 2026-12-08 06:43)
+  Sources: live DB invoice JA/INV/00050 @ 2026-12-08 06:43
+  Text: NO WARRANTY ORIGINAL DECK 
+
+10 Years For Body Structure  ( Condition Apply )
+10 Years  Full Body Waterproofing.   ( Condition Apply )
+03 Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months  you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!
+
+  -- Version 3 [WAS ON THE PRODUCT] (seen 3x; newest 2026-11-18 08:25)
+  Sources: audit update (before) @ 2026-11-18 08:25; live DB quotation JA/QT/00934 @ 2026-11-18 07:08; audit update (after) @ 2026-11-18 07:07
+  Text: 3 Years For Body Structure  ( Condition Apply )
+3 Years  Full Body Waterproofing.   ( Condition Apply )
+1Years For All Doors  ( Condition Apply )
+No Warranty : Rubber Beading / Plywood Sheets / Aluminium Sheet or Cladding Sheets
+Note :
+Every12 Months  you Should Come to the GLX TRUCK BODY ENGINEERS YARD and Check your Vichle Body thourgh the Our Company and Update your Warranty Card...
+Thanks......!

@@ -1,0 +1,29 @@
+APPLYING: documents saved since 2026-12-10, only P-LBD-115-26299-1075, P-GEN-232-26299-1192, P-SRV-227-26299-1187, P-SRV-041-26299-1002, P-ALU-237-26299-1197, P-LBD-111-26299-1071
+
+LORRY BODY 6.25 MODEL (P-LBD-115-26299-1075)  from quotation JA/QT/00939, 2026-12-15 05:45 UTC
+   Product now : Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated *** 01. Non Rivet Alumi…
+   Will become : Body Model : ( JAPAN MODEL ) Vehicle Model : JAPAN MINI CAB *** Note that the price of the door 4 is reduced and the price is calculated *** 01. Non Rivet Alumi…
+
+Height Increase (P-GEN-232-26299-1192)  from quotation JA/QT/00939, 2026-12-15 05:45 UTC
+   Product now : USA WADIKIRIMATA
+   Will become : 4 feet to 5 feet
+
+Extra Works Inside Panels (P-SRV-227-26299-1187)  from quotation JA/QT/00950, 2026-12-10 07:50 UTC
+   Product now : 01. Laying 1.2mm Aluminum Checker Plate on the Inner floor 02. 3 Sides & Roof Panel Laying 3mm WHITE Colour HIGH DENSITY Sheets 03. 3 Sides & Roof Panel Laying …
+   Will become : Laying 2mm MS Sheeting to a Height of 2 feet inside the Body ( 2 Side Panel & Front Panel )
+
+Repair Works (P-SRV-041-26299-1002)  from quotation JA/QT/00957, 2026-12-15 09:48 UTC
+   Product now : Footboard
+   Will become : New Spare Wheel Bracket **Not Original**
+
+MS Sheet  Works 2mm (14G) (P-ALU-237-26299-1197)  from quotation JA/QT/00958, 2026-12-15 10:31 UTC
+   Product now : (empty)
+   Will become : mk,,m
+
+3 Wheet LORRY BODY 5.5 feet (P-LBD-111-26299-1071)  from quotation JA/QT/00960, 2026-12-15 11:40 UTC
+   Product now : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 is reduced and the p…
+   Will become : Body Model : Japan Model Aluminium Cargo Lorry Box ( GLX MODEL ) Vehicle Model : PIAGIO CARGO 3 WHEEL *** Note that the price of the door 4 is reduced and the p…
+
+6 product(s) to update.
+Backup of previous descriptions saved to description-restore-backup-2026-12-15T12-19-51-083Z.json (use --undo=description-restore-backup-2026-12-15T12-19-51-083Z.json to reverse).
+Done: 6 product description(s) restored.
