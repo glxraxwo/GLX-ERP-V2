@@ -698,7 +698,7 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                 pdfDoc.font('Helvetica-Bold').fontSize(7.5);
                 const mW = pdfDoc.widthOfString(methodLabel) + 12;
                 pdfDoc.save();
-                pdfDoc.roundedRect(summaryX + summaryWidth - mW, by - 2, mW, 11, 5).fill('#2563EB');
+                pdfDoc.roundedRect(summaryX + summaryWidth - mW, by - 2.6, mW, 11, 5.5).fill('#2563EB');
                 pdfDoc.restore();
                 pdfDoc.font('Helvetica-Bold').fontSize(7.5).fillColor('#FFFFFF').text(methodLabel, summaryX + summaryWidth - mW, by, { width: mW, align: 'center' });
                 by += 12;

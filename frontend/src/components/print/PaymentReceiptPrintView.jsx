@@ -629,7 +629,7 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, fontSize: 11 }}>
                                     <span style={{ color: '#1e40af', fontWeight: 500 }}>Payment Method</span>
-                                    <span style={{ background: '#2563eb', color: '#fff', fontWeight: 700, padding: '1px 8px', borderRadius: 10, letterSpacing: 0.4, fontSize: 10.5 }}>{methodLabel}</span>
+                                    <span style={{ display: 'inline-block', height: 16, lineHeight: '16px', padding: '0 9px', background: '#2563eb', color: '#fff', fontWeight: 700, borderRadius: 8, letterSpacing: 0.4, fontSize: 10.5, verticalAlign: 'middle', textAlign: 'center', whiteSpace: 'nowrap' }}>{methodLabel}</span>
                                 </div>
                                 {methodDetails && (
                                     <div style={{ textAlign: 'right', fontSize: 10.5, color: '#1e40af', marginTop: 2 }}>{methodDetails}</div>
