@@ -329,7 +329,7 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
                     // GRAND TOTAL is double underlined (invoices, quotations, estimates)
                     const uY = rY + 13;
                     pdfDoc.moveTo(summaryX, uY).lineTo(summaryX + summaryWidth, uY).lineWidth(0.8).strokeColor('#000000').stroke();
-                    pdfDoc.moveTo(summaryX, uY + 2.5).lineTo(summaryX + summaryWidth, uY + 2.5).lineWidth(0.8).strokeColor('#000000').stroke();
+                    pdfDoc.moveTo(summaryX, uY + 3.5).lineTo(summaryX + summaryWidth, uY + 3.5).lineWidth(0.8).strokeColor('#000000').stroke();
                 }
 
                 // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).

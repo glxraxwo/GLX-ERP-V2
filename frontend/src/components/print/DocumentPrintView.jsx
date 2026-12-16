@@ -888,10 +888,12 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 )}
                 {/* GRAND TOTAL */}
                 {/* GRAND TOTAL is double underlined (invoices, quotations, estimates) */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4, borderBottom: '3px double #0f172a', paddingBottom: 3 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
                     <span>GRAND TOTAL</span>
                     <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: 13.5 }}>{fmt(grandTotal)}</span>
                 </div>
+                {/* Two clear lines (drawn as solid borders: a CSS 'double' border prints as one thick line in the PDF) */}
+                <div data-grand-total-underline="1" style={{ borderTop: '1.5px solid #0f172a', borderBottom: '1.5px solid #0f172a', height: 3, marginTop: 3 }} />
 
                 {/* Advance Paid & Balance Due (quotations/estimates only, never on invoices) */}
                 {showAdvanceLines && (
