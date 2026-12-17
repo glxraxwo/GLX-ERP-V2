@@ -346,7 +346,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
 
     // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).
     const showAdvanceLines = advancePaid > 0 && !isInvoice;
-    const totalsHeight = (showAdvanceLines ? 80 : 55) + (totalDiscount > 0 ? 18 : 0);
+    const totalsHeight = (showAdvanceLines ? 100 : 70) + (totalDiscount > 0 ? 22 : 0);
     let termsLines = isInvoice ? 1 : 4;
     if (conditionOfPayments) termsLines += Math.max(0, conditionOfPayments.split('\n').length - 1);
     if (warrantyCondition) termsLines += Math.max(0, warrantyCondition.split('\n').length - 1);
@@ -872,39 +872,38 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                 )}
             </div>
 
-            {/* Right: Totals block */}
-            <div style={{ minWidth: 260 }}>
+            {/* Right: Totals block, in a small light grey box like the payment receipt (no bold, amounts right-aligned) */}
+            <div data-totals-box="1" style={{ minWidth: 260, padding: '5px 10px', background: '#f8fafc', border: '1px solid #e9eef4', borderRadius: 6, fontSize: 12.5, fontWeight: 400, lineHeight: 1.5, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
                 {/* SUB TOTAL */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, marginBottom: 4, color: '#475569', fontSize: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, padding: '2px 0', color: '#1e293b' }}>
                     <span>SUB TOTAL</span>
-                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', color: '#1e293b', fontWeight: 500 }}>{fmt(subtotal + laborCost)}</span>
+                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{fmt(subtotal + laborCost)}</span>
                 </div>
                 {/* DISCOUNT (in RED) */}
                 {totalDiscount > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, marginBottom: 4, color: '#dc2626', fontSize: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, padding: '2px 0', color: '#b91c1c' }}>
                         <span>DISCOUNT</span>
-                        <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>-{fmt(totalDiscount)}</span>
+                        <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>-{fmt(totalDiscount)}</span>
                     </div>
                 )}
-                {/* GRAND TOTAL */}
                 {/* GRAND TOTAL is double underlined (invoices, quotations, estimates) */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 4, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 3, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
                     <span>GRAND TOTAL</span>
-                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 700, fontSize: 13.5 }}>{fmt(grandTotal)}</span>
+                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right', fontSize: 13.5 }}>{fmt(grandTotal)}</span>
                 </div>
                 {/* Two clear lines (drawn as solid borders: a CSS 'double' border prints as one thick line in the PDF) */}
-                <div data-grand-total-underline="1" style={{ borderTop: '1.5px solid #0f172a', borderBottom: '1.5px solid #0f172a', height: 3, marginTop: 3 }} />
+                <div data-grand-total-underline="1" style={{ borderTop: '1.5px solid #0f172a', borderBottom: '1.5px solid #0f172a', height: 3, marginTop: 3, marginBottom: 2 }} />
 
                 {/* Advance Paid & Balance Due (quotations/estimates only, never on invoices) */}
                 {showAdvanceLines && (
                     <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500, marginTop: 4, color: '#166534', fontSize: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, marginTop: 3, padding: '2px 0', color: '#047857' }}>
                             <span>ADVANCE PAID</span>
-                            <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>-{fmt(advancePaid)}</span>
+                            <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>-{fmt(advancePaid)}</span>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, marginTop: 2, color: '#92400e', fontSize: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, padding: '2px 0', color: '#b91c1c' }}>
                             <span>BALANCE DUE</span>
-                            <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>{fmt(balanceDue)}</span>
+                            <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{fmt(balanceDue)}</span>
                         </div>
                     </>
                 )}

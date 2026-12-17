@@ -308,23 +308,30 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
                     : '1. 50% Advance with order confirmation.\n2. Balance on completion before delivery.\n3. Quotation valid for 30 days from date of issue.';
                 pdfDoc.text(doc.conditionOfPayments || defaultTerms, 36, termsY + 12, { width: leftWidth });
 
-                // Right: Totals
+                // Right: Totals in a small light grey box like the payment receipt (no bold, amounts right-aligned)
                 let rY = summaryY;
-                pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#000000').text('SUB TOTAL', summaryX, rY);
-                pdfDoc.text(fmtNum(calcSubtotal || grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
+                const showAdv = advance > 0 && !isInvoice; // Invoices never print ADVANCE PAID / BALANCE DUE
+                const tbx = summaryX - 6, tbw = summaryWidth + 12;
+                const totalsBoxH = 3 + 2 + 14 + (totalDisc > 0 ? 14 : 0) + 5 + 13 + 3.5 + 6 + (showAdv ? 14 * 2 - 2 : 0) + 2;
+                pdfDoc.save();
+                pdfDoc.lineWidth(0.8).roundedRect(tbx, rY - 5, tbw, totalsBoxH + 1, 4).fillAndStroke('#F8FAFC', '#E9EEF4');
+                pdfDoc.restore();
+                rY += 2;
+                pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#1E293B').text('SUB TOTAL', summaryX, rY, { lineBreak: false });
+                pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#1E293B').text(fmtNum(calcSubtotal || grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
 
                 if (totalDisc > 0) {
-                    rY += 15;
-                    pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#DC2626').text('DISCOUNT', summaryX, rY);
-                    pdfDoc.text(`-${fmtNum(totalDisc)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
+                    rY += 14;
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#B91C1C').text('DISCOUNT', summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#B91C1C').text(`-${fmtNum(totalDisc)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
                 }
 
-                rY += 15;
-                pdfDoc.moveTo(summaryX, rY).lineTo(summaryX + summaryWidth, rY).lineWidth(0.8).strokeColor('#000000').stroke();
+                rY += 14;
+                pdfDoc.moveTo(summaryX, rY).lineTo(summaryX + summaryWidth, rY).lineWidth(0.6).strokeColor('#CBD5E1').stroke();
                 rY += 5;
 
-                pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#000000').text('GRAND TOTAL', summaryX, rY);
-                pdfDoc.text(fmtNum(grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
+                pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0F172A').text('GRAND TOTAL', summaryX, rY, { lineBreak: false });
+                pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0F172A').text(fmtNum(grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
                 {
                     // GRAND TOTAL is double underlined (invoices, quotations, estimates)
                     const uY = rY + 13;
@@ -332,15 +339,14 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
                     pdfDoc.moveTo(summaryX, uY + 3.5).lineTo(summaryX + summaryWidth, uY + 3.5).lineWidth(0.8).strokeColor('#000000').stroke();
                 }
 
-                // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).
-                if (advance > 0 && !isInvoice) {
-                    rY += 16;
-                    pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor('#166534').text('ADVANCE PAID', summaryX, rY);
-                    pdfDoc.text(`-${fmtNum(advance)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
+                if (showAdv) {
+                    rY += 13 + 3.5 + 6;
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#047857').text('ADVANCE PAID', summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#047857').text(`-${fmtNum(advance)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
 
-                    rY += 15;
-                    pdfDoc.font('Helvetica-Bold').fontSize(8.5).fillColor(balance > 0 ? '#B91C1C' : '#059669').text('BALANCE DUE', summaryX, rY);
-                    pdfDoc.text(fmtNum(balance), summaryX, rY, { width: summaryWidth, align: 'right' });
+                    rY += 14;
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(balance > 0 ? '#B91C1C' : '#047857').text('BALANCE DUE', summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(balance > 0 ? '#B91C1C' : '#047857').text(fmtNum(balance), summaryX, rY, { width: summaryWidth, align: 'right' });
                 }
 
                 // Bottom: Signatures and red print timestamp
