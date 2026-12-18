@@ -595,7 +595,7 @@ export default function PublicDocumentViewPage() {
                                     <p className="text-slate-700 mt-0.5">{doc.completionOfWork}</p>
                                 </div>
                             )}
-                            {doc.warrantyCondition && (
+                            {doc.warrantyCondition && doc.showWarranty !== false && (
                                 <div className="pt-1.5 border-t border-slate-50">
                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Warranty:</span>
                                     <p className="text-slate-700 mt-0.5">{doc.warrantyCondition}</p>

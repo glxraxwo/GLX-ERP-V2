@@ -3,6 +3,7 @@ import { backupDocumentAsPdf, sendPublicDocumentSms, sendDocumentUpdateSms } fro
 import asyncHandler from 'express-async-handler';
 import Quotation from '../models/Quotation.js';
 import { createAuditLog } from '../utils/auditLogger.js';
+import { rememberDocumentWarranty } from '../utils/warrantyOptions.js';
 
 /**
  * @desc    Create a quotation from an inquiry
@@ -58,6 +59,9 @@ export const createQuotation = asyncHandler(async (req, res) => {
         createdBy: req.user._id,
         version: 1
     });
+
+    // Warranty typed on this quotation/estimate goes into the suggestion list (only when ticked)
+    await rememberDocumentWarranty(quotation, req.user?._id);
 
     createAuditLog({
         action: 'create',
@@ -394,6 +398,11 @@ export const updateQuotation = asyncHandler(async (req, res) => {
     await existing.save();
     const quotation = existing;
 
+    // Warranty typed on this quotation/estimate goes into the suggestion list (only when ticked)
+    if (req.body.warrantyCondition !== undefined || req.body.showWarranty !== undefined) {
+        await rememberDocumentWarranty(quotation, req.user?._id);
+    }
+
     // If quotation is linked to a project, sync project financials
     if (quotation.convertedProjectId) {
         const { default: Project } = await import('../models/Project.js');
@@ -610,6 +619,7 @@ export const convertQuotationToInvoice = asyncHandler(async (req, res) => {
         completionOfWork: quotation.completionOfWork || '',
         validityQuotation: quotation.validityQuotation || '',
         warrantyCondition: quotation.warrantyCondition || quotation.warrantyInfo || '',
+        showWarranty: quotation.showWarranty,
         remarks: quotation.remarks || quotation.notes || '',
 
         customerId: quotation.customerId || undefined,

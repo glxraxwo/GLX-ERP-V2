@@ -312,7 +312,7 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
                 let rY = summaryY;
                 const showAdv = advance > 0 && !isInvoice; // Invoices never print ADVANCE PAID / BALANCE DUE
                 const tbx = summaryX - 6, tbw = summaryWidth + 12;
-                const totalsBoxH = 3 + 2 + 14 + (totalDisc > 0 ? 14 : 0) + 5 + 13 + 3.5 + 6 + (showAdv ? 14 * 2 - 2 : 0) + 2;
+                const totalsBoxH = 3 + 2 + 14 + 14 + 5 + 13 + 4 + (showAdv ? 14 * 2 - 2 : 0) + 2;
                 pdfDoc.save();
                 pdfDoc.lineWidth(0.8).roundedRect(tbx, rY - 5, tbw, totalsBoxH + 1, 4).fillAndStroke('#F8FAFC', '#E9EEF4');
                 pdfDoc.restore();
@@ -320,10 +320,12 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
                 pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#1E293B').text('SUB TOTAL', summaryX, rY, { lineBreak: false });
                 pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#1E293B').text(fmtNum(calcSubtotal || grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
 
-                if (totalDisc > 0) {
+                // DISCOUNT is always shown: red with a minus when there is one, 0.00 otherwise
+                {
                     rY += 14;
-                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#B91C1C').text('DISCOUNT', summaryX, rY, { lineBreak: false });
-                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#B91C1C').text(`-${fmtNum(totalDisc)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
+                    const discColor = totalDisc > 0 ? '#B91C1C' : '#1E293B';
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(discColor).text('DISCOUNT', summaryX, rY, { lineBreak: false });
+                    pdfDoc.font('Helvetica').fontSize(8.5).fillColor(discColor).text(totalDisc > 0 ? `-${fmtNum(totalDisc)}` : fmtNum(0), summaryX, rY, { width: summaryWidth, align: 'right' });
                 }
 
                 rY += 14;
@@ -332,15 +334,10 @@ export const generateDocumentPDF = async ({ doc, docType = 'quotation', settings
 
                 pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0F172A').text('GRAND TOTAL', summaryX, rY, { lineBreak: false });
                 pdfDoc.font('Helvetica-Bold').fontSize(9.5).fillColor('#0F172A').text(fmtNum(grandTotal), summaryX, rY, { width: summaryWidth, align: 'right' });
-                {
-                    // GRAND TOTAL is double underlined (invoices, quotations, estimates)
-                    const uY = rY + 13;
-                    pdfDoc.moveTo(summaryX, uY).lineTo(summaryX + summaryWidth, uY).lineWidth(0.8).strokeColor('#000000').stroke();
-                    pdfDoc.moveTo(summaryX, uY + 3.5).lineTo(summaryX + summaryWidth, uY + 3.5).lineWidth(0.8).strokeColor('#000000').stroke();
-                }
+                // GRAND TOTAL: no underline (Dilum removed the double line on 17 Dec)
 
                 if (showAdv) {
-                    rY += 13 + 3.5 + 6;
+                    rY += 13 + 4;
                     pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#047857').text('ADVANCE PAID', summaryX, rY, { lineBreak: false });
                     pdfDoc.font('Helvetica').fontSize(8.5).fillColor('#047857').text(`-${fmtNum(advance)}`, summaryX, rY, { width: summaryWidth, align: 'right' });
 

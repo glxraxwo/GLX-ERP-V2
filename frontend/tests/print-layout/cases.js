@@ -37,6 +37,13 @@ export const fixedCases = {
   fourteenItems: { ...base('quotation'), items: Array.from({ length: 14 }, (_, i) => mk(`Item ${i + 1}`, i % 3 === 0 ? 'Line a\nLine b\nLine c' : 'Short desc', 10000 * (i + 1), i % 2 ? 1000 : 0)) },
   fiftyShort: { ...base('estimate'), items: Array.from({ length: 50 }, (_, i) => mk(`Item ${i + 1}`, `desc ${i + 1}`, 1000, i % 4 ? 0 : 100)) },
   twoSmall: { ...base('quotation'), items: [mk('A', 'a', 100), mk('B', 'b', 200)] },
+  // Warranty tick box off: no Warranty row (17 Dec)
+  // Long remark must wrap under its own first line (18 Dec)
+  longRemarks: { ...base('quotation'), remarks: 'Please note that the body colour, door handles and side lamps will be fitted as per the sample shown at the yard. ' .repeat(3) + '\nSecond paragraph of the remark.', items: [mk('A', 'a', 100)] },
+  longRemarksInvoice: { ...base('invoice'), remarks: 'Vehicle released after full inspection and customer test drive, all items explained to the driver. '.repeat(2), items: [mk('A', 'a', 100)] },
+  warrantyOffInvoice: { ...base('invoice'), showWarranty: false, items: [mk('A', 'a', 100)] },
+  warrantyOff: { ...base('quotation'), showWarranty: false, items: [mk('A', 'a', 100), mk('B', 'b', 200)] },
+  warrantyOnEstimate: { ...base('estimate'), showWarranty: true, warrantyCondition: '10 Years For Body Structure\n03 Years For All Doors', items: Array.from({ length: 9 }, (_, i) => mk(`Item ${i + 1}`, 'Line a\nLine b', 1000)) },
   // one paragraph with no line breaks that is taller than a whole page
   giantParagraph: { ...base('quotation'), items: [mk('Giant paragraph item', words(2500), 50000, 500), mk('Small item', 'one line', 1000)] },
   // one "word" with no spaces at all, longer than a page

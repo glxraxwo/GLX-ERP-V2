@@ -8,6 +8,7 @@ import Warehouse from '../models/Warehouse.js';
 import { decreaseStock } from '../services/stockService.js';
 import { getNextSequence } from '../models/Counter.js';
 import { createAuditLog } from '../utils/auditLogger.js';
+import { rememberDocumentWarranty } from '../utils/warrantyOptions.js';
 
 export const deductStockForInvoice = async (invoice, userId) => {
     if (invoice.invoiceType === 'proforma') return; // Proforma NEVER impacts stock
@@ -291,6 +292,8 @@ export const createInvoice = asyncHandler(async (req, res) => {
     });
 
     await invoice.save();
+    // Warranty typed on this invoice goes into the suggestion list (only when ticked)
+    await rememberDocumentWarranty(invoice, req.user?._id);
     await deductStockForInvoice(invoice, req.user._id);
     if (customer?._id) {
         await updateCustomerBalance(customer._id);
@@ -809,6 +812,7 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     if (completionOfWork !== undefined) invoice.completionOfWork = completionOfWork;
     if (validityQuotation !== undefined) invoice.validityQuotation = validityQuotation;
     if (warrantyCondition !== undefined) invoice.warrantyCondition = warrantyCondition;
+    if (req.body.showWarranty !== undefined && req.body.showWarranty !== null) invoice.showWarranty = req.body.showWarranty === true || req.body.showWarranty === 'true';
     if (vehicleNo !== undefined) invoice.vehicleNo = vehicleNo;
     if (vehicleModel !== undefined) invoice.vehicleModel = vehicleModel;
     if (insuranceCompany !== undefined) invoice.insuranceCompany = insuranceCompany;
@@ -859,6 +863,10 @@ export const updateInvoice = asyncHandler(async (req, res) => {
     invoice.updatedBy = req.user._id;
 
     await invoice.save();
+    // Warranty typed on this invoice goes into the suggestion list (only when ticked)
+    if (warrantyCondition !== undefined || req.body.showWarranty !== undefined) {
+        await rememberDocumentWarranty(invoice, req.user?._id);
+    }
 
     // New/extra advance entered while editing: record it as a payment receipt (never more than what is still owed)
     let advanceReceipt = null;
@@ -1026,6 +1034,7 @@ export const convertProformaToCommercial = asyncHandler(async (req, res) => {
         completionOfWork: invoice.completionOfWork,
         validityQuotation: invoice.validityQuotation,
         warrantyCondition: invoice.warrantyCondition,
+        showWarranty: invoice.showWarranty,
         remarks: invoice.remarks,
         notes: invoice.notes ? `${invoice.notes}\nConverted from Proforma ${invoice.invoiceNumber}` : `Converted from Proforma ${invoice.invoiceNumber}`,
 
@@ -1191,6 +1200,7 @@ export const convertInvoiceToProforma = asyncHandler(async (req, res) => {
         completionOfWork: invoice.completionOfWork,
         validityQuotation: invoice.validityQuotation,
         warrantyCondition: invoice.warrantyCondition,
+        showWarranty: invoice.showWarranty,
         remarks: invoice.remarks,
         notes: invoice.notes ? `${invoice.notes}\nConverted from Invoice ${invoice.invoiceNumber}` : `Converted from Invoice ${invoice.invoiceNumber}`,
 

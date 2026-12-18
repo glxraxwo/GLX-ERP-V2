@@ -24,6 +24,8 @@ import { productsApi } from '../features/products/productsApi';
 import { masterDataApi } from '../features/masterData/masterDataApi';
 import { getSalesRepOptions, saveSalesRep } from '../utils/salesRepService';
 import { getSavedTerms, saveDefaultTerms, fetchDefaultTerms } from '../utils/termsService';
+import { fetchWarrantyOptions } from '../utils/warrantyService';
+import WarrantyField from '../components/ui/WarrantyField';
 import { useCreateInvoice } from '../features/invoices/useInvoices';
 import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
 import Modal from '../components/ui/Modal';
@@ -148,6 +150,11 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 if (quote.completionOfWork) setCompletionOfWork(quote.completionOfWork);
                 if (quote.validityQuotation) setValidityQuotation(quote.validityQuotation);
                 if (quote.warrantyCondition || quote.warrantyInfo) setWarrantyCondition(quote.warrantyCondition || quote.warrantyInfo);
+                // Tick box: saved choice, or (older documents, which always printed it) on when there is a warranty
+                setShowWarranty(quote.showWarranty !== undefined && quote.showWarranty !== null
+                    ? quote.showWarranty === true
+                    : Boolean(quote.warrantyCondition || quote.warrantyInfo));
+                warrantyTouchedRef.current = true;
                 {
                     // The document's own terms are the starting point, so "Modified" only shows after a real edit.
                     const base = getSavedTerms();
@@ -223,6 +230,11 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     if (inv.completionOfWork) setCompletionOfWork(inv.completionOfWork);
                     if (inv.validityQuotation) setValidityQuotation(inv.validityQuotation);
                     if (inv.warrantyCondition) setWarrantyCondition(inv.warrantyCondition);
+                    // Tick box: saved choice, or (older invoices, which always printed it) on when there is a warranty
+                    setShowWarranty(inv.showWarranty !== undefined && inv.showWarranty !== null
+                        ? inv.showWarranty === true
+                        : Boolean(inv.warrantyCondition));
+                    warrantyTouchedRef.current = true;
                     {
                         // The document's own terms are the starting point, so "Modified" only shows after a real edit.
                         const base = getSavedTerms();
@@ -426,6 +438,11 @@ export default function InvoiceFormPage({ defaultDocType }) {
     const [completionOfWork, setCompletionOfWork] = useState(initialSavedTerms.completionOfWork);
     const [validityQuotation, setValidityQuotation] = useState(initialSavedTerms.validityQuotation);
     const [warrantyCondition, setWarrantyCondition] = useState(initialSavedTerms.warrantyCondition);
+    // Warranty row is printed on the quotation/estimate only when this tick box is on
+    const [showWarranty, setShowWarranty] = useState(false);
+    const [warrantyHint, setWarrantyHint] = useState('');
+    const warrantyTouchedRef = useRef(false);   // user typed/picked a warranty: never overwrite it
+    const warrantyPrefilledRef = useRef(false); // current warranty came from the customer's last document
     const [laborCost, setLaborCost] = useState(0);
 
     const [isVehicleInfoOpen, setIsVehicleInfoOpen] = useState(false);
@@ -502,6 +519,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 if (d.completionOfWork !== undefined) setCompletionOfWork(d.completionOfWork);
                 if (d.validityQuotation !== undefined) setValidityQuotation(d.validityQuotation);
                 if (d.warrantyCondition !== undefined) setWarrantyCondition(d.warrantyCondition);
+                if (d.showWarranty !== undefined) setShowWarranty(Boolean(d.showWarranty));
+                warrantyTouchedRef.current = true;
                 if (d.laborCost !== undefined) setLaborCost(d.laborCost);
                 if (d.shippingCost !== undefined) setShippingCost(d.shippingCost);
                 if (d.notes !== undefined) setNotes(d.notes);
@@ -568,6 +587,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 completionOfWork,
                 validityQuotation,
                 warrantyCondition,
+                showWarranty,
                 laborCost,
                 shippingCost,
                 notes,
@@ -584,7 +604,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
         customerId, selectedCustomer, customerSearch, customerPhone, customerEmail, customerAddress, customerWhatsapp, customerVatNumber, customerBrNumber, customerIdNumber, customerSalesRep,
         items, includeVehicleDetails, vehicleNo, vehicleModel, insuranceCompany, jobCaption,
         introducer, introducerName, biller, billerName, numberPlateImage, lorryBodyImage, photos,
-        remarks, conditionOfPayments, completionOfWork, validityQuotation, warrantyCondition,
+        remarks, conditionOfPayments, completionOfWork, validityQuotation, warrantyCondition, showWarranty,
         laborCost, shippingCost, notes, paymentInstructions, showAdvance, advancePercentage, advanceAmount
     ]);
 
@@ -626,6 +646,10 @@ export default function InvoiceFormPage({ defaultDocType }) {
         setCompletionOfWork(defaultTerms.completionOfWork);
         setValidityQuotation(defaultTerms.validityQuotation);
         setWarrantyCondition(defaultTerms.warrantyCondition);
+        setShowWarranty(false);
+        setWarrantyHint('');
+        warrantyTouchedRef.current = false;
+        warrantyPrefilledRef.current = false;
         setLaborCost(0);
         setShippingCost(0);
         setNotes('');
@@ -878,6 +902,40 @@ export default function InvoiceFormPage({ defaultDocType }) {
         });
         return () => { cancelled = true; };
     }, [editDocId]);
+
+    // New invoice/quotation/estimate: fill in the warranty automatically (and tick the box): the chosen
+    // customer's own last warranty, otherwise (new customer / none yet) the last warranty used on any
+    // document. Never overwrites a warranty the user typed or picked.
+    useEffect(() => {
+        if (editDocId) return undefined;
+        if (isRestoringDraftRef.current || warrantyTouchedRef.current) return undefined;
+        let cancelled = false;
+        const clearPrefill = () => {
+            if (!warrantyPrefilledRef.current) return;
+            warrantyPrefilledRef.current = false;
+            setWarrantyCondition(initialTerms?.warrantyCondition ?? getSavedTerms().warrantyCondition);
+            setShowWarranty(false);
+            setWarrantyHint('');
+        };
+        fetchWarrantyOptions({ customerId: customerId || undefined }).then(({ customerLast, latest }) => {
+            if (cancelled || warrantyTouchedRef.current) return;
+            const pick = customerLast?.text ? customerLast : latest;
+            if (pick?.text) {
+                warrantyPrefilledRef.current = true;
+                setWarrantyCondition(pick.text);
+                setShowWarranty(true);
+                const from = pick.quoteNumber ? ` ${pick.quoteNumber}` : '';
+                const lastType = pick.documentType === 'invoice' ? 'invoice' : pick.documentType === 'estimate' ? 'estimate' : 'quotation';
+                setWarrantyHint(pick === customerLast
+                    ? `Filled from this customer's last ${lastType}${from}. You can change it.`
+                    : `Filled from the last ${lastType}${from}. You can change it.`);
+            } else {
+                clearPrefill();
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [customerId, docType, editDocId]);
 
     const employees = Array.isArray(employeesData) ? employeesData : [];
     const users = Array.isArray(usersData) ? usersData : [];
@@ -1541,6 +1599,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     completionOfWork: completionOfWork || undefined,
                     validityQuotation: validityQuotation || undefined,
                     warrantyCondition: warrantyCondition || undefined,
+                    showWarranty: Boolean(showWarranty),
                     paymentInstructions: paymentInstructions || undefined,
                     status: existingInvoice?.status || 'approved',
                     // Vehicle & Workshop metadata (included only when enabled)
@@ -1648,6 +1707,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     completionOfWork: completionOfWork || undefined,
                     validityQuotation: validityQuotation || undefined,
                     warrantyCondition: warrantyCondition || undefined,
+                    showWarranty: Boolean(showWarranty),
                     laborCost: +laborCost || 0,
                     items: items.map((i) => {
                         const q = +i.quantity || 1;
@@ -2258,6 +2318,14 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                         onChange={(e) => setPaymentInstructions(e.target.value)}
                                         placeholder="Bank transfer instructions or payment details..."
                                     />
+                                    <WarrantyField
+                                        enabled={showWarranty}
+                                        onEnabledChange={(on) => { warrantyTouchedRef.current = true; setShowWarranty(on); }}
+                                        value={warrantyCondition}
+                                        onChange={(text) => { warrantyTouchedRef.current = true; warrantyPrefilledRef.current = false; setWarrantyHint(''); setWarrantyCondition(text); }}
+                                        docLabel="Invoice"
+                                        hint={warrantyHint}
+                                    />
                                 </div>
                             </Card>
                         </>
@@ -2376,19 +2444,15 @@ export default function InvoiceFormPage({ defaultDocType }) {
                                             />
                                         </div>
 
-                                        <div className="md:col-span-2">
-                                            <label className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-slate-300 uppercase mb-1">
-                                                Warranty
-                                                {renderTermModifiedTag('warrantyCondition', warrantyCondition)}
-                                            </label>
-                                            <textarea
-                                                rows={2}
-                                                className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-1 focus:ring-primary-500 outline-none"
-                                                placeholder="e.g. a). Please See the Description..&#10;b). Warranty Will be Issued with the Invoice."
-                                                value={warrantyCondition}
-                                                onChange={(e) => setWarrantyCondition(e.target.value)}
-                                            />
-                                        </div>
+                                        <WarrantyField
+                                            enabled={showWarranty}
+                                            onEnabledChange={(on) => { warrantyTouchedRef.current = true; setShowWarranty(on); }}
+                                            value={warrantyCondition}
+                                            onChange={(text) => { warrantyTouchedRef.current = true; warrantyPrefilledRef.current = false; setWarrantyHint(''); setWarrantyCondition(text); }}
+                                            docLabel={docTypeLabel}
+                                            modifiedTag={renderTermModifiedTag('warrantyCondition', warrantyCondition)}
+                                            hint={warrantyHint}
+                                        />
                                     </div>
                                 </div>
                             </div>

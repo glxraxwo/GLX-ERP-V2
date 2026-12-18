@@ -678,6 +678,68 @@ const waitForImages = async (el) => {
     }));
 };
 
+/* Blank-page safeguards (v53).
+   A page is captured only after the document has stopped changing (the page
+   splitter measures heights and can re-split once more), pages that were
+   removed from the screen meanwhile or have nothing on them are skipped, and a
+   captured page that came out completely white is never added to the PDF. */
+const PAGE_SELECTOR = '.print-page, .receipt-print-page, .single-page-doc';
+
+const collectPageElements = (element) => {
+    let pages = Array.from(element.querySelectorAll(PAGE_SELECTOR));
+    if (pages.length === 0 && element.matches?.(PAGE_SELECTOR)) pages = [element];
+    return pages;
+};
+
+const pagesSignature = (element) => collectPageElements(element)
+    .map(p => Math.round(p.offsetHeight) + ':' + (p.textContent || '').length)
+    .join('|');
+
+const waitForStableLayout = async (element, maxWait = 3000) => {
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const start = Date.now();
+    let last = pagesSignature(element);
+    let stableRounds = 0;
+    while (Date.now() - start < maxWait) {
+        await sleep(120);
+        const now = pagesSignature(element);
+        if (now === last) {
+            stableRounds++;
+            if (stableRounds >= 2) return;
+        } else {
+            stableRounds = 0;
+            last = now;
+        }
+    }
+};
+
+const pageHasContent = (pageEl) => {
+    if (!pageEl || !pageEl.isConnected) return false;
+    if ((pageEl.textContent || '').replace(/\s+/g, '').length > 0) return true;
+    return pageEl.querySelector('img, svg, canvas') !== null;
+};
+
+const isCanvasBlank = (canvas) => {
+    try {
+        const w = canvas.width, h = canvas.height;
+        if (!w || !h) return true;
+        const data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+        let dark = 0;
+        const step = 3;
+        for (let y = 0; y < h; y += step) {
+            let idx = (y * w) * 4;
+            for (let x = 0; x < w; x += step, idx += step * 4) {
+                if (data[idx] < 215 || data[idx + 1] < 215 || data[idx + 2] < 215) {
+                    if (++dark > 40) return false;
+                }
+            }
+        }
+        return true;
+    } catch (_) {
+        return false; // cannot read pixels: keep the page
+    }
+};
+
 /**
  * Helper to generate a multi-page jsPDF instance from a DOM element (or multi-page .print-page elements).
  */
@@ -696,15 +758,19 @@ export const generateElementPDF = async (element) => {
     const pdfWidth = pdf.internal.pageSize.width;
     const pdfHeight = pdf.internal.pageSize.height;
 
-    // Check if the target element contains multi-page (.print-page) elements
-    let pageElements = Array.from(element.querySelectorAll('.print-page, .receipt-print-page, .single-page-doc'));
-    if (pageElements.length === 0 && (element.classList?.contains('print-page') || element.classList?.contains('receipt-print-page') || element.classList?.contains('single-page-doc'))) {
-        pageElements = [element];
+    // Wait until the page splitter has finished, then take the pages as they are now
+    await waitForStableLayout(element);
+    let pageElements = collectPageElements(element);
+    if (pageElements.length > 1) {
+        const withContent = pageElements.filter(pageHasContent);
+        if (withContent.length > 0) pageElements = withContent;
     }
 
     if (pageElements && pageElements.length > 0) {
+        let pagesAdded = 0;
         for (let i = 0; i < pageElements.length; i++) {
             const pageEl = pageElements[i];
+            if (pageElements.length > 1 && !pageEl.isConnected) continue;
             await waitForImages(pageEl);
 
             const canvas = await html2canvas(pageEl, {
@@ -757,6 +823,13 @@ export const generateElementPDF = async (element) => {
                 }
             });
 
+            // Never put an empty white page into the PDF
+            if (pageElements.length > 1 && isCanvasBlank(canvas) && (pagesAdded > 0 || i < pageElements.length - 1)) {
+                console.warn('[PDF] Page ' + (i + 1) + ' was blank; skipped.');
+                continue;
+            }
+            const addPdfPage = () => { if (pagesAdded > 0) pdf.addPage(); pagesAdded++; };
+
             const imgData = canvas.toDataURL('image/jpeg', 0.95);
             const marginX = 6;
             const marginTop = 5;
@@ -778,12 +851,12 @@ export const generateElementPDF = async (element) => {
                     finalWidth = (canvas.width * finalHeight) / canvas.height;
                 }
                 const centeredX = marginX + (maxPageWidth - finalWidth) / 2;
-                if (i > 0) pdf.addPage();
+                addPdfPage();
                 pdf.addImage(imgData, 'JPEG', centeredX, marginTop, finalWidth, finalHeight);
             } else if (imgHeight <= maxPageHeight * 1.04) {
                 // Fits cleanly on this A4 page without shrinking width or font size
                 const renderH = Math.min(imgHeight, maxPageHeight);
-                if (i > 0) pdf.addPage();
+                addPdfPage();
                 pdf.addImage(imgData, 'JPEG', marginX, marginTop, maxPageWidth, renderH);
             } else if (pageEl.classList?.contains('print-page')) {
                 // Safety net: a document page (quotation/estimate/invoice) that came out a little taller
@@ -792,7 +865,7 @@ export const generateElementPDF = async (element) => {
                 console.warn('[PDF] Page ' + (i + 1) + ' was taller than A4; shrunk to fit instead of splitting.');
                 const fitWidth = (canvas.width * maxPageHeight) / canvas.height;
                 const fitX = marginX + (maxPageWidth - fitWidth) / 2;
-                if (i > 0) pdf.addPage();
+                addPdfPage();
                 pdf.addImage(imgData, 'JPEG', fitX, marginTop, fitWidth, maxPageHeight);
             } else {
                 // Taller than one A4 page - slice cleanly across multiple A4 pages at 100% full width
@@ -801,7 +874,7 @@ export const generateElementPDF = async (element) => {
                 let sliceIndex = 0;
 
                 while (yOffsetInCanvas < canvas.height - 2) {
-                    if (i > 0 || sliceIndex > 0) pdf.addPage();
+                    addPdfPage();
                     const sliceHeight = Math.min(canvasPageHeight, canvas.height - yOffsetInCanvas);
 
                     const sliceCanvas = document.createElement('canvas');

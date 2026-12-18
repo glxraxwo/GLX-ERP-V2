@@ -114,6 +114,8 @@ const invoiceSchema = new mongoose.Schema({
     completionOfWork: { type: String, default: '4 to 6 working Days after the Order Confirmation.' },
     validityQuotation: { type: String, default: '30 Working Days From the Issued Date..' },
     warrantyCondition: { type: String, default: 'a). Please See the Description..\nb). Warranty Will be Issued with the Invoice.' },
+    // Tick box on the form: true = print the Warranty row. Older invoices (not set) keep printing it.
+    showWarranty: { type: Boolean },
     remarks: { type: String, default: '' },
 
     // Parties

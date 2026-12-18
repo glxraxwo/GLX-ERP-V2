@@ -19,6 +19,8 @@ import CreatableCombobox from '../components/ui/CreatableCombobox';
 import { masterDataApi } from '../features/masterData/masterDataApi';
 import { getSalesRepOptions, saveSalesRep } from '../utils/salesRepService';
 import { getSavedTerms, saveDefaultTerms, fetchDefaultTerms } from '../utils/termsService';
+import { fetchWarrantyOptions } from '../utils/warrantyService';
+import WarrantyField from '../components/ui/WarrantyField';
 import { useSettings } from '../features/settings/useSettings';
 import DocumentPrintView from '../components/print/DocumentPrintView';
 import PaymentReceiptPrintView from '../components/print/PaymentReceiptPrintView';
@@ -171,6 +173,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
         completionOfWork: initialSavedTerms.completionOfWork,
         validityQuotation: initialSavedTerms.validityQuotation,
         warrantyCondition: initialSavedTerms.warrantyCondition,
+        showWarranty: false,
         remarks: initialSavedTerms.remarks,
         status: 'draft',
         items: [{ product: '', productName: '', productTranslation: '', description: '', quantity: 1, unitPrice: 0, discount: 0, subtotal: 0 }],
@@ -602,6 +605,43 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
         setFormData({ ...formData, items: newItems, totalAmount: subtotal, discount: totalDiscount, grandTotal, balanceAmount });
     };
 
+    // Warranty (tick box + saved suggestions) in this form
+    const [modalWarrantyHint, setModalWarrantyHint] = useState('');
+    const modalWarrantyTouchedRef = useRef(false);
+    const modalWarrantyPrefilledRef = useRef(false);
+
+    // New quotation/estimate: when a customer is chosen, fill in the warranty from that customer's
+    // last quotation/estimate (and tick the box). Never overwrites a warranty the user typed or picked.
+    useEffect(() => {
+        if (!isFormOpen || editing || modalWarrantyTouchedRef.current) return undefined;
+        let cancelled = false;
+        const clearPrefill = () => {
+            if (!modalWarrantyPrefilledRef.current) return;
+            modalWarrantyPrefilledRef.current = false;
+            setFormData(prev => ({ ...prev, warrantyCondition: getSavedTerms().warrantyCondition, showWarranty: false }));
+            setModalWarrantyHint('');
+        };
+        const custId = formData.customerId;
+        fetchWarrantyOptions({ customerId: custId || undefined }).then(({ customerLast, latest }) => {
+            if (cancelled || modalWarrantyTouchedRef.current) return;
+            // The customer's own last warranty, otherwise the last one used on any document
+            const pick = customerLast?.text ? customerLast : latest;
+            if (pick?.text) {
+                modalWarrantyPrefilledRef.current = true;
+                setFormData(prev => ({ ...prev, warrantyCondition: pick.text, showWarranty: true }));
+                const from = pick.quoteNumber ? ` ${pick.quoteNumber}` : '';
+                const lastType = pick.documentType === 'invoice' ? 'invoice' : pick.documentType === 'estimate' ? 'estimate' : 'quotation';
+                setModalWarrantyHint(pick === customerLast
+                    ? `Filled from this customer's last ${lastType}${from}. You can change it.`
+                    : `Filled from the last ${lastType}${from}. You can change it.`);
+            } else {
+                clearPrefill();
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData.customerId, isFormOpen, editing]);
+
     const handleFormChange = (name, value) => {
         const updated = { ...formData, [name]: value };
         const { subtotal, totalDiscount, grandTotal, balanceAmount } = calculateTotals(updated.items, name === 'discount' ? value : (updated.extraDiscount || 0), updated.tax, updated.laborCost, updated.advanceAmount);
@@ -685,6 +725,10 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
     const openForm = (quote = null, defaultType = 'quotation') => {
         const savedTerms = getSavedTerms(defaultType);
+        // Existing document: keep its warranty. New one: may be filled from the customer's last document.
+        modalWarrantyTouchedRef.current = Boolean(quote);
+        modalWarrantyPrefilledRef.current = false;
+        setModalWarrantyHint('');
         if (quote) {
             setEditing(quote);
             setCustomerSearch(quote.customerName || quote.vehicleOwner || quote.customerId?.companyName || '');
@@ -717,6 +761,10 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 completionOfWork: quote.completionOfWork || savedTerms.completionOfWork,
                 validityQuotation: quote.validityQuotation || savedTerms.validityQuotation,
                 warrantyCondition: quote.warrantyCondition || quote.warrantyInfo || savedTerms.warrantyCondition,
+                // Tick box: saved choice, or (older documents, which always printed it) on when there is a warranty
+                showWarranty: quote.showWarranty !== undefined && quote.showWarranty !== null
+                    ? quote.showWarranty === true
+                    : Boolean(quote.warrantyCondition || quote.warrantyInfo),
                 remarks: quote.remarks || quote.notes || savedTerms.remarks,
                 status: quote.status || 'draft',
                 items: quote.items?.length > 0 ? quote.items.map(item => ({
@@ -763,6 +811,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 (savedDraft.data.items && savedDraft.data.items.some(it => it.productName || it.unitPrice > 0))
             )) {
                 isRestoringModalDraftRef.current = true;
+                modalWarrantyTouchedRef.current = true; // restored draft keeps its own warranty
                 setFormData(savedDraft.data);
                 setCustomerSearch(savedDraft.data.customerName || '');
                 setHasRestoredModalDraft(true);
@@ -802,6 +851,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                     completionOfWork: savedTerms.completionOfWork,
                     validityQuotation: savedTerms.validityQuotation,
                     warrantyCondition: savedTerms.warrantyCondition,
+                    showWarranty: false,
                     remarks: savedTerms.remarks,
                     status: 'draft',
                     items: [{ product: '', productName: '', productTranslation: '', description: '', quantity: 1, unitPrice: 0, discount: 0, subtotal: 0 }],
@@ -2738,16 +2788,15 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                                 />
                             </div>
 
-                            <div className="md:col-span-2">
-                                <label className="flex items-center gap-2 text-xs font-bold text-gray-600 uppercase mb-1">Warranty{initialQuoteTerms && (formData.warrantyCondition || '') !== (initialQuoteTerms.warrantyCondition || '') && <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span>}</label>
-                                <textarea 
-                                    rows={2}
-                                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-[#132238] text-gray-900 dark:text-white"
-                                    placeholder="e.g. a). Please See the Description..&#10;b). Warranty Will be Issued with the Invoice."
-                                    value={formData.warrantyCondition}
-                                    onChange={(e) => handleFormChange('warrantyCondition', e.target.value)}
-                                />
-                            </div>
+                            <WarrantyField
+                                enabled={Boolean(formData.showWarranty)}
+                                onEnabledChange={(on) => { modalWarrantyTouchedRef.current = true; setFormData(prev => ({ ...prev, showWarranty: on })); }}
+                                value={formData.warrantyCondition || ''}
+                                onChange={(text) => { modalWarrantyTouchedRef.current = true; modalWarrantyPrefilledRef.current = false; setModalWarrantyHint(''); setFormData(prev => ({ ...prev, warrantyCondition: text })); }}
+                                docLabel={formData.documentType === 'estimate' ? 'Estimate' : 'Quotation'}
+                                modifiedTag={initialQuoteTerms && (formData.warrantyCondition || '') !== (initialQuoteTerms.warrantyCondition || '') ? <span className="text-[10px] font-bold normal-case text-amber-700 bg-amber-100/90 px-1.5 py-0.5 rounded border border-amber-200">Modified</span> : null}
+                                hint={modalWarrantyHint}
+                            />
                         </div>
                     </div>
 

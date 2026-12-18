@@ -283,6 +283,9 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const completionOfWork    = editedValues.completionOfWork    !== undefined ? editedValues.completionOfWork    : dynamicCompWork;
     const validityQuotation   = editedValues.validityQuotation   !== undefined ? editedValues.validityQuotation   : dynamicValQuote;
     const warrantyCondition   = editedValues.warrantyCondition   !== undefined ? editedValues.warrantyCondition   : dynamicWarCond;
+    // The Warranty row is printed only when its tick box was on (older documents, with no saved choice,
+    // keep printing it). Quotations, estimates and invoices alike.
+    const showWarrantyRow     = doc.showWarranty !== false;
     const remarksText         = editedValues.remarks             !== undefined ? editedValues.remarks             : (doc.remarks || doc.notes || '');
 
     /* ── photo attachments collection ── */
@@ -329,7 +332,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
             addRow('completion', t.completionOfWork || 'Completion of Work', completionOfWork);
             addRow('validity', `${t.validity || 'Validity'} \u00a0(${isInvoice || isProforma ? 'Invoice' : isEstimate ? 'Estimate' : 'Quotation'})`, validityQuotation);
         }
-        addRow('warranty', t.warranty || 'Warranty', warrantyCondition);
+        if (showWarrantyRow) addRow('warranty', t.warranty || 'Warranty', warrantyCondition);
     }
 
     /* ─── Multi-page Pagination ─────────────────────────────────────────
@@ -346,10 +349,10 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
 
     // Invoices never print ADVANCE PAID / BALANCE DUE (the advance is on its own payment receipt).
     const showAdvanceLines = advancePaid > 0 && !isInvoice;
-    const totalsHeight = (showAdvanceLines ? 100 : 70) + (totalDiscount > 0 ? 22 : 0);
+    const totalsHeight = (showAdvanceLines ? 100 : 70) + 22; // discount row is always shown
     let termsLines = isInvoice ? 1 : 4;
     if (conditionOfPayments) termsLines += Math.max(0, conditionOfPayments.split('\n').length - 1);
-    if (warrantyCondition) termsLines += Math.max(0, warrantyCondition.split('\n').length - 1);
+    if (warrantyCondition && showWarrantyRow) termsLines += Math.max(0, warrantyCondition.split('\n').length - 1);
     const termsHeight = isInvoice ? Math.max(45, termsLines * 16) : Math.max(85, termsLines * 16);
 
     const signatureBlockHeight = 135;
@@ -468,10 +471,12 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     // Totals, remarks, terms and signatures go after the last row.
     // Totals and signature are single blocks; the terms go line by line. Each piece goes on the
     // current page if it fits, so a page is never left half empty and nothing overflows A4.
+    // "Yours Faithfully" (signature, seal) + QR come right after the totals, and Condition of Payments /
+    // Completion of Work / Validity / Warranty go below them (Dilum, 17 Dec: quotations, estimates, invoices).
     const seq = [
         { type: 'totals', h: H_TOTALS },
-        ...termRows.map((r, i) => ({ type: 'term', i, h: termLineH[i] })),
         { type: 'sign', h: H_SIGN },
+        ...termRows.map((r, i) => ({ type: 'term', i, h: termLineH[i] })),
     ];
     const costOf = (x, onPage) => x.h + (x.type === 'term' && !(onPage.blocks.length && onPage.blocks[onPage.blocks.length - 1].type === 'terms') ? H_TERMS_WRAP : 0);
     seq.forEach((x, k) => {
@@ -857,18 +862,20 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const renderSubtotalsAndRemarks = () => (
         <div style={{ marginTop: 10, paddingTop: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12, fontSize: 12.5 }}>
             {/* Left: Remarks */}
-            <div style={{ maxWidth: '45%', lineHeight: 1.6 }}>
-                <span style={{ fontWeight: 600, color: '#334155' }}>{t.remarks || 'Remarks'} &nbsp;&nbsp;&nbsp;&nbsp;:</span>
+            {/* Label | colon | text: a long remark wraps under its own first line, not back at the left edge */}
+            <div data-remarks="1" style={{ maxWidth: '45%', flex: '1 1 45%', lineHeight: 1.6, display: 'grid', gridTemplateColumns: 'auto 12px minmax(0, 1fr)', columnGap: 4, alignItems: 'start' }}>
+                <span style={{ fontWeight: 600, color: '#334155', whiteSpace: 'nowrap' }}>{t.remarks || 'Remarks'}</span>
+                <span style={{ fontWeight: 600, color: '#334155' }}>:</span>
                 {isQuickEdit ? (
                     <input
                         type="text"
                         value={remarksText}
                         onChange={(e) => setEditedValues(prev => ({ ...prev, remarks: e.target.value }))}
                         placeholder="Add remarks..."
-                        className="w-full text-xs p-1 mt-1 border border-blue-300 rounded bg-blue-50/40"
+                        className="w-full text-xs p-1 border border-blue-300 rounded bg-blue-50/40"
                     />
                 ) : (
-                    remarksText ? <span style={{ marginLeft: 6, color: '#1e293b' }}>{remarksText}</span> : null
+                    <span style={{ color: '#1e293b', whiteSpace: 'pre-line', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{remarksText}</span>
                 )}
             </div>
 
@@ -879,20 +886,16 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                     <span>SUB TOTAL</span>
                     <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{fmt(subtotal + laborCost)}</span>
                 </div>
-                {/* DISCOUNT (in RED) */}
-                {totalDiscount > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, padding: '2px 0', color: '#b91c1c' }}>
-                        <span>DISCOUNT</span>
-                        <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>-{fmt(totalDiscount)}</span>
-                    </div>
-                )}
-                {/* GRAND TOTAL is double underlined (invoices, quotations, estimates) */}
+                {/* DISCOUNT: always shown (Dilum, 18 Dec). Red with a minus when there is one, 0.00 otherwise */}
+                <div data-discount-row="1" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 400, padding: '2px 0', color: totalDiscount > 0 ? '#b91c1c' : '#1e293b' }}>
+                    <span>DISCOUNT</span>
+                    <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{totalDiscount > 0 ? '-' + fmt(totalDiscount) : fmt(0)}</span>
+                </div>
+                {/* GRAND TOTAL: no underline (Dilum removed the double line on 17 Dec) */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontWeight: 600, fontSize: 13, color: '#0f172a', marginTop: 3, borderTop: '1px solid #cbd5e1', paddingTop: 4 }}>
                     <span>GRAND TOTAL</span>
                     <span style={{ fontFamily: DOCUMENT_FONT_FAMILY, fontVariantNumeric: 'tabular-nums', textAlign: 'right', fontSize: 13.5 }}>{fmt(grandTotal)}</span>
                 </div>
-                {/* Two clear lines (drawn as solid borders: a CSS 'double' border prints as one thick line in the PDF) */}
-                <div data-grand-total-underline="1" style={{ borderTop: '1.5px solid #0f172a', borderBottom: '1.5px solid #0f172a', height: 3, marginTop: 3, marginBottom: 2 }} />
 
                 {/* Advance Paid & Balance Due (quotations/estimates only, never on invoices) */}
                 {showAdvanceLines && (
@@ -915,7 +918,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     const renderTermLine = (r, i) => {
         if (r.key === 'all') return <div key="all" data-term-line="1">{renderTermsFull()}</div>;
         return (
-            <div key={i} data-term-line="1" style={{ display: 'grid', gridTemplateColumns: '175px 15px 1fr', columnGap: 4, alignItems: 'start', marginTop: r.first && !r.firstRow ? 4 : 0 }}>
+            <div key={i} data-term-line="1" style={{ display: 'grid', gridTemplateColumns: '175px 15px 1fr', columnGap: 4, alignItems: 'start', marginTop: r.first && !r.firstRow ? 7 : 0 }}>
                 <span style={{ fontWeight: 600, color: '#334155' }}>{r.first ? r.label : ''}</span>
                 <span style={{ fontWeight: 600, color: '#334155' }}>{r.first ? ':' : ''}</span>
                 <div style={{ fontWeight: 400, color: '#1e293b', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{r.line === '' ? '\u00a0' : r.line}</div>
@@ -924,7 +927,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
     };
 
     const renderTermsAndConditions = (from = 0, to = termRows.length) => (
-        <div style={{ paddingTop: 4, fontSize: lang === 'en' ? 11.5 : 11, lineHeight: 1.65, marginBottom: 14 }}>
+        <div data-terms-block="1" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', fontSize: lang === 'en' ? 11.5 : 11, lineHeight: 1.65, marginBottom: 14 }}>
             {termRows.slice(from, to).map((r, k) => renderTermLine(r, from + k))}
         </div>
     );
@@ -985,7 +988,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                     </div>
                 </>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '175px 15px 1fr', gap: '2px 4px', alignItems: 'start', marginTop: 4 }}>
+            {showWarrantyRow && <div style={{ display: 'grid', gridTemplateColumns: '175px 15px 1fr', gap: '2px 4px', alignItems: 'start', marginTop: 4 }}>
                 <span style={{ fontWeight: 600, color: '#334155' }}>{t.warranty || 'Warranty'}</span>
                 <span style={{ fontWeight: 600, color: '#334155' }}>:</span>
                 <div>
@@ -1001,12 +1004,12 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                         <div style={{ whiteSpace: 'pre-line', fontWeight: 400, color: '#1e293b' }}>{warrantyCondition}</div>
                     )}
                 </div>
-            </div>
+            </div>}
         </div>
     );
 
     const renderFooterSignaturesAndQR = (pageNumber, totalPagesCount) => (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 8, marginTop: 14, pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+        <div data-sign-block="1" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 8, marginTop: 14, pageBreakInside: 'avoid', breakInside: 'avoid' }}>
             {/* Signature block */}
             <div>
                 <div style={{ fontSize: 11.5, fontWeight: 400, marginBottom: 2, color: '#475569' }}>
@@ -1420,8 +1423,8 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                         </>
                     )}
                     <div data-m="totals" style={{ display: 'flow-root' }}>{renderSubtotalsAndRemarks()}</div>
-                    <div data-m="terms" style={{ display: 'flow-root' }}>{renderTermsAndConditions(0, termRows.length)}</div>
                     <div data-m="sign" style={{ display: 'flow-root' }}>{renderFooterSignaturesAndQR(2, 2)}</div>
+                    <div data-m="terms" style={{ display: 'flow-root' }}>{renderTermsAndConditions(0, termRows.length)}</div>
                     <div data-m="contFooter" style={{ display: 'flow-root' }}>
                         {renderContinuationFooter(1, 2)}
                     </div>
@@ -1473,7 +1476,7 @@ const DocumentPrintView = forwardRef(({ document: doc, companyInfo, useSinhalaLa
                                 </tbody>
                             )}
 
-                            {/* 4. Bottom Section (Totals + Terms + Signatures & Seal immediately following details) */}
+                            {/* 4. Bottom Section (Totals, then Signatures & Seal + QR, then Terms) */}
                             {p.blocks.map((blk, bi) => (
                                 <div key={bi} style={{ display: 'flow-root' }}>
                                     {blk.type === 'totals' && renderSubtotalsAndRemarks()}

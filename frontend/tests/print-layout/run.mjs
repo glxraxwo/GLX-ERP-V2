@@ -132,7 +132,39 @@ for (const run of runs.filter((r) => !only || r.name === only)) {
     doc.items.forEach((it) => { if (!text.includes(it.productName)) out.push(`item "${it.productName}" is missing`); });
     const lastText = pages[pages.length - 1].innerText;
     if (!/GRAND TOTAL/i.test(text) && !/එකතුව/.test(text)) out.push('grand total missing');
-    if (pages.slice(0, -1).some((p) => p.querySelector('[style*="flex-end"] img, svg') && /Authorized|බලයලත්/.test(p.innerText) && !/Continued|අඛණ්ඩව/.test(lastText))) out.push('signature is not on the last page');
+    const signs = pages.flatMap((p) => Array.from(p.querySelectorAll('[data-sign-block]')));
+    if (signs.length !== 1) out.push(`signature block printed ${signs.length} times`);
+    if (signs.length === 1) {
+      // Quotations, estimates and invoices (17 Dec): totals, then signature + QR, then all the terms
+      const sign = signs[0];
+      const totals = pages.flatMap((p) => Array.from(p.querySelectorAll('[data-totals-box]')))[0];
+      if (!totals || !(totals.compareDocumentPosition(sign) & Node.DOCUMENT_POSITION_FOLLOWING)) out.push('signature is not after the totals');
+      if (!sign.querySelector('svg')) out.push('QR code is not beside the signature');
+      const termLines = pages.flatMap((p) => Array.from(p.querySelectorAll('[data-term-line]')));
+      if (termLines.some((t) => !(sign.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING))) out.push('a terms line is above the signature');
+    }
+    // Discount row always in the totals box (0.00 when there is no discount)
+    const tbox = pages.flatMap((p) => Array.from(p.querySelectorAll('[data-totals-box]')))[0];
+    if (tbox) {
+      const dr = tbox.querySelector('[data-discount-row]');
+      if (!dr) out.push('discount row missing from the totals box');
+      else if (!/\d/.test(dr.textContent)) out.push('discount row has no amount');
+    }
+    // Remarks: every wrapped line starts where the first line starts (not back at the left edge)
+    pages.forEach((p) => p.querySelectorAll('[data-remarks]').forEach((r) => {
+      const text = r.children[2];
+      if (!text || !text.textContent.trim()) return;
+      const range = document.createRange(); range.selectNodeContents(text);
+      const lefts = Array.from(range.getClientRects()).filter((b) => b.width > 1).map((b) => Math.round(b.left));
+      if (lefts.some((x) => Math.abs(x - lefts[0]) > 2)) out.push(`remarks lines do not line up (${lefts.join(',')})`);
+      if (lefts[0] <= Math.round(r.children[1].getBoundingClientRect().right)) out.push('remarks text starts before the colon');
+    }));
+    // Terms start with a clear gap below the signature block
+    const tb = pages.flatMap((p) => Array.from(p.querySelectorAll('[data-terms-block]')))[0];
+    if (tb && signs.length === 1 && tb.getBoundingClientRect().top - signs[0].getBoundingClientRect().bottom < 10 && tb.closest('.print-page') === signs[0].closest('.print-page')) out.push('no gap between signature and terms');
+    const hasWarrantyRow = /Warranty|වගකීම/.test(pages.map((p) => Array.from(p.querySelectorAll('[data-term-line]')).map((t) => t.innerText).join('\n')).join('\n'));
+    const wantWarranty = doc.showWarranty !== false;
+    if (hasWarrantyRow !== wantWarranty) out.push(wantWarranty ? 'Warranty row is missing' : 'Warranty row is printed although its tick box is off');
     const pdfPages = await window.__makePdf();
     if (pdfPages !== allPages.length) out.push(`PDF has ${pdfPages} pages but the document has ${pages.length}`);
     return out;
