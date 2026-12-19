@@ -59,6 +59,13 @@ const employeeSchema = new mongoose.Schema({
     lastSalarySettlementDateString: String,
     lastSalaryPaymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'SalaryPayment'
     },
+    // Saved salary date range (Manual paysheet "Save Salary Date Range"): the day of the month the
+    // salary starts, 1-31. The range ends the day before the next start (6 -> 6th to 5th of next month,
+    // 1 -> whole month). null = no saved range (paysheet keeps the normal 1st - end of month).
+    salaryCycleStartDay: { type: Number, min: 1, max: 31, default: null },
+    // Saved TO day (1-31). null = the day before the next start. TO >= FROM ends in the same month,
+    // TO < FROM ends in the next month (see utils/salaryCycle.js).
+    salaryCycleEndDay: { type: Number, min: 1, max: 31, default: null },
 
     // Mandatory Document Tracking (Grama Niladhari, Education, Police Report)
     gsCertificate: {

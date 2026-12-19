@@ -26,7 +26,9 @@ import {
     getSalaryPaymentVoucher,
     undoSalaryPayment,
     listSalaryPayments,
-    updateSalaryPayment
+    updateSalaryPayment,
+    getEmployeeSalaryCycle,
+    saveEmployeeSalaryCycle
 } from '../controllers/manualAttendanceController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requirePermission, requireAnyPermission } from '../middleware/permissionMiddleware.js';
@@ -273,5 +275,8 @@ router.get('/manual-attendance/salary-payments/:employeeId', requirePermission('
 router.get('/manual-attendance/salary-payment/:id', requirePermission('hr.employees.view'), getSalaryPaymentVoucher);
 router.delete('/manual-attendance/salary-payment/:id', requirePermission('hr.payroll.manage'), undoSalaryPayment);
 router.put('/manual-attendance/salary-payment/:id', requirePermission('hr.payroll.manage'), updateSalaryPayment);
+router.route('/manual-attendance/salary-cycle')
+    .get(requirePermission('hr.employees.view'), getEmployeeSalaryCycle)
+    .put(requirePermission('hr.attendance.manage'), saveEmployeeSalaryCycle);
 
-export default router;
+export default router;

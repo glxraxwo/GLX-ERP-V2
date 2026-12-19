@@ -18,8 +18,9 @@ import PaySalaryModal from '../components/PaySalaryModal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
-import { toDateStr, todayStr, isDateStr, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
+import { toDateStr, todayStr, isDateStr, addDays, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
 import { getPayPeriod } from '../utils/payPeriod';
+import { cycleContaining, cycleStartingInMonth, describeCycle, daysFromDateRange, normalizeCycleStartDay } from '../utils/salaryCycle';
 
 // Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time. Strings stay as they are, so a day can never
 // move by one because of UTC/local time conversion. See utils/localDate.js.
@@ -264,6 +265,34 @@ const isRowChangedOnScreen = (local, server) => ROW_EDIT_FIELDS.some(f => (
         ? Boolean(local?.[f]) !== Boolean(server?.[f])
         : String(local?.[f] ?? '') !== String(server?.[f] ?? '')
 ));
+
+// --- Remember the paysheet when leaving the page (v77) ---
+// Last selected employee + date range, so coming back to the Manual paysheet opens the same sheet.
+const LAST_SHEET_KEY = 'glx_manual_paysheet_last';
+// Days typed on screen but not saved yet, per employee + date range (this browser tab only).
+const DRAFT_KEY_PREFIX = 'glx_manual_paysheet_draft:';
+const readLastSheet = () => {
+    try {
+        const v = JSON.parse(localStorage.getItem(LAST_SHEET_KEY) || 'null');
+        return v && typeof v.employeeId === 'string' && v.employeeId ? v : null;
+    } catch {
+        return null;
+    }
+};
+const readSheetDraft = (key) => {
+    try {
+        const v = JSON.parse(sessionStorage.getItem(DRAFT_KEY_PREFIX + key) || 'null');
+        return v && typeof v === 'object' ? v : null;
+    } catch {
+        return null;
+    }
+};
+const writeSheetDraft = (key, draft) => {
+    try {
+        if (draft) sessionStorage.setItem(DRAFT_KEY_PREFIX + key, JSON.stringify(draft));
+        else sessionStorage.removeItem(DRAFT_KEY_PREFIX + key);
+    } catch { /* storage full / blocked: nothing to do */ }
+};
 
 // Was a saved day's deduction typed by hand? (then policies must keep it)
 // Days saved since v57 carry deductionManual; older days are judged by their reason:
@@ -640,15 +669,30 @@ export default function EmployeePaymentRecordSheetPage() {
     const firstDayStr = monthStartStr(year, month);
     const lastDayStr = monthEndStr(year, month);
 
-    const [selectedEmployeeId, setSelectedEmployeeId] = useState(() => searchParams.get('employeeId') || '');
+    // Opened without ?employeeId= (sidebar, tab, back from another page): reopen the last sheet (v77)
+    const [restoredSheet] = useState(() => (searchParams.get('employeeId') ? null : readLastSheet()));
+    const restoredDatesOk = Boolean(restoredSheet && isDateStr(restoredSheet.startDate) && isDateStr(restoredSheet.endDate) && restoredSheet.startDate <= restoredSheet.endDate);
+    const [selectedEmployeeId, setSelectedEmployeeId] = useState(() => searchParams.get('employeeId') || restoredSheet?.employeeId || '');
     const [startDate, setStartDate] = useState(() => {
         const fromUrl = searchParams.get('startDate');
-        return isDateStr(fromUrl) ? fromUrl : firstDayStr;
+        if (isDateStr(fromUrl)) return fromUrl;
+        return restoredDatesOk ? restoredSheet.startDate : firstDayStr;
     });
     const [endDate, setEndDate] = useState(() => {
         const fromUrl = searchParams.get('endDate');
-        return isDateStr(fromUrl) ? fromUrl : lastDayStr;
+        if (isDateStr(fromUrl)) return fromUrl;
+        return restoredDatesOk ? restoredSheet.endDate : lastDayStr;
     });
+    // true while FROM / TO are the employee's saved salary range (not picked by hand),
+    // so coming back after that range was paid opens the next range instead of the old one.
+    const autoRangeRef = useRef(Boolean(restoredSheet?.autoRange));
+    // --- Saved salary date range per employee ---
+    // An employee can have a saved salary range (e.g. 6th - 5th of next month). Selecting that employee
+    // sets DATE FROM / TO to the range that is still unpaid; once it is paid, the next month's range opens.
+    const [isCycleModalOpen, setIsCycleModalOpen] = useState(false);
+    const [cycleFrom, setCycleFrom] = useState(''); // Salary Date Range window: FROM date
+    const [cycleTo, setCycleTo] = useState('');     // Salary Date Range window: TO date
+    const [isSavingCycle, setIsSavingCycle] = useState(false);
     const [onTime, setOnTime] = useState('08:00');
     const [offTime, setOffTime] = useState('18:00');
     const [customHourlyRate, setCustomHourlyRate] = useState(null);
@@ -786,6 +830,134 @@ export default function EmployeePaymentRecordSheetPage() {
 
     const employees = useMemo(() => employeesData?.data || [], [employeesData]);
 
+    // Saved salary date range of the selected employee
+    const { data: salaryCycleRes } = useQuery({
+        queryKey: ['employee-salary-cycle', selectedEmployeeId],
+        queryFn: () => manualAttendanceApi.getSalaryCycle(selectedEmployeeId),
+        enabled: Boolean(selectedEmployeeId),
+    });
+    const salaryCycle = salaryCycleRes?.data || null;
+    const savedCycleDay = normalizeCycleStartDay(salaryCycle?.startDay);
+
+    /** Ask the server which saved range to open for an employee (null when none is saved). */
+    const fetchOpenCycle = async (empId) => {
+        if (!empId) return null;
+        try {
+            const res = await queryClient.fetchQuery({
+                queryKey: ['employee-salary-cycle', empId],
+                queryFn: () => manualAttendanceApi.getSalaryCycle(empId),
+                staleTime: 0,
+            });
+            return res?.data?.startDay ? res.data : null;
+        } catch {
+            return null; // range lookup failing must never stop the paysheet from opening
+        }
+    };
+
+    /** Show a toast for the range that was put into DATE FROM / TO. */
+    const announceCycle = (info) => {
+        if (!info?.openCycle) return;
+        const { start, end } = info.openCycle;
+        toast.success(info.openedNextAfterPaid
+            ? `Previous salary range is paid. Opened the next range: ${start} to ${end}`
+            : `Salary date range applied: ${start} to ${end}`, { id: 'salary-cycle-applied' });
+    };
+
+    /** Select an employee and, when they have a saved range, open the range that is still unpaid. */
+    const openEmployeeSheet = async (empId, { quiet = false } = {}) => {
+        const info = await fetchOpenCycle(empId);
+        const nextStart = info?.openCycle?.start || startDate;
+        const nextEnd = info?.openCycle?.end || endDate;
+        autoRangeRef.current = Boolean(info?.openCycle);
+        if (empId !== selectedEmployeeId) {
+            setSelectedEmployeeId(empId);
+            setCustomHourlyRate(null);
+        }
+        if (nextStart !== startDate) setStartDate(nextStart);
+        if (nextEnd !== endDate) setEndDate(nextEnd);
+        setSearchParams({ employeeId: empId, startDate: nextStart, endDate: nextEnd }, { replace: quiet });
+        // Coming back to the same range needs no message; a range that moved on (paid) still says so
+        if (!quiet || nextStart !== startDate || nextEnd !== endDate) announceCycle(info);
+    };
+
+    // Opened with ?employeeId= but no dates (e.g. from Advance Payment): use the saved range
+    const urlCycleCheckedRef = useRef(false);
+    useEffect(() => {
+        if (urlCycleCheckedRef.current) return;
+        urlCycleCheckedRef.current = true;
+        const empId = searchParams.get('employeeId');
+        if (empId && !searchParams.get('startDate') && !searchParams.get('endDate')) {
+            openEmployeeSheet(empId);
+        } else if (restoredSheet) {
+            if (restoredSheet.autoRange || !restoredDatesOk) {
+                // Saved salary range: open the range that is unpaid now (the next one if the old one got paid)
+                openEmployeeSheet(restoredSheet.employeeId, { quiet: true });
+            } else {
+                // Dates picked by hand before leaving: keep them
+                setSearchParams({ employeeId: restoredSheet.employeeId, startDate, endDate }, { replace: true });
+            }
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const defaultCycleTo = (fromStr) => {
+        if (!isDateStr(fromStr)) return '';
+        const c = cycleStartingInMonth(Number(fromStr.slice(8, 10)), Number(fromStr.slice(0, 4)), Number(fromStr.slice(5, 7)));
+        return c ? c.end : '';
+    };
+
+    const openCycleModal = () => {
+        if (!selectedEmployeeId) {
+            toast.error('Select an employee first');
+            return;
+        }
+        // Shows the employee's SAVED range only. The Pay Period Range (DATE FROM / TO) is just a filter
+        // for viewing the sheet and is never copied into the saved salary range (Dilum, v78).
+        if (salaryCycle?.openCycle) {
+            setCycleFrom(salaryCycle.openCycle.start);
+            setCycleTo(salaryCycle.openCycle.end);
+        } else {
+            setCycleFrom('');
+            setCycleTo('');
+        }
+        setIsCycleModalOpen(true);
+    };
+
+    // remove = true clears the saved range; otherwise the FROM / TO dates of the window are saved
+    const saveCycle = async (remove = false) => {
+        if (!selectedEmployeeId || isSavingCycle) return;
+        let days = { startDay: null, endDay: null };
+        if (!remove) {
+            days = daysFromDateRange(cycleFrom, cycleTo);
+            if (days.error) {
+                toast.error(days.error);
+                return;
+            }
+        }
+        setIsSavingCycle(true);
+        try {
+            const res = await manualAttendanceApi.saveSalaryCycle(selectedEmployeeId, days.startDay, days.endDay);
+            queryClient.setQueryData(['employee-salary-cycle', selectedEmployeeId], res);
+            queryClient.invalidateQueries({ queryKey: ['advance-management-overview'] });
+            setIsCycleModalOpen(false);
+            const info = res?.data;
+            if (info?.openCycle) {
+                const { start, end } = info.openCycle;
+                autoRangeRef.current = true;
+                setStartDate(start);
+                setEndDate(end);
+                setSearchParams({ employeeId: selectedEmployeeId, startDate: start, endDate: end });
+                toast.success(`Salary date range saved (${info.description}). Showing ${start} to ${end}`);
+            } else {
+                toast.success('Salary date range removed. This employee uses the normal month again.');
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || err.message || 'Could not save the salary date range');
+        } finally {
+            setIsSavingCycle(false);
+        }
+    };
+
     // By user requirement: Default NO employee selected on page load (manual paysheet form ekata yaddi default kisima employee kenek select wela inna ba)
     // Only select an employee if provided via URL searchParams or chosen by the user in the combobox
 
@@ -817,6 +989,16 @@ export default function EmployeePaymentRecordSheetPage() {
         // These blank rows are only a placeholder until the server sheet arrives: they must never be saved.
         loadedSheetKeyRef.current = '';
         serverRowsRef.current = {};
+    }, [selectedEmployeeId, startDate, endDate]);
+
+    // Remember this sheet so leaving the page and coming back opens it again (v77)
+    useEffect(() => {
+        if (!selectedEmployeeId || !isDateStr(startDate) || !isDateStr(endDate)) return;
+        try {
+            localStorage.setItem(LAST_SHEET_KEY, JSON.stringify({
+                employeeId: selectedEmployeeId, startDate, endDate, autoRange: autoRangeRef.current
+            }));
+        } catch { /* storage blocked: the page still works, it just won't remember */ }
     }, [selectedEmployeeId, startDate, endDate]);
 
     // Reset custom rates and advances when employee changes so their own rate is loaded
@@ -879,7 +1061,8 @@ export default function EmployeePaymentRecordSheetPage() {
             // A reload of the SAME sheet (after recording an advance, saving policies...) must not wipe
             // days typed on screen that are not saved yet. Those days keep what was typed.
             const prevServer = serverRowsRef.current;
-            const keepTyped = loadedSheetKeyRef.current === sheetKey && !forceFreshLoadRef.current;
+            const wasForcedFresh = forceFreshLoadRef.current;
+            const keepTyped = loadedSheetKeyRef.current === sheetKey && !wasForcedFresh;
             forceFreshLoadRef.current = false;
             serverRowsRef.current = Object.fromEntries(freshRows.map(r => [r.date, r]));
             loadedSheetKeyRef.current = sheetKey;
@@ -897,7 +1080,25 @@ export default function EmployeePaymentRecordSheetPage() {
                     });
                 });
             } else {
-                setRows(freshRows);
+                // Opening this sheet again after leaving the page: put back the days that were typed
+                // but not saved (v77). A day is only put back if nobody changed it on the server since.
+                const draft = (!wasForcedFresh && readSheetDraft(sheetKey)) || null;
+                let restoredCount = 0;
+                const withDraft = !draft ? freshRows : freshRows.map(r => {
+                    const d = draft[r.date];
+                    if (!d || !d.local || !d.base || r.isSettled || isRowChangedOnScreen(r, d.base)) return r;
+                    restoredCount += 1;
+                    return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+                });
+                setRows(withDraft);
+                if (restoredCount > 0) {
+                    // The typed days may be saved days: open unlocked so they can still be saved
+                    if (withDraft.some(r => r.isSaved && isRowChangedOnScreen(r, serverRowsRef.current[r.date]))) {
+                        lockLoadKeyRef.current = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
+                        setIsSheetLocked(false);
+                    }
+                    toast(`${restoredCount} unsaved day(s) you typed before leaving were put back. Click Save Sheet to keep them.`, { id: 'sheet-draft-restored', icon: '📝', duration: 6000 });
+                }
             }
             // Lock the sheet when it is opened (new employee / new date range) and it already has saved days
             const loadKey = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
@@ -918,6 +1119,21 @@ export default function EmployeePaymentRecordSheetPage() {
             if (sheetData.etfEmployerRate !== undefined) setEtfEmployerRate(sheetData.etfEmployerRate);
         }
     }, [sheetData, sheetReloadTick]);
+
+    // Keep the days typed but not saved yet, so leaving the page and coming back does not lose them (v77).
+    // Saving the sheet makes the rows equal to the server again, which clears this draft.
+    useEffect(() => {
+        if (!selectedEmployeeId || loadedSheetKeyRef.current !== sheetKey) return; // sheet still loading
+        const server = serverRowsRef.current;
+        const draft = {};
+        for (const r of rows) {
+            const base = server[r.date];
+            if (!base || r.isSettled || !isRowChangedOnScreen(r, base)) continue;
+            draft[r.date] = { local: r, base };
+        }
+        writeSheetDraft(sheetKey, Object.keys(draft).length ? draft : null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [rows]);
 
     // Current employee
     const currentEmployee = useMemo(() => {
@@ -2651,18 +2867,39 @@ export default function EmployeePaymentRecordSheetPage() {
                                         )}
                                     </div>
                                     {/* Modern Clean Combobox Search */}
-                                    <div className="paysheet-emp-search bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white border border-slate-200 focus-within:border-indigo-500 rounded-md px-1.5 py-0 transition">
+                                    <div className="flex items-stretch gap-1.5 flex-wrap sm:flex-nowrap">
+                                    <div className="paysheet-emp-search flex-1 min-w-[180px] max-w-[340px] bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white border border-slate-200 focus-within:border-indigo-500 rounded-md px-1.5 py-0 transition">
                                         <EmployeeSearchCombobox
                                             employees={employees}
                                             selectedEmployeeId={selectedEmployeeId}
-                                            onSelectEmployee={(empId) => {
-                                                setSelectedEmployeeId(empId);
-                                                setCustomHourlyRate(null);
-                                                setSearchParams({ employeeId: empId, startDate, endDate });
-                                            }}
+                                            onSelectEmployee={(empId) => { openEmployeeSheet(empId); }}
                                             employeeFullName={employeeFullName}
                                             onToggleStatus={handleToggleEmployeeStatus}
                                         />
+                                    </div>
+                                    {/* Separate Salary Date Range box (beside the shorter search bar) */}
+                                    <div className="flex items-center gap-1.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-0.5 shrink-0">
+                                        <div className="leading-tight">
+                                            <div className="text-[8.5px] font-black uppercase tracking-wider text-emerald-700">Salary Date Range</div>
+                                            <div className="text-[10px] font-bold text-slate-700 whitespace-nowrap">
+                                                {!selectedEmployeeId
+                                                    ? 'Select an employee'
+                                                    : savedCycleDay && salaryCycle?.openCycle
+                                                        ? <span className="font-mono">FROM {salaryCycle.openCycle.start} TO {salaryCycle.openCycle.end}</span>
+                                                        : 'Not saved (normal month)'}
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={openCycleModal}
+                                            disabled={!selectedEmployeeId}
+                                            className="text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md px-2 py-1 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                            title="Save this employee's salary start and end day. Selecting the employee will then open that range automatically."
+                                        >
+                                            <Calendar className="w-3 h-3" />
+                                            {savedCycleDay ? 'Change Range' : 'Save Salary Date Range'}
+                                        </button>
+                                    </div>
                                     </div>
                                 </div>
                             </div>
@@ -2854,6 +3091,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             const v = e.target.value;
                                             if (!isDateStr(v)) return; // half-typed date: keep the last full date
                                             const newEnd = endDate && v > endDate ? v : endDate; // never start after the end
+                                            autoRangeRef.current = false; // picked by hand
                                             setStartDate(v);
                                             if (newEnd !== endDate) setEndDate(newEnd);
                                             setSearchParams({ employeeId: selectedEmployeeId, startDate: v, endDate: newEnd });
@@ -2870,6 +3108,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             const v = e.target.value;
                                             if (!isDateStr(v)) return; // half-typed date: keep the last full date
                                             const newStart = startDate && v < startDate ? v : startDate; // never end before the start
+                                            autoRangeRef.current = false; // picked by hand
                                             setEndDate(v);
                                             if (newStart !== startDate) setStartDate(newStart);
                                             setSearchParams({ employeeId: selectedEmployeeId, startDate: newStart, endDate: v });
@@ -3635,6 +3874,98 @@ export default function EmployeePaymentRecordSheetPage() {
             />
 
             {/* Save Sheet confirm (v62): nothing is saved until "Yes, Save" is clicked */}
+            {/* Save Salary Date Range modal */}
+            {isCycleModalOpen && (() => {
+                const parsed = daysFromDateRange(cycleFrom, cycleTo);
+                const nextPreview = !parsed.error ? cycleContaining(parsed.startDay, addDays(cycleTo, 1), parsed.endDay) : null;
+                return (
+                    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-3 print:hidden" onClick={() => !isSavingCycle && setIsCycleModalOpen(false)}>
+                        <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+                            <div>
+                                <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <Calendar className="w-4 h-4 text-indigo-600" /> Save Salary Date Range
+                                </h3>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                    {employeeFullName || 'Employee'}: choose the FROM and TO dates of one salary month.
+                                    The same days repeat every month.
+                                </p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <label className="block">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">From</span>
+                                    <input
+                                        type="date"
+                                        value={cycleFrom}
+                                        onChange={(e) => {
+                                            const v = e.target.value;
+                                            if (!isDateStr(v)) return;
+                                            setCycleFrom(v);
+                                            setCycleTo(defaultCycleTo(v)); // suggest the day before the same day next month
+                                        }}
+                                        className="mt-1 w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-1.5 font-mono font-bold text-slate-900 dark:text-white"
+                                    />
+                                </label>
+                                <label className="block">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">To</span>
+                                    <input
+                                        type="date"
+                                        value={cycleTo}
+                                        min={cycleFrom || undefined}
+                                        onChange={(e) => { const v = e.target.value; if (isDateStr(v)) setCycleTo(v); }}
+                                        className="mt-1 w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-1.5 font-mono font-bold text-slate-900 dark:text-white"
+                                    />
+                                </label>
+                            </div>
+                            {!cycleFrom || !cycleTo ? (
+                                <div className="text-[11px] bg-slate-50 border border-slate-200 rounded-md px-2 py-1.5 text-slate-600">
+                                    Choose this employee's salary FROM and TO dates (for example 06 to 05 of next month). The Pay Period Range filter is not changed by this.
+                                </div>
+                            ) : parsed.error ? (
+                                <div className="text-[11px] bg-rose-50 border border-rose-200 rounded-md px-2 py-1.5 text-rose-700">{parsed.error}</div>
+                            ) : (
+                                <div className="text-[11px] bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-md px-2 py-1.5 text-indigo-900 dark:text-indigo-200">
+                                    <div><strong>Every month:</strong> {describeCycle(parsed.startDay, parsed.endDay)}</div>
+                                    {nextPreview && <div><strong>Next month:</strong> <span className="font-mono">{nextPreview.start} to {nextPreview.end}</span></div>}
+                                    <div className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">
+                                        When this employee is selected, DATE FROM / TO are set to the unpaid range. Once it is paid, the next month's range opens. Advances use the same range.
+                                    </div>
+                                </div>
+                            )}
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                {savedCycleDay ? (
+                                    <button
+                                        type="button"
+                                        disabled={isSavingCycle}
+                                        onClick={() => saveCycle(true)}
+                                        className="text-[11px] font-bold text-rose-600 hover:text-rose-700 disabled:opacity-50"
+                                    >
+                                        Remove saved range
+                                    </button>
+                                ) : <span />}
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        disabled={isSavingCycle}
+                                        onClick={() => setIsCycleModalOpen(false)}
+                                        className="px-3 py-1.5 text-xs font-bold rounded-md border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isSavingCycle || Boolean(parsed.error)}
+                                        onClick={() => saveCycle(false)}
+                                        className="px-3 py-1.5 text-xs font-bold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
+                                    >
+                                        {isSavingCycle ? 'Saving...' : 'Save Range'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
+
             <ConfirmDialog
                 isOpen={Boolean(saveConfirm)}
                 onClose={() => { if (!saveMutation.isPending) setSaveConfirm(null); }}
@@ -3658,6 +3989,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 includeEpfEtf={includeEpfEtf}
                 onPaymentSuccess={(salaryPayment) => {
                     setCustomTotalAdvance(null); // new cycle: advance starts from 0 again
+                    queryClient.invalidateQueries({ queryKey: ['employee-salary-cycle'] });
                     setPaidPaymentIdForPayslip(salaryPayment._id);
                     setIsPayslipModalOpen(true);
                     refetch();

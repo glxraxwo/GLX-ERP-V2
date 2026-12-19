@@ -329,6 +329,7 @@ export default function AdvancePaymentPage() {
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1.5">
                         Period: {period.startDate} to {period.endDate}
+                        {overviewData.some(i => i.salaryCycle) && ' (employees with a saved salary range use their own range)'}
                     </p>
                 </Card>
             </div>
@@ -529,6 +530,14 @@ export default function AdvancePaymentPage() {
                                                             <span>•</span>
                                                             <span>{emp.department}</span>
                                                         </div>
+                                                        {row.salaryCycle && (
+                                                            <div
+                                                                className="mt-0.5 inline-flex items-center gap-1 text-[9.5px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-full px-1.5 py-0.5 font-mono"
+                                                                title={`Saved salary date range: ${row.salaryCycle.description}`}
+                                                            >
+                                                                Salary range: {row.salaryCycle.start} to {row.salaryCycle.end}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </td>
@@ -690,6 +699,12 @@ export default function AdvancePaymentPage() {
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     {selectedEmployeeForAdvance.fullName} ({selectedEmployeeForAdvance.employeeCode})
                                 </p>
+                                {currentModalEmpRow?.period?.startDate && (
+                                    <p className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                        {currentModalEmpRow.salaryCycle ? 'Salary range' : 'Period'}: {currentModalEmpRow.period.startDate} to {currentModalEmpRow.period.endDate}
+                                        {currentModalEmpRow.salaryCycle && <span className="font-sans font-semibold text-slate-500"> ({currentModalEmpRow.salaryCycle.description})</span>}
+                                    </p>
+                                )}
                             </div>
                             <button
                                 type="button"
@@ -859,6 +874,11 @@ export default function AdvancePaymentPage() {
                                 <p className="text-xs text-slate-500 mt-0.5">
                                     {selectedEmployeeForLedger.employee.fullName} • {selectedEmployeeForLedger.employee.employeeCode}
                                 </p>
+                                {selectedEmployeeForLedger.period?.startDate && (
+                                    <p className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                        {selectedEmployeeForLedger.salaryCycle ? 'Salary range' : 'Period'}: {selectedEmployeeForLedger.period.startDate} to {selectedEmployeeForLedger.period.endDate}
+                                    </p>
+                                )}
                             </div>
                             <button
                                 type="button"

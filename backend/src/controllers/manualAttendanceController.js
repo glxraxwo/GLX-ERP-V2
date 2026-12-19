@@ -6,6 +6,8 @@ import SalaryAdvance from '../models/SalaryAdvance.js';
 import Settings from '../models/Settings.js';
 import SalaryPayment from '../models/SalaryPayment.js';
 import { createAuditLog } from '../utils/auditLogger.js';
+import { getEmployeeSalaryCycleInfo } from '../services/salaryCycleService.js';
+import { normalizeCycleStartDay, normalizeCycleEndDay, isDefaultEndDay, describeCycle } from '../utils/salaryCycle.js';
 import { formatHoursHM, minutesToHours, payForHours, roundHoursToMinute } from '../utils/timeFormat.js';
 import { toDateStr, todayStr, addDays, dayNameOf, dayStartUtc, dayEndUtc } from '../utils/localDate.js';
 
@@ -2008,4 +2010,70 @@ export const getSalaryPaymentVoucher = asyncHandler(async (req, res) => {
             companySeal: settings.companySeal || ''
         }
     });
+});
+
+
+/**
+ * @desc    An employee's saved salary date range and the range the paysheet should open on
+ *          (next month's range once the current one is paid).
+ * @route   GET /api/hr/manual-attendance/salary-cycle?employeeId=
+ */
+export const getEmployeeSalaryCycle = asyncHandler(async (req, res) => {
+    const { employeeId } = req.query;
+    if (!employeeId || !mongoose.Types.ObjectId.isValid(employeeId)) {
+        res.status(400);
+        throw new Error('Employee ID is required');
+    }
+    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay firstName lastName fullName');
+    if (!employee) {
+        res.status(404);
+        throw new Error('Employee not found');
+    }
+    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee) });
+});
+
+/**
+ * @desc    Save (or remove) an employee's salary date range: the day of the month the salary starts.
+ * @route   PUT /api/hr/manual-attendance/salary-cycle   body { employeeId, startDay, endDay }  (startDay null = remove, endDay null = day before next start)
+ */
+export const saveEmployeeSalaryCycle = asyncHandler(async (req, res) => {
+    const { employeeId } = req.body || {};
+    if (!employeeId || !mongoose.Types.ObjectId.isValid(employeeId)) {
+        res.status(400);
+        throw new Error('Employee ID is required');
+    }
+    const raw = req.body?.startDay;
+    const startDay = normalizeCycleStartDay(raw);
+    if (raw !== null && raw !== undefined && raw !== '' && !startDay) {
+        res.status(400);
+        throw new Error('Salary start day must be a day of the month from 1 to 31');
+    }
+    const rawEnd = req.body?.endDay;
+    let endDay = normalizeCycleEndDay(rawEnd);
+    if (rawEnd !== null && rawEnd !== undefined && rawEnd !== '' && !endDay) {
+        res.status(400);
+        throw new Error('Salary end day must be a day of the month from 1 to 31');
+    }
+    if (!startDay || isDefaultEndDay(startDay, endDay)) endDay = null; // "day before next start" is the default
+    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay employeeCode firstName lastName fullName');
+    if (!employee) {
+        res.status(404);
+        throw new Error('Employee not found');
+    }
+    const beforeText = employee.salaryCycleStartDay ? describeCycle(employee.salaryCycleStartDay, employee.salaryCycleEndDay) : 'none';
+    // updateOne so no other employee field is re-validated or changed
+    await Employee.updateOne({ _id: employee._id }, { $set: { salaryCycleStartDay: startDay, salaryCycleEndDay: endDay } });
+    employee.salaryCycleStartDay = startDay;
+    employee.salaryCycleEndDay = endDay;
+    try {
+        await createAuditLog({
+            action: 'UPDATE',
+            module: 'Employee',
+            documentId: employee._id,
+            documentCode: employee.employeeCode,
+            description: `Salary date range for ${employee.fullName || `${employee.firstName || ''} ${employee.lastName || ''}`.trim()}: ${beforeText} -> ${startDay ? describeCycle(startDay, endDay) : 'none'}`,
+            req,
+        });
+    } catch { /* audit log must never block the save */ }
+    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee) });
 });

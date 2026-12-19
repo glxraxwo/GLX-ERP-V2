@@ -12,9 +12,9 @@ import {
     Search,
     ShieldCheck
 } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { advancesApi } from '../features/hr/hrApi';
+import { advancesApi, manualAttendanceApi } from '../features/hr/hrApi';
 import { useEmployees } from '../features/hr/useHr';
 
 export default function RecordAdvanceModal({
@@ -40,6 +40,14 @@ export default function RecordAdvanceModal({
     const [reason, setReason] = useState('Monthly Salary Advance');
     const [autoApprove, setAutoApprove] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // The employee's saved salary date range (same range the Manual paysheet opens)
+    const { data: cycleRes } = useQuery({
+        queryKey: ['employee-salary-cycle', employeeId],
+        queryFn: () => manualAttendanceApi.getSalaryCycle(employeeId),
+        enabled: Boolean(isOpen && employeeId),
+    });
+    const salaryRange = cycleRes?.data?.startDay ? cycleRes.data : null;
 
     useEffect(() => {
         if (isOpen) {
@@ -168,6 +176,15 @@ export default function RecordAdvanceModal({
                                         </div>
                                     </div>
                                 </div>
+                                {salaryRange?.openCycle && (
+                                    <div className="text-right mr-1">
+                                        <div className="text-[9px] font-bold uppercase tracking-wider text-emerald-700">Salary range</div>
+                                        <div className="text-[11px] font-mono font-bold text-emerald-800">
+                                            {salaryRange.openCycle.start} to {salaryRange.openCycle.end}
+                                        </div>
+                                        <div className="text-[9px] text-slate-500">{salaryRange.description}</div>
+                                    </div>
+                                )}
                                 {!defaultEmployeeId && (
                                     <button
                                         type="button"
@@ -245,6 +262,11 @@ export default function RecordAdvanceModal({
                                 required
                                 className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
+                            {salaryRange?.openCycle && date && (date < salaryRange.openCycle.start || date > salaryRange.openCycle.end) && (
+                                <p className="text-[10px] text-amber-700 mt-1">
+                                    This date is outside the salary range {salaryRange.openCycle.start} to {salaryRange.openCycle.end}, so it will count in another month's range.
+                                </p>
+                            )}
                         </div>
 
                         {/* Amount */}

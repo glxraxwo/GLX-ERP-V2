@@ -13,6 +13,9 @@ import LeaveStructure from '../models/LeaveStructure.js';
 import AttendancePolicy from '../models/AttendancePolicy.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import { sendPaymentSheetSms } from '../services/smsService.js';
+import { getEmployeeSalaryCycleInfo } from '../services/salaryCycleService.js';
+import { normalizeCycleStartDay, normalizeCycleEndDay, cycleStartingInMonth, describeCycle } from '../utils/salaryCycle.js';
+import { todayStr as slTodayStr, toDateStr as slDateStr, dateRange as slDateRange } from '../utils/localDate.js';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, payForMinutes } from '../utils/timeFormat.js';
 
 // ============================================================
@@ -1539,12 +1542,44 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
 
     const empIds = employees.map(e => e._id);
 
+    // 1b. Employees with a saved salary date range use their own range instead of the calendar month.
+    //     This month's view opens the range that is still unpaid (next month's range once it is paid),
+    //     exactly like the Manual paysheet; any other month shows the range that starts in that month.
+    const today = slTodayStr();
+    const isCurrentMonthView = today.slice(0, 7) === startStr.slice(0, 7);
+    const empRangeMap = new Map(); // empId -> { start, end, startDay, description }
+    await Promise.all(employees.map(async (emp) => {
+        const sd = normalizeCycleStartDay(emp.salaryCycleStartDay);
+        if (!sd) return;
+        const ed = normalizeCycleEndDay(emp.salaryCycleEndDay);
+        let range;
+        if (isCurrentMonthView) {
+            const info = await getEmployeeSalaryCycleInfo(emp, today);
+            range = info.openCycle;
+        } else {
+            range = cycleStartingInMonth(sd, selYear, selMonth, ed);
+        }
+        if (range) empRangeMap.set(String(emp._id), { ...range, startDay: sd, endDay: ed, description: describeCycle(sd, ed) });
+    }));
+    let queryStartStr = startStr;
+    let queryEndStr = endStr;
+    empRangeMap.forEach(r => {
+        if (r.start < queryStartStr) queryStartStr = r.start;
+        if (r.end > queryEndStr) queryEndStr = r.end;
+    });
+    const qStartObj = new Date(`${queryStartStr}T00:00:00.000Z`);
+    const qEndObj = new Date(`${queryEndStr}T23:59:59.999Z`);
+    qStartObj.setUTCDate(qStartObj.getUTCDate() - 1); // advances saved just before midnight UTC
+    const rangeOf = (emp) => empRangeMap.get(String(emp._id)) || { start: startStr, end: endStr };
+    const dayOfAtt = (att) => att.dateString || slDateStr(att.date);
+    const dayOfAdv = (adv) => slDateStr(adv.date || adv.createdAt);
+
     // 2. Fetch Attendances in date range
     const attendances = await Attendance.find({
         employeeId: { $in: empIds },
         $or: [
-            { dateString: { $gte: startStr, $lte: endStr } },
-            { date: { $gte: startObj, $lte: endObj } }
+            { dateString: { $gte: queryStartStr, $lte: queryEndStr } },
+            { date: { $gte: qStartObj, $lte: qEndObj } }
         ]
     });
 
@@ -1554,8 +1589,8 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
             employeeId: { $in: empIds },
             status: { $ne: 'rejected' },
             $or: [
-                { date: { $gte: startObj, $lte: endObj } },
-                { createdAt: { $gte: startObj, $lte: endObj } }
+                { date: { $gte: qStartObj, $lte: qEndObj } },
+                { createdAt: { $gte: qStartObj, $lte: qEndObj } }
             ]
         }).populate('approvedBy', 'firstName lastName')
           .populate('createdBy', 'firstName lastName')
@@ -1572,6 +1607,9 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
     const attMap = new Map();
     attendances.forEach(att => {
         const idStr = String(att.employeeId);
+        const r = empRangeMap.get(idStr) || { start: startStr, end: endStr };
+        const d = dayOfAtt(att);
+        if (!d || d < r.start || d > r.end) return;
         if (!attMap.has(idStr)) attMap.set(idStr, []);
         attMap.get(idStr).push(att);
     });
@@ -1580,6 +1618,9 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
     const advMap = new Map();
     periodAdvances.forEach(adv => {
         const idStr = String(adv.employeeId);
+        const r = empRangeMap.get(idStr) || { start: startStr, end: endStr };
+        const d = dayOfAdv(adv);
+        if (!d || d < r.start || d > r.end) return;
         if (!advMap.has(idStr)) advMap.set(idStr, []);
         advMap.get(idStr).push(adv);
     });
@@ -1606,6 +1647,9 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
         const empAllAdvs = allAdvMap.get(empIdStr) || [];
 
         const isEmpActive = (emp.status === 'active') && (emp.isActive !== false);
+        const empRange = rangeOf(emp);
+        const empCycle = empRangeMap.get(empIdStr) || null;
+        const empPeriodDays = Math.max(1, slDateRange(empRange.start, empRange.end).length);
 
         // Count worked days and hours
         let daysWorked = 0;
@@ -1636,7 +1680,7 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
         let accruedGross = 0;
         if (isEmpActive) {
             if (isMonthly && monthlySalary > 0) {
-                const dailyRate = monthlySalary / lastDayNum;
+                const dailyRate = monthlySalary / empPeriodDays;
                 accruedGross = Number((dailyRate * daysWorked).toFixed(2));
             } else {
                 if (accruedDaySalaryTotal > 0) {
@@ -1689,10 +1733,17 @@ export const getAdvanceManagementOverview = asyncHandler(async (req, res) => {
             period: {
                 year: selYear,
                 month: selMonth,
-                startDate: startStr,
-                endDate: endStr,
-                lastDayNum
+                startDate: empRange.start,
+                endDate: empRange.end,
+                lastDayNum: empPeriodDays,
+                isSalaryRange: Boolean(empCycle),
             },
+            salaryCycle: empCycle ? {
+                startDay: empCycle.startDay,
+                description: empCycle.description,
+                start: empCycle.start,
+                end: empCycle.end,
+            } : null,
             work: {
                 daysWorked,
                 hoursWorked: minutesToHours(minutesWorked),
