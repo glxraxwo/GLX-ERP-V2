@@ -67,7 +67,7 @@ export const validatePaysheetColumns = () => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Compact top part of the paysheet (logo, title, Name / Salary Per Hour / Dates + Days Worked / Leaves /
+// Compact top part of the paysheet (title (no logo, Dilum 2026-12-19), Name / Salary Per Hour / Dates + Days Worked / Leaves /
 // Total Hours as plain text; Dilum 2026-12-19: no boxes/cards).
 //
 // RULE: Download PDF, Print and Print Preview all take their header sizes from PAYSHEET_HEADER.
@@ -79,9 +79,7 @@ export const PAYSHEET_HEADER = Object.freeze({
     pdf: Object.freeze({
         top: 8,              // page top margin
         letterheadTop: 25,   // space left for a pre-printed letterhead ("no header" mode)
-        logoW: 13,           // Dilum 2026-12-19: logo a bit bigger than the 9mm compact version
-        logoH: 12.83,
-        afterLogo: 3,
+        titleTop: 3.5,       // page top margin -> title baseline (no logo on the paysheet)
         titleSize: 9,        // pt
         afterTitle: 2,
         afterRule: 3,
@@ -96,8 +94,6 @@ export const PAYSHEET_HEADER = Object.freeze({
     }),
     // Print / Print Preview (HTML), px / pt
     html: Object.freeze({
-        logoPx: 32,
-        logoGapPx: 2,
         titlePt: 9,
         titleGapPx: 3,
         metaTopPx: 5,
@@ -111,10 +107,10 @@ export const PAYSHEET_HEADER = Object.freeze({
 export const PAYSHEET_HEADER_MAX_PDF_MM = 54;
 
 // Height (mm) of the PDF top part, from the page top to where the day table starts.
-export const paysheetPdfHeaderHeight = (withLogo = true) => {
+export const paysheetPdfHeaderHeight = (letterhead = false) => {
     const h = PAYSHEET_HEADER.pdf;
-    const head = withLogo ? h.top + h.logoH + h.afterLogo : h.top + h.letterheadTop;
-    return head + h.afterTitle + h.afterRule + h.metaTop + h.metaLine * (h.metaRows - 1) + h.afterMeta;
+    const head = h.top + (letterhead ? h.letterheadTop : h.titleTop) + h.afterTitle;
+    return head + h.afterRule + h.metaTop + h.metaLine * (h.metaRows - 1) + h.afterMeta;
 };
 
 // CSS for the HTML top part. Same class names in the Print iframe and the Print Preview.
@@ -122,7 +118,6 @@ export const paysheetHeaderCss = () => {
     const h = PAYSHEET_HEADER.html;
     return `
         .psh-head { text-align: center !important; margin: 0 !important; }
-        .psh-logo { height: ${h.logoPx}px !important; max-height: ${h.logoPx}px !important; width: auto !important; display: block !important; margin: 0 auto ${h.logoGapPx}px auto !important; object-fit: contain !important; }
         .psh-title { font-size: ${h.titlePt}pt !important; font-weight: 700 !important; letter-spacing: 0.5px !important; text-transform: uppercase !important; line-height: 1.2 !important; margin: 0 0 ${h.titleGapPx}px 0 !important; color: #000 !important; }
         .psh-rule { border: none !important; border-top: 1px solid #000 !important; width: 100% !important; margin: 0 !important; }
         .psh-meta { width: 100% !important; border-collapse: collapse !important; font-size: ${h.metaPt}pt !important; margin: ${h.metaTopPx}px 0 ${h.afterMetaPx}px 0 !important; color: #000 !important; }
@@ -175,4 +170,26 @@ export const paysheetBodyCss = () => {
         .psh-summary td { padding: ${t.summaryPadPx}px 0 !important; font-size: ${t.summaryPt}pt !important; line-height: 1.2 !important; }
         .psh-table-end { margin-bottom: 4px !important; }
     `;
+};
+
+// ---------------------------------------------------------------------------------------------
+// IN / OUT time format on the PDF and Print view only (Dilum 2026-12-19). The on-screen table is not
+// affected. '12h' = 08:10 AM / 06:35 PM (default), '24h' = 08:10:00 / 18:35:00.
+// ---------------------------------------------------------------------------------------------
+export const PAYSHEET_TIME_FORMATS = Object.freeze(['12h', '24h']);
+export const PAYSHEET_TIME_FORMAT_DEFAULT = '12h';
+export const PAYSHEET_TIME_FORMAT_STORAGE_KEY = 'glx_paysheet_time_format';
+
+export const formatPaysheetTime = (val, fmt = PAYSHEET_TIME_FORMAT_DEFAULT) => {
+    const s = String(val ?? '').trim();
+    const parts = s ? s.split(':') : [];
+    const hNum = Math.min(23, Math.max(0, parseInt(parts[0], 10) || 0));
+    const m = String(parseInt(parts[1], 10) || 0).padStart(2, '0');
+    if (fmt === '24h') {
+        const sec = String(parseInt(parts[2], 10) || 0).padStart(2, '0');
+        return `${String(hNum).padStart(2, '0')}:${m}:${sec}`;
+    }
+    const suffix = hNum < 12 ? 'AM' : 'PM';
+    const h12 = hNum % 12 === 0 ? 12 : hNum % 12;
+    return `${String(h12).padStart(2, '0')}:${m} ${suffix}`;
 };

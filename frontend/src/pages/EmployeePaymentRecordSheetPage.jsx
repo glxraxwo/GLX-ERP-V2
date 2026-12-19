@@ -825,7 +825,7 @@ export default function EmployeePaymentRecordSheetPage() {
         <>
             <style>{paysheetHeaderCss() + paysheetBodyCss()}</style>
             <div className="psh-head" style={hideHeaderForLetterhead ? { paddingTop: `${PAYSHEET_HEADER.pdf.letterheadTop}mm` } : undefined}>
-                {!hideHeaderForLetterhead && <img src="/logo-mono-white.png" alt="GLX Logo" className="psh-logo" />}
+                {/* No logo on the paysheet (Dilum 2026-12-19); the title is always shown */}
                 <div className="psh-title">EMPLOYEE PAYMENT SHEET</div>
                 <hr className="psh-rule" />
             </div>
@@ -2207,7 +2207,6 @@ export default function EmployeePaymentRecordSheetPage() {
             <body>
                 <div class="container">
                     <div class="psh-head"${hideHeaderForLetterhead ? ` style="padding-top: ${PAYSHEET_HEADER.pdf.letterheadTop}mm;"` : ''}>
-                        ${!hideHeaderForLetterhead ? '<img src="/logo-mono-white.png" class="psh-logo" alt="GLX Logo" />' : ''}
                         <div class="psh-title">EMPLOYEE PAYMENT SHEET</div>
                         <hr class="psh-rule" />
                     </div>
@@ -2302,20 +2301,14 @@ export default function EmployeePaymentRecordSheetPage() {
             });
 
             const empName = employeeFullName || 'Employee';
-            const logoData = await getLogoDataUrl();
 
             // Compact top part. All sizes come from PAYSHEET_HEADER.pdf (utils/paysheetColumns.js).
             const H = PAYSHEET_HEADER.pdf;
             let currentY = H.top;
 
-            if (!hideHeaderForLetterhead && logoData) {
-                doc.addImage(logoData, 'PNG', 105 - H.logoW / 2, currentY, H.logoW, H.logoH);
-                currentY += H.logoH + H.afterLogo;
-            } else if (hideHeaderForLetterhead) {
-                currentY += H.letterheadTop;
-            } else {
-                currentY += H.afterLogo + 3;
-            }
+            // No logo on the paysheet (Dilum 2026-12-19). The "EMPLOYEE PAYMENT SHEET" title is always printed;
+            // letterhead mode only leaves extra space at the top for the pre-printed letterhead.
+            currentY += hideHeaderForLetterhead ? H.letterheadTop : H.titleTop;
 
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(H.titleSize);
