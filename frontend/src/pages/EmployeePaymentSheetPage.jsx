@@ -268,6 +268,9 @@ export default function EmployeePaymentSheetPage() {
                 theme: 'plain',
                 head: [[t.colDate || 'Date', t.colIn || 'IN', t.colOut || 'OUT', t.colHours || 'HOURS', t.colDaySalary || 'DAY SALARY', t.colAdvance || 'ADVANCE']],
                 body: tableBody,
+                // Long sheets continue on new pages with the column header repeated
+                showHead: 'everyPage',
+                rowPageBreak: 'avoid',
                 styles: {
                     font: 'helvetica',
                     fontSize: 8.5,
@@ -292,7 +295,14 @@ export default function EmployeePaymentSheetPage() {
                 }
             });
 
-            const finalTableY = doc.lastAutoTable.finalY;
+            let finalTableY = doc.lastAutoTable.finalY;
+            // If the totals block does not fit under the table, start it on a new page (never draw past the page edge)
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const summaryBlockHeight = data.otCommission > 0 ? 38 : 33;
+            if (finalTableY + summaryBlockHeight > pageHeight - 10) {
+                doc.addPage();
+                finalTableY = 15;
+            }
             doc.setDrawColor(0, 0, 0);
             doc.setLineWidth(0.25);
             doc.line(15, finalTableY, 195, finalTableY);

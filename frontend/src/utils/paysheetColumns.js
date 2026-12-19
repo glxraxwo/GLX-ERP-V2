@@ -65,3 +65,114 @@ export const validatePaysheetColumns = () => {
     if (Math.abs(pctSum - 100) > 0.01) problems.push(`html widths add up to ${pctSum}%, must be 100%`);
     return problems;
 };
+
+// ---------------------------------------------------------------------------------------------
+// Compact top part of the paysheet (logo, title, Name / Salary Per Hour / Dates + Days Worked / Leaves /
+// Total Hours as plain text; Dilum 2026-12-19: no boxes/cards).
+//
+// RULE: Download PDF, Print and Print Preview all take their header sizes from PAYSHEET_HEADER.
+// Never put header sizes in the page itself. Dilum (2026-12-19) wants this part kept small;
+// `npm run test:paysheet` fails if the PDF header grows past PAYSHEET_HEADER_MAX_PDF_MM.
+// ---------------------------------------------------------------------------------------------
+export const PAYSHEET_HEADER = Object.freeze({
+    // jsPDF, millimetres / points
+    pdf: Object.freeze({
+        top: 8,              // page top margin
+        letterheadTop: 25,   // space left for a pre-printed letterhead ("no header" mode)
+        logoW: 13,           // Dilum 2026-12-19: logo a bit bigger than the 9mm compact version
+        logoH: 12.83,
+        afterLogo: 3,
+        titleSize: 9,        // pt
+        afterTitle: 2,
+        afterRule: 3,
+        metaTop: 3.5,        // rule -> first Name line baseline
+        metaSize: 8,         // pt
+        metaLine: 4,
+        metaRows: 4,         // Name, Salary Per Hour, Date From, Date To (left) / Days Worked, Leaves, Total Hours (right)
+        metaSepX: 28,        // mm from the left edge of the table
+        metaRightX: 110,     // mm from the left edge: right-hand column (Days Worked / Leaves / Total Hours)
+        metaRightSepX: 136,
+        afterMeta: 4.5
+    }),
+    // Print / Print Preview (HTML), px / pt
+    html: Object.freeze({
+        logoPx: 32,
+        logoGapPx: 2,
+        titlePt: 9,
+        titleGapPx: 3,
+        metaTopPx: 5,
+        metaPt: 8,
+        metaPadPx: 1,
+        metaLabelPx: 110,
+        afterMetaPx: 6
+    })
+});
+
+export const PAYSHEET_HEADER_MAX_PDF_MM = 54;
+
+// Height (mm) of the PDF top part, from the page top to where the day table starts.
+export const paysheetPdfHeaderHeight = (withLogo = true) => {
+    const h = PAYSHEET_HEADER.pdf;
+    const head = withLogo ? h.top + h.logoH + h.afterLogo : h.top + h.letterheadTop;
+    return head + h.afterTitle + h.afterRule + h.metaTop + h.metaLine * (h.metaRows - 1) + h.afterMeta;
+};
+
+// CSS for the HTML top part. Same class names in the Print iframe and the Print Preview.
+export const paysheetHeaderCss = () => {
+    const h = PAYSHEET_HEADER.html;
+    return `
+        .psh-head { text-align: center !important; margin: 0 !important; }
+        .psh-logo { height: ${h.logoPx}px !important; max-height: ${h.logoPx}px !important; width: auto !important; display: block !important; margin: 0 auto ${h.logoGapPx}px auto !important; object-fit: contain !important; }
+        .psh-title { font-size: ${h.titlePt}pt !important; font-weight: 700 !important; letter-spacing: 0.5px !important; text-transform: uppercase !important; line-height: 1.2 !important; margin: 0 0 ${h.titleGapPx}px 0 !important; color: #000 !important; }
+        .psh-rule { border: none !important; border-top: 1px solid #000 !important; width: 100% !important; margin: 0 !important; }
+        .psh-meta { width: 100% !important; border-collapse: collapse !important; font-size: ${h.metaPt}pt !important; margin: ${h.metaTopPx}px 0 ${h.afterMetaPx}px 0 !important; color: #000 !important; }
+        .psh-meta td { padding: ${h.metaPadPx}px 0 !important; vertical-align: middle !important; }
+        .psh-meta-label { font-weight: 700 !important; width: ${h.metaLabelPx}px !important; }
+        .psh-meta-sep { font-weight: 700 !important; width: 14px !important; text-align: center !important; }
+        .psh-bold { font-weight: 700 !important; }
+    `;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Day table + totals sizes. Dilum (2026-12-19): fit the sheet on ONE A4 page whenever possible.
+// A full 31-day month with header, cards and totals must fit on one page; only longer sheets
+// spill onto a second page. `npm run test:paysheet` builds a 31-day PDF and fails if it needs 2 pages.
+// ---------------------------------------------------------------------------------------------
+export const PAYSHEET_TABLE = Object.freeze({
+    pdf: Object.freeze({
+        fontSize: 8.5,         // pt, day rows
+        rowPadV: 1.0,          // mm, top/bottom padding of a day row
+        headPadV: 1.3,         // mm, header row
+        summaryTop: 4,         // mm, from the table's bottom line to the first total
+        summaryFont: 8.5,      // pt
+        summaryLine: 4.5,      // mm between totals
+        bottomMargin: 8        // mm kept free at the page bottom
+    }),
+    html: Object.freeze({
+        pageMargin: '8mm 12mm 8mm 12mm',
+        fontPt: 8.5,
+        rowPadPx: 1.5,
+        headPadPx: 3,
+        summaryPt: 8.5,
+        summaryPadPx: 1.5
+    })
+});
+
+// Height (mm) the PDF totals block needs below the table.
+export const paysheetPdfSummaryHeight = (withEpf = false) => {
+    const t = PAYSHEET_TABLE.pdf;
+    return t.summaryTop + t.summaryLine * (withEpf ? 4 : 3) + 2.5;
+};
+
+// CSS for the day table and totals in Print / Print Preview (add class psh-table / psh-summary).
+export const paysheetBodyCss = () => {
+    const t = PAYSHEET_TABLE.html;
+    return `
+        .psh-table { font-size: ${t.fontPt}pt !important; }
+        .psh-table th { padding: ${t.headPadPx}px 6px !important; font-size: ${t.fontPt}pt !important; line-height: 1.2 !important; }
+        .psh-table td { padding: ${t.rowPadPx}px 6px !important; font-size: ${t.fontPt}pt !important; line-height: 1.2 !important; }
+        .psh-summary { font-size: ${t.summaryPt}pt !important; }
+        .psh-summary td { padding: ${t.summaryPadPx}px 0 !important; font-size: ${t.summaryPt}pt !important; line-height: 1.2 !important; }
+        .psh-table-end { margin-bottom: 4px !important; }
+    `;
+};

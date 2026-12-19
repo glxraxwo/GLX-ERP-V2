@@ -20,7 +20,7 @@ import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 import { toDateStr, todayStr, isDateStr, addDays, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
 import { getPayPeriod } from '../utils/payPeriod';
-import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX } from '../utils/paysheetColumns';
+import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX, PAYSHEET_HEADER, paysheetHeaderCss, PAYSHEET_TABLE, paysheetBodyCss, paysheetPdfSummaryHeight } from '../utils/paysheetColumns';
 import { cycleContaining, cycleStartingInMonth, describeCycle, daysFromDateRange, normalizeCycleStartDay } from '../utils/salaryCycle';
 
 // Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time. Strings stay as they are, so a day can never
@@ -820,21 +820,46 @@ export default function EmployeePaymentRecordSheetPage() {
         deduction: formatPrintCurrency(printRowDeduction(r))
     });
 
-    // Three small summary cards at the top of the printed / downloaded paysheet
+    // Days Worked / Leaves / Total Hours, shown as plain text next to Name / Dates on the printed paysheet
     const getPrintStatCards = () => [
         { label: 'Days Worked', value: String(dynamicTotals?.totalDays ?? 0) },
         { label: 'Leaves', value: String(dynamicTotals?.totalLeave ?? 0) },
         { label: 'Total Hours', value: dynamicTotals?.totalHoursText || '0h' }
     ];
-    const renderPrintStatCards = () => (
-        <div className="grid grid-cols-3 gap-3 mb-3">
-            {getPrintStatCards().map(c => (
-                <div key={c.label} className="border border-black rounded-md px-3 py-1.5 text-center">
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-gray-600">{c.label}</div>
-                    <div className="text-sm font-bold text-black">{c.value}</div>
-                </div>
-            ))}
-        </div>
+    // Compact top part (logo, title, Name / Salary Per Hour / Dates + Days Worked / Leaves / Total Hours) for Print Preview and the
+    // print layout. Sizes come from PAYSHEET_HEADER / paysheetHeaderCss() (utils/paysheetColumns.js),
+    // the same ones the Print iframe and the PDF use.
+    const renderPrintHeader = () => (
+        <>
+            <style>{paysheetHeaderCss() + paysheetBodyCss()}</style>
+            <div className="psh-head" style={hideHeaderForLetterhead ? { paddingTop: `${PAYSHEET_HEADER.pdf.letterheadTop}mm` } : undefined}>
+                {!hideHeaderForLetterhead && <img src="/logo-mono-white.png" alt="GLX Logo" className="psh-logo" />}
+                <div className="psh-title">EMPLOYEE PAYMENT SHEET</div>
+                <hr className="psh-rule" />
+            </div>
+            <table className="psh-meta">
+                <tbody>
+                    {[
+                        ['Name', <span className="psh-bold">{employeeFullName}</span>],
+                        ['Salary Per Hour', formatPrintCurrency(effectiveHourlyRate)],
+                        ['Date From', formatPrintDate(startDate)],
+                        ['Date To', formatPrintDate(endDate)]
+                    ].map(([label, value], ri) => {
+                        const st = getPrintStatCards()[ri];
+                        return (
+                            <tr key={label}>
+                                <td className="psh-meta-label">{label}</td>
+                                <td className="psh-meta-sep">:</td>
+                                <td style={{ width: '44%' }}>{value}</td>
+                                <td className="psh-meta-label">{st ? st.label : ''}</td>
+                                <td className="psh-meta-sep">{st ? ':' : ''}</td>
+                                <td>{st ? st.value : ''}</td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </>
     );
 
     // Fetch active employees
@@ -1955,7 +1980,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 <style>
                     @page {
                         size: A4 portrait;
-                        margin: 12mm 15mm 12mm 15mm;
+                        margin: ${PAYSHEET_TABLE.html.pageMargin};
                     }
                     * {
                         box-sizing: border-box;
@@ -1974,56 +1999,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         max-width: 100% !important;
                         margin: 0 auto !important;
                     }
-                    .header-box {
-                        text-align: center !important;
-                        margin-bottom: 8px !important;
-                    }
-                    .logo-img {
-                        height: 48px !important;
-                        max-height: 48px !important;
-                        width: auto !important;
-                        margin: 0 auto 6px auto !important;
-                        display: block !important;
-                        object-fit: contain !important;
-                    }
-                    .sheet-title {
-                        font-size: 11pt !important;
-                        font-weight: 700 !important;
-                        letter-spacing: 0.5px !important;
-                        text-transform: uppercase !important;
-                        margin: 6px 0 6px 0 !important;
-                    }
-                    .divider-line {
-                        border: none !important;
-                        border-top: 1px solid #000000 !important;
-                        width: 100% !important;
-                        margin: 0 0 10px 0 !important;
-                    }
-                    .meta-table {
-                        width: 100% !important;
-                        border-collapse: collapse !important;
-                        font-size: 9pt !important;
-                        margin-bottom: 10px !important;
-                    }
-                    .meta-table td {
-                        padding: 2.5px 0 !important;
-                        vertical-align: middle !important;
-                    }
-                    .meta-label {
-                        font-weight: 700 !important;
-                        width: 130px !important;
-                    }
-                    .meta-sep {
-                        font-weight: 700 !important;
-                        width: 18px !important;
-                        text-align: center !important;
-                    }
-                    .meta-val {
-                        font-weight: 400 !important;
-                    }
-                    .meta-val-bold {
-                        font-weight: 700 !important;
-                    }
+                    ${paysheetHeaderCss()}
                     .data-table {
                         width: 100% !important;
                         border-collapse: collapse !important;
@@ -2039,6 +2015,18 @@ export default function EmployeePaymentRecordSheetPage() {
                     .data-table td {
                         padding: 3px 6px !important;
                         border: none !important;
+                    }
+                    /* Long sheets flow onto extra pages: repeat the header, never split a row, keep the totals together */
+                    .data-table thead {
+                        display: table-header-group !important;
+                    }
+                    .data-table tr {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
+                    }
+                    .summary-block {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
                     }
                     .table-bottom-line {
                         border-top: 1px solid #000000 !important;
@@ -2062,88 +2050,41 @@ export default function EmployeePaymentRecordSheetPage() {
                     .line-double {
                         border-bottom: 3px double #000000 !important;
                     }
-                    .stat-cards {
-                        width: 100% !important;
-                        border-collapse: separate !important;
-                        border-spacing: 8px 0 !important;
-                        margin: 0 -8px 10px -8px !important;
-                        width: calc(100% + 16px) !important;
-                    }
-                    .stat-cards td {
-                        width: 33.33% !important;
-                        border: 1px solid #000000 !important;
-                        border-radius: 5px !important;
-                        padding: 5px 8px !important;
-                        text-align: center !important;
-                    }
-                    .stat-label {
-                        font-size: 7pt !important;
-                        font-weight: 700 !important;
-                        text-transform: uppercase !important;
-                        letter-spacing: 0.5px !important;
-                        color: #4b5563 !important;
-                    }
-                    .stat-value {
-                        font-size: 11pt !important;
-                        font-weight: 700 !important;
-                        margin-top: 1px !important;
-                    }
                     .text-left { text-align: left !important; }
                     .text-center { text-align: center !important; }
                     .text-right { text-align: right !important; }
                     .font-bold { font-weight: 700 !important; }
+                    ${paysheetBodyCss()}
                 </style>
             </head>
             <body>
                 <div class="container">
-                    ${!hideHeaderForLetterhead ? `
-                        <div class="header-box">
-                            <img src="/logo-mono-white.png" class="logo-img" alt="GLX Logo" />
-                            <div class="sheet-title">EMPLOYEE PAYMENT SHEET</div>
-                            <hr class="divider-line" />
-                        </div>
-                    ` : `
-                        <div class="header-box" style="padding-top: 25mm;">
-                            <div class="sheet-title">EMPLOYEE PAYMENT SHEET</div>
-                            <hr class="divider-line" />
-                        </div>
-                    `}
+                    <div class="psh-head"${hideHeaderForLetterhead ? ` style="padding-top: ${PAYSHEET_HEADER.pdf.letterheadTop}mm;"` : ''}>
+                        ${!hideHeaderForLetterhead ? '<img src="/logo-mono-white.png" class="psh-logo" alt="GLX Logo" />' : ''}
+                        <div class="psh-title">EMPLOYEE PAYMENT SHEET</div>
+                        <hr class="psh-rule" />
+                    </div>
 
-                    <table class="stat-cards">
-                        <tr>
-                            ${getPrintStatCards().map(c => `
-                                <td>
-                                    <div class="stat-label">${c.label}</div>
-                                    <div class="stat-value">${c.value}</div>
-                                </td>
-                            `).join('')}
-                        </tr>
+                    <table class="psh-meta">
+                        ${[
+                            ['Name', `<span class="psh-bold">${empName}</span>`],
+                            ['Salary Per Hour', formatPrintCurrency(effectiveHourlyRate)],
+                            ['Date From', formatPrintDate(startDate)],
+                            ['Date To', formatPrintDate(endDate)]
+                        ].map(([label, value], ri) => {
+                            const st = getPrintStatCards()[ri];
+                            return `<tr>
+                                <td class="psh-meta-label">${label}</td>
+                                <td class="psh-meta-sep">:</td>
+                                <td style="width: 44%;">${value}</td>
+                                <td class="psh-meta-label">${st ? st.label : ''}</td>
+                                <td class="psh-meta-sep">${st ? ':' : ''}</td>
+                                <td>${st ? st.value : ''}</td>
+                            </tr>`;
+                        }).join('')}
                     </table>
 
-                    <table class="meta-table">
-                        <tr>
-                            <td class="meta-label">Name</td>
-                            <td class="meta-sep">:</td>
-                            <td class="meta-val meta-val-bold">${empName}</td>
-                            <td colspan="3"></td>
-                        </tr>
-                        <tr>
-                            <td class="meta-label">Salary Per Hour</td>
-                            <td class="meta-sep">:</td>
-                            <td class="meta-val">${formatPrintCurrency(effectiveHourlyRate)}</td>
-                            <td colspan="3"></td>
-                        </tr>
-                        <tr>
-                            <td class="meta-label">Date From</td>
-                            <td class="meta-sep">:</td>
-                            <td class="meta-val" style="width: 160px;">${formatPrintDate(startDate)}</td>
-                            <td class="meta-label" style="width: 80px; text-align: right;">Date To</td>
-                            <td class="meta-sep">:</td>
-                            <td class="meta-val">${formatPrintDate(endDate)}</td>
-                        </tr>
-                    </table>
-
-                    <table class="data-table">
+                    <table class="data-table psh-table">
                         <thead>
                             <tr>
                                 ${PAYSHEET_COLUMNS.map(c => `<th class="${ALIGN_CLASS[c.align]}" style="width: ${c.pct}%;">${c.label}</th>`).join('')}
@@ -2153,9 +2094,10 @@ export default function EmployeePaymentRecordSheetPage() {
                             ${rowsHtml}
                         </tbody>
                     </table>
-                    <div class="table-bottom-line"></div>
+                    <div class="summary-block">
+                    <div class="table-bottom-line psh-table-end"></div>
 
-                    <table class="summary-table">
+                    <table class="summary-table psh-summary">
                         <tr>
                             <td class="font-bold text-left">Total Salary</td>
                             <td class="text-right">${formatPrintCurrency(dynamicTotals.totalSalary)}</td>
@@ -2179,6 +2121,7 @@ export default function EmployeePaymentRecordSheetPage() {
                             <td class="font-bold text-right" style="padding-top: 4px; padding-bottom: 3px;">${formatPrintCurrency(dynamicTotals.netSalary)}</td>
                         </tr>
                     </table>
+                    </div>
                 </div>
             </body>
             </html>
@@ -2214,88 +2157,64 @@ export default function EmployeePaymentRecordSheetPage() {
             const empName = employeeFullName || 'Employee';
             const logoData = await getLogoDataUrl();
 
-            let currentY = 10;
+            // Compact top part. All sizes come from PAYSHEET_HEADER.pdf (utils/paysheetColumns.js).
+            const H = PAYSHEET_HEADER.pdf;
+            let currentY = H.top;
 
-            if (!hideHeaderForLetterhead) {
-                if (logoData) {
-                    // Centered GLX Monochrome Logo (210mm A4 width -> (210 - 22) / 2 = 94mm)
-                    doc.addImage(logoData, 'PNG', 94, currentY, 22, 21.7);
-                    currentY += 21.7 + 6.5; // Clear separation so text never collides with logo
-                } else {
-                    currentY += 10;
-                }
-
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(11);
-                doc.text('EMPLOYEE PAYMENT SHEET', 105, currentY, { align: 'center' });
-                currentY += 3.5;
-
-                // Horizontal divider line
-                doc.setDrawColor(0, 0, 0);
-                doc.setLineWidth(0.25);
-                doc.line(15, currentY, 195, currentY);
-                currentY += 5.5;
+            if (!hideHeaderForLetterhead && logoData) {
+                doc.addImage(logoData, 'PNG', 105 - H.logoW / 2, currentY, H.logoW, H.logoH);
+                currentY += H.logoH + H.afterLogo;
+            } else if (hideHeaderForLetterhead) {
+                currentY += H.letterheadTop;
             } else {
-                currentY += 25;
+                currentY += H.afterLogo + 3;
+            }
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(H.titleSize);
+            doc.setTextColor(0, 0, 0);
+            doc.text('EMPLOYEE PAYMENT SHEET', 105, currentY, { align: 'center' });
+            currentY += H.afterTitle;
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.25);
+            doc.line(PDF_TABLE_LEFT, currentY, PDF_TABLE_LEFT + PDF_TABLE_WIDTH, currentY);
+            currentY += H.afterRule;
+
+            // Name / Salary Per Hour / Date From / Date To on the left, Days Worked / Leaves / Total Hours
+            // on the right, as plain "label : value" text (no boxes).
+            currentY += H.metaTop;
+            const metaLabelX = PDF_TABLE_LEFT;
+            const metaSepX = PDF_TABLE_LEFT + H.metaSepX;
+            const metaValX = metaSepX + 3;
+            const rightLabelX = PDF_TABLE_LEFT + H.metaRightX;
+            const rightSepX = PDF_TABLE_LEFT + H.metaRightSepX;
+            const rightValX = rightSepX + 3;
+            const stats = getPrintStatCards();
+            const metaRows = [
+                ['Name', empName, true],
+                ['Salary Per Hour', formatPrintCurrency(effectiveHourlyRate), false],
+                ['Date From', formatPrintDate(startDate), false],
+                ['Date To', formatPrintDate(endDate), false]
+            ];
+            doc.setFontSize(H.metaSize);
+            doc.setTextColor(0, 0, 0);
+            metaRows.forEach(([label, value, boldValue], ri) => {
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(11);
-                doc.text('EMPLOYEE PAYMENT SHEET', 105, currentY, { align: 'center' });
-                currentY += 3.5;
-                doc.setDrawColor(0, 0, 0);
-                doc.setLineWidth(0.25);
-                doc.line(15, currentY, 195, currentY);
-                currentY += 5.5;
-            }
-
-            // Summary cards: Days Worked, Leaves, Total Hours
-            {
-                const cards = getPrintStatCards();
-                const gap = 6;
-                const cardW = (180 - gap * 2) / 3;
-                const cardH = 13;
-                doc.setDrawColor(0, 0, 0);
-                doc.setLineWidth(0.3);
-                cards.forEach((c, i) => {
-                    const x = 15 + i * (cardW + gap);
-                    doc.roundedRect(x, currentY, cardW, cardH, 1.5, 1.5, 'S');
+                doc.text(label, metaLabelX, currentY);
+                doc.text(':', metaSepX, currentY);
+                doc.setFont('helvetica', boldValue ? 'bold' : 'normal');
+                doc.text(String(value), metaValX, currentY);
+                const st = stats[ri];
+                if (st) {
                     doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(7);
-                    doc.setTextColor(75, 85, 99);
-                    doc.text(c.label.toUpperCase(), x + cardW / 2, currentY + 4.8, { align: 'center' });
-                    doc.setFontSize(11);
-                    doc.setTextColor(0, 0, 0);
-                    doc.text(c.value, x + cardW / 2, currentY + 10.3, { align: 'center' });
-                });
-                currentY += cardH + 6;
-            }
-
-            // Header Metadata Rows
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'bold');
-            doc.text('Name', 15, currentY);
-            doc.text(':', 48, currentY);
-            doc.text(empName, 52, currentY);
-            currentY += 5;
-
-            doc.setFont('helvetica', 'bold');
-            doc.text('Salary Per Hour', 15, currentY);
-            doc.text(':', 48, currentY);
-            doc.setFont('helvetica', 'normal');
-            doc.text(formatPrintCurrency(effectiveHourlyRate), 52, currentY);
-            currentY += 5;
-
-            doc.setFont('helvetica', 'bold');
-            doc.text('Date From', 15, currentY);
-            doc.text(':', 48, currentY);
-            doc.setFont('helvetica', 'normal');
-            doc.text(formatPrintDate(startDate), 52, currentY);
-
-            doc.setFont('helvetica', 'bold');
-            doc.text('Date To', 105, currentY);
-            doc.text(':', 125, currentY);
-            doc.setFont('helvetica', 'normal');
-            doc.text(formatPrintDate(endDate), 129, currentY);
-            currentY += 5.5;
+                    doc.text(st.label, rightLabelX, currentY);
+                    doc.text(':', rightSepX, currentY);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(String(st.value), rightValX, currentY);
+                }
+                if (ri < metaRows.length - 1) currentY += H.metaLine;
+            });
+            currentY += H.afterMeta;
 
             // 6-Column Data Rows
             const tableBody = printableRows.map(r => paysheetRowCells(r));
@@ -2307,10 +2226,14 @@ export default function EmployeePaymentRecordSheetPage() {
                 // Header + column alignment both come from PAYSHEET_COLUMNS (utils/paysheetColumns.js)
                 head: paysheetPdfHead(),
                 body: tableBody,
+                // Long sheets continue on new pages with the column header repeated
+                showHead: 'everyPage',
+                rowPageBreak: 'avoid',
+                // Row / font sizes: PAYSHEET_TABLE.pdf (utils/paysheetColumns.js), sized so 31 days fit one A4 page
                 styles: {
                     font: 'helvetica',
-                    fontSize: 8.5,
-                    cellPadding: { top: 1.5, bottom: 1.5, left: 1, right: 1 },
+                    fontSize: PAYSHEET_TABLE.pdf.fontSize,
+                    cellPadding: { top: PAYSHEET_TABLE.pdf.rowPadV, bottom: PAYSHEET_TABLE.pdf.rowPadV, left: 1, right: 1 },
                     textColor: [0, 0, 0],
                     lineWidth: 0
                 },
@@ -2318,39 +2241,49 @@ export default function EmployeePaymentRecordSheetPage() {
                     fillColor: [255, 255, 255],
                     textColor: [0, 0, 0],
                     fontStyle: 'bold',
+                    cellPadding: { top: PAYSHEET_TABLE.pdf.headPadV, bottom: PAYSHEET_TABLE.pdf.headPadV, left: 1, right: 1 },
                     lineWidth: { top: 0.25, bottom: 0.25 },
                     lineColor: [0, 0, 0]
                 },
                 columnStyles: paysheetPdfColumnStyles()
             });
 
-            const finalTableY = doc.lastAutoTable.finalY;
+            let finalTableY = doc.lastAutoTable.finalY;
+            // Totals block height comes from PAYSHEET_TABLE.pdf. Only if it really doesn't fit under the
+            // table is it moved to a new page (never drawn off the bottom edge).
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const summaryBlockHeight = paysheetPdfSummaryHeight(includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0);
+            if (finalTableY + summaryBlockHeight > pageHeight - PAYSHEET_TABLE.pdf.bottomMargin) {
+                doc.addPage();
+                finalTableY = 15;
+            }
             // Horizontal rule below table
             doc.setDrawColor(0, 0, 0);
             doc.setLineWidth(0.25);
             doc.line(15, finalTableY, 195, finalTableY);
 
             // Right-Aligned Summary Box
-            let sumY = finalTableY + 4.5;
+            const SL = PAYSHEET_TABLE.pdf.summaryLine;
+            let sumY = finalTableY + PAYSHEET_TABLE.pdf.summaryTop;
             // Labels start under the ADVANCE column; amounts end exactly where the table's money columns end.
             const labelX = paysheetPdfColumnX('advance') + 1; // ADVANCE column start (+ cell padding)
             const valX = PDF_TABLE_LEFT + PDF_TABLE_WIDTH - 1; // table right edge (- cell padding)
 
             // Basic Salary / OT-Commission rows removed from the paysheet: only the total is shown.
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(9);
+            doc.setFontSize(PAYSHEET_TABLE.pdf.summaryFont);
             doc.text('Total Salary', labelX, sumY);
             doc.setFont('helvetica', 'normal');
             doc.text(formatPrintCurrency(dynamicTotals.totalSalary), valX, sumY, { align: 'right' });
 
-            sumY += 5;
+            sumY += SL;
             doc.setFont('helvetica', 'bold');
             doc.text('Total Advances', labelX, sumY);
             doc.setFont('helvetica', 'normal');
             doc.text(formatPrintCurrency(dynamicTotals.totalAdvance), valX, sumY, { align: 'right' });
 
             // Deductions are always shown (0.00 when there are none)
-            sumY += 5;
+            sumY += SL;
             doc.setFont('helvetica', 'bold');
             doc.text('Deductions', labelX, sumY);
             doc.setFont('helvetica', 'normal');
@@ -2361,7 +2294,7 @@ export default function EmployeePaymentRecordSheetPage() {
             doc.line(labelX, sumY + 1.2, valX, sumY + 1.2);
 
             if (includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0) {
-                sumY += 5;
+                sumY += SL;
                 doc.setFont('helvetica', 'bold');
                 doc.text(`EPF (${epfEmployeeRate}%)`, labelX, sumY);
                 doc.setFont('helvetica', 'normal');
@@ -2369,7 +2302,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 doc.line(labelX, sumY + 1.2, valX, sumY + 1.2);
             }
 
-            sumY += 5.5;
+            sumY += SL + 0.5;
             doc.setFont('helvetica', 'bold');
             doc.text('Net Salary', labelX, sumY);
             doc.text(formatPrintCurrency(dynamicTotals.netSalary), valX, sumY, { align: 'right' });
@@ -3565,61 +3498,11 @@ export default function EmployeePaymentRecordSheetPage() {
 
             {/* DEDICATED OFFICIAL PRINT CONTAINER (Matching GLX Physical Paysheet - Rendered on physical print & used for iframe print) */}
             <div ref={officialPrintRef} className="hidden print:block bg-white text-black font-sans w-full max-w-[800px] mx-auto p-4 print:p-0">
-                {/* Centered Brand Header */}
-                {!hideHeaderForLetterhead ? (
-                    <div className="text-center mb-3">
-                        <div className="flex justify-center mb-2">
-                            <img
-                                src="/logo-mono-white.png"
-                                alt="GLX Logo"
-                                className="h-12 w-auto object-contain mx-auto"
-                            />
-                        </div>
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-black mt-1.5">
-                            EMPLOYEE PAYMENT SHEET
-                        </h2>
-                        <div className="border-b border-black w-full mt-2.5 mb-3"></div>
-                    </div>
-                ) : (
-                    <div className="text-center mb-3 pt-8">
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-black">
-                            EMPLOYEE PAYMENT SHEET
-                        </h2>
-                        <div className="border-b border-black w-full mt-2.5 mb-3"></div>
-                    </div>
-                )}
-
-                {/* Summary cards: Days Worked, Leaves, Total Hours */}
-                {renderPrintStatCards()}
-
-                {/* Metadata Section */}
-                <table className="w-full text-xs font-sans text-black mb-3 border-collapse">
-                    <tbody>
-                        <tr>
-                            <td className="w-36 font-bold py-0.5">Name</td>
-                            <td className="w-5 font-bold text-center py-0.5">:</td>
-                            <td className="font-bold py-0.5">{employeeFullName}</td>
-                            <td colSpan={3}></td>
-                        </tr>
-                        <tr>
-                            <td className="font-bold py-0.5">Salary Per Hour</td>
-                            <td className="font-bold text-center py-0.5">:</td>
-                            <td className="font-normal py-0.5">{formatPrintCurrency(effectiveHourlyRate)}</td>
-                            <td colSpan={3}></td>
-                        </tr>
-                        <tr>
-                            <td className="font-bold py-0.5">Date From</td>
-                            <td className="font-bold text-center py-0.5">:</td>
-                            <td className="font-normal py-0.5 w-40">{formatPrintDate(startDate)}</td>
-                            <td className="w-20 font-bold text-right py-0.5">Date To</td>
-                            <td className="w-5 font-bold text-center py-0.5">:</td>
-                            <td className="font-normal py-0.5">{formatPrintDate(endDate)}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                {/* Top part: logo, title, cards, Name / Salary Per Hour / Dates (sizes: utils/paysheetColumns.js) */}
+                {renderPrintHeader()}
 
                 {/* 6-Column Data Table */}
-                <table className="w-full text-xs font-sans border-collapse mb-0">
+                <table className="psh-table w-full text-xs font-sans border-collapse mb-0">
                     <thead>
                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
                             {PAYSHEET_COLUMNS.map(c => (
@@ -3640,7 +3523,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 <div className="border-b border-black w-full mb-3"></div>
 
                 {/* Bottom Summary Section */}
-                <table className="w-64 ml-auto text-xs font-sans text-black border-collapse">
+                <table className="psh-summary w-64 ml-auto text-xs font-sans text-black border-collapse">
                     <tbody>
                         <tr>
                             <td className="font-bold py-0.5">Total Salary</td>
@@ -3715,63 +3598,14 @@ export default function EmployeePaymentRecordSheetPage() {
                         </div>
 
                         {/* Modal Scrollable Canvas */}
-                        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-300/60 dark:bg-slate-950 flex justify-center">
-                            <div className="bg-white text-black shadow-2xl border border-slate-300 w-full max-w-[760px] p-8 sm:p-12 min-h-[950px] font-sans">
-                                {/* Centered Brand Header */}
-                                {!hideHeaderForLetterhead ? (
-                                    <div className="text-center mb-3">
-                                        <div className="flex justify-center mb-2">
-                                            <img
-                                                src="/logo-mono-white.png"
-                                                alt="GLX Logo"
-                                                className="h-12 w-auto object-contain mx-auto"
-                                            />
-                                        </div>
-                                        <h2 className="text-xs font-bold uppercase tracking-wider text-black mt-1.5">
-                                            EMPLOYEE PAYMENT SHEET
-                                        </h2>
-                                        <div className="border-b border-black w-full mt-2.5 mb-3"></div>
-                                    </div>
-                                ) : (
-                                    <div className="text-center mb-3 pt-8">
-                                        <h2 className="text-xs font-bold uppercase tracking-wider text-black">
-                                            EMPLOYEE PAYMENT SHEET
-                                        </h2>
-                                        <div className="border-b border-black w-full mt-2.5 mb-3"></div>
-                                    </div>
-                                )}
-
-                                {/* Summary cards: Days Worked, Leaves, Total Hours */}
-                                {renderPrintStatCards()}
-
-                                {/* Metadata Section */}
-                                <table className="w-full text-xs font-sans text-black mb-3 border-collapse">
-                                    <tbody>
-                                        <tr>
-                                            <td className="w-36 font-bold py-0.5">Name</td>
-                                            <td className="w-5 font-bold text-center py-0.5">:</td>
-                                            <td className="font-bold py-0.5">{employeeFullName}</td>
-                                            <td colSpan={3}></td>
-                                        </tr>
-                                        <tr>
-                                            <td className="font-bold py-0.5">Salary Per Hour</td>
-                                            <td className="font-bold text-center py-0.5">:</td>
-                                            <td className="font-normal py-0.5">{formatPrintCurrency(effectiveHourlyRate)}</td>
-                                            <td colSpan={3}></td>
-                                        </tr>
-                                        <tr>
-                                            <td className="font-bold py-0.5">Date From</td>
-                                            <td className="font-bold text-center py-0.5">:</td>
-                                            <td className="font-normal py-0.5 w-40">{formatPrintDate(startDate)}</td>
-                                            <td className="w-20 font-bold text-right py-0.5">Date To</td>
-                                            <td className="w-5 font-bold text-center py-0.5">:</td>
-                                            <td className="font-normal py-0.5">{formatPrintDate(endDate)}</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                        {/* min-h-0 lets this flex child shrink and scroll; without it long sheets overflow the modal and the bottom is cut off */}
+                        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-8 bg-slate-300/60 dark:bg-slate-950 flex justify-center items-start">
+                            <div className="bg-white text-black shadow-2xl border border-slate-300 w-full max-w-[760px] p-8 sm:p-12 min-h-[950px] h-auto shrink-0 font-sans">
+                                {/* Top part: logo, title, cards, Name / Salary Per Hour / Dates (sizes: utils/paysheetColumns.js) */}
+                                {renderPrintHeader()}
 
                                 {/* Table */}
-                                <table className="w-full text-xs font-sans border-collapse mb-0">
+                                <table className="psh-table w-full text-xs font-sans border-collapse mb-0">
                                     <thead>
                                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
                                             {PAYSHEET_COLUMNS.map(c => (
@@ -3792,7 +3626,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <div className="border-b border-black w-full mb-3"></div>
 
                                 {/* Summary Totals */}
-                                <table className="w-64 ml-auto text-xs font-sans text-black border-collapse">
+                                <table className="psh-summary w-64 ml-auto text-xs font-sans text-black border-collapse">
                                     <tbody>
                                         <tr>
                                             <td className="font-bold py-0.5">Total Salary</td>

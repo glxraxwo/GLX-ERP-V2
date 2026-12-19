@@ -7,7 +7,9 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
     PAYSHEET_COLUMNS, validatePaysheetColumns, paysheetPdfHead, paysheetPdfColumnStyles,
-    paysheetCellsInOrder, PDF_TABLE_LEFT, PDF_TABLE_WIDTH
+    paysheetCellsInOrder, PDF_TABLE_LEFT, PDF_TABLE_WIDTH,
+    PAYSHEET_HEADER, PAYSHEET_HEADER_MAX_PDF_MM, paysheetPdfHeaderHeight, paysheetHeaderCss,
+    PAYSHEET_TABLE, paysheetPdfSummaryHeight, paysheetBodyCss
 } from '../../src/utils/paysheetColumns.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -51,9 +53,65 @@ check(printHeaders.length === 0, `hard-coded paysheet headers found (use PAYSHEE
 const mapCount = (src.match(/PAYSHEET_COLUMNS\.map\(/g) || []).length;
 check(mapCount >= 4, `expected PDF/Print/Preview/print-layout to map PAYSHEET_COLUMNS (found ${mapCount} uses)`);
 
+// 4. Compact top part (logo, title, cards, Name / Dates) stays small and comes from PAYSHEET_HEADER
+const headerH = paysheetPdfHeaderHeight(true);
+check(headerH <= PAYSHEET_HEADER_MAX_PDF_MM, `PDF top part is ${headerH}mm, must be <= ${PAYSHEET_HEADER_MAX_PDF_MM}mm (keep the header compact)`);
+check(PAYSHEET_HEADER.pdf.logoW <= 14, `PDF logo is ${PAYSHEET_HEADER.pdf.logoW}mm wide, keep it <= 14mm`);
+check(PAYSHEET_HEADER.html.logoPx <= 34, `Print logo is ${PAYSHEET_HEADER.html.logoPx}px, keep it <= 34px`);
+check(PAYSHEET_HEADER.pdf.titleSize <= 10 && PAYSHEET_HEADER.html.titlePt <= 10, 'title font must stay <= 10pt');
+check(PAYSHEET_HEADER.pdf.metaSize <= 9 && PAYSHEET_HEADER.html.metaPt <= 9, 'Name / Date block font must stay <= 9pt');
+check(!/undefined|NaN/.test(paysheetHeaderCss()), 'paysheetHeaderCss() has a missing size');
+check(src.includes('const H = PAYSHEET_HEADER.pdf;'), 'PDF top part must use PAYSHEET_HEADER.pdf');
+check(!/addImage\(logoData,\s*'PNG',\s*[\d.]+\s*,\s*currentY,\s*[\d.]+/.test(src), 'PDF logo size is hard-coded (use PAYSHEET_HEADER.pdf.logoW / logoH)');
+const cssUses = (src.match(/paysheetHeaderCss\(\)/g) || []).length;
+check(cssUses >= 2, `Print and Print Preview must both use paysheetHeaderCss() (found ${cssUses})`);
+const headerUses = (src.match(/\{renderPrintHeader\(\)\}/g) || []).length;
+check(headerUses === 2, `Print Preview and print layout must both use renderPrintHeader() (found ${headerUses})`);
+check(!src.includes('roundedRect') && !src.includes('psh-card'), 'Days Worked / Leaves / Total Hours must be plain text, no boxes/cards (Dilum 2026-12-19)');
+for (const old of ['class="logo-img"', 'class="sheet-title"', 'class="meta-table"', 'class="stat-cards"']) {
+    check(!src.includes(old), `old hard-sized header markup still in the page: ${old}`);
+}
+
+// 5. One page: a full 31-day month + header + cards + totals (with EPF) must fit on ONE A4 page
+{
+    const t = PAYSHEET_TABLE.pdf;
+    const month = new jsPDF({ unit: 'mm', format: 'a4' });
+    const rows = Array.from({ length: 31 }, (_, i) => paysheetCellsInOrder({
+        date: `12/${i + 1}/2026`, in: '08:10:00', out: '18:35:00', hours: '10:25:00',
+        daySalary: '3,125.00', advance: '5,000.00', deduction: '-1,200.00'
+    }));
+    autoTable(month, {
+        startY: paysheetPdfHeaderHeight(true),
+        margin: { left: PDF_TABLE_LEFT, right: 210 - PDF_TABLE_LEFT - PDF_TABLE_WIDTH },
+        theme: 'plain',
+        head: paysheetPdfHead(),
+        body: rows,
+        showHead: 'everyPage',
+        rowPageBreak: 'avoid',
+        styles: { font: 'helvetica', fontSize: t.fontSize, cellPadding: { top: t.rowPadV, bottom: t.rowPadV, left: 1, right: 1 }, lineWidth: 0 },
+        headStyles: { fontStyle: 'bold', cellPadding: { top: t.headPadV, bottom: t.headPadV, left: 1, right: 1 } },
+        columnStyles: paysheetPdfColumnStyles()
+    });
+    const end = month.lastAutoTable.finalY + paysheetPdfSummaryHeight(true);
+    const limit = month.internal.pageSize.getHeight() - t.bottomMargin;
+    check(month.getNumberOfPages() === 1, `31-day paysheet table needs ${month.getNumberOfPages()} PDF pages, must be 1`);
+    check(end <= limit, `31-day paysheet ends at ${end.toFixed(1)}mm (totals included), must be <= ${limit}mm to stay on one page`);
+    check(t.fontSize >= 7.5, 'day-row font below 7.5pt is too small to read');
+    // the page must really use these sizes
+    for (const needle of ['fontSize: PAYSHEET_TABLE.pdf.fontSize', 'PAYSHEET_TABLE.pdf.rowPadV', 'PAYSHEET_TABLE.pdf.headPadV',
+        'paysheetPdfSummaryHeight(', 'PAYSHEET_TABLE.pdf.summaryFont', 'PAYSHEET_TABLE.html.pageMargin', '${paysheetBodyCss()}', 'paysheetHeaderCss() + paysheetBodyCss()']) {
+        check(src.includes(needle), `page must use ${needle}`);
+    }
+    check((src.match(/className="psh-table /g) || []).length === 2, 'Print Preview + print layout day tables must have class psh-table');
+    check((src.match(/className="psh-summary /g) || []).length === 2, 'Print Preview + print layout totals must have class psh-summary');
+    check(src.includes('class="data-table psh-table"') && src.includes('class="summary-table psh-summary"'), 'Print table/totals must have psh-table / psh-summary');
+    check(!/undefined|NaN/.test(paysheetBodyCss()), 'paysheetBodyCss() has a missing size');
+    globalThis.__monthEnd = end;
+}
+
 if (failures.length) {
     console.error(`Paysheet column check FAILED (${failures.length}):`);
     failures.forEach(f => console.error('  - ' + f));
     process.exit(1);
 }
-console.log(`Paysheet column check passed: ${PAYSHEET_COLUMNS.length} columns, headers match values in PDF, Print and Print Preview.`);
+console.log(`Paysheet column check passed: ${PAYSHEET_COLUMNS.length} columns, headers match values, compact header ${paysheetPdfHeaderHeight(true)}mm (max ${PAYSHEET_HEADER_MAX_PDF_MM}mm), 31-day month fits one page (ends at ${globalThis.__monthEnd.toFixed(1)}mm of 297mm).`);
