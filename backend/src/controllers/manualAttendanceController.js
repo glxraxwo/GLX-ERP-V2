@@ -15,6 +15,18 @@ import { toDateStr, todayStr, addDays, dayNameOf, dayStartUtc, dayEndUtc } from 
 // server runs in. A 'YYYY-MM-DD' string is returned as it is. See utils/localDate.js.
 const formatDateStr = (d) => toDateStr(d);
 
+// Default shift working time for every employee (v87). An employee only gets another time when it
+// was saved for them on the Manual paysheet (Employee.workingTimeCustom = true).
+export const DEFAULT_WORK_ON_TIME = '08:00';
+export const DEFAULT_WORK_OFF_TIME = '18:00';
+const isValidHHMM = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+export const getEmployeeWorkingTime = (employee) => {
+    if (employee?.workingTimeCustom && isValidHHMM(employee.defaultOnTime) && isValidHHMM(employee.defaultOffTime)) {
+        return { onTime: employee.defaultOnTime, offTime: employee.defaultOffTime, isCustom: true };
+    }
+    return { onTime: DEFAULT_WORK_ON_TIME, offTime: DEFAULT_WORK_OFF_TIME, isCustom: false };
+};
+
 // Helper: Calculate working hours with overnight shift support
 export const calculateWorkingHours = (inTimeStr, outTimeStr, unpaidBreakMinutes = 0) => {
     if (!inTimeStr || !outTimeStr) return 0;
@@ -489,8 +501,9 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     let totalAdvance = 0;
     let totalDeduction = 0;
 
-    const defaultShiftOn = employee.defaultOnTime || settings?.defaultOnTime || '08:00';
-    const defaultShiftOff = employee.defaultOffTime || settings?.defaultOffTime || '18:00';
+    const employeeWorkTime = getEmployeeWorkingTime(employee);
+    const defaultShiftOn = employeeWorkTime.onTime;
+    const defaultShiftOff = employeeWorkTime.offTime;
 
     while (curr && curr <= endStr) {
         const dateStr = curr;
@@ -704,8 +717,9 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         },
         startDate: startStr,
         endDate: endStr,
-        defaultOnTime: employee.defaultOnTime || settings?.defaultOnTime || '08:00',
-        defaultOffTime: employee.defaultOffTime || settings?.defaultOffTime || '18:00',
+        defaultOnTime: defaultShiftOn,
+        defaultOffTime: defaultShiftOff,
+        workingTimeCustom: employeeWorkTime.isCustom,
         totals: {
             totalLeave,
             totalDays,
@@ -776,19 +790,20 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
     if (inputRate !== undefined && !isNaN(inputRate) && Number(inputRate) > 0) {
         employee.hourlyRate = Number(inputRate);
     }
-    if (onTime) {
-        employee.defaultOnTime = onTime;
-    }
-    if (offTime) {
-        employee.defaultOffTime = offTime;
+    // Shift working time belongs to THIS employee only (v87): saved for them when it differs from
+    // what they have now, never copied into the system defaults for other employees.
+    if (isValidHHMM(onTime) && isValidHHMM(offTime)) {
+        const current = getEmployeeWorkingTime(employee);
+        if (current.onTime !== onTime || current.offTime !== offTime) {
+            employee.defaultOnTime = onTime;
+            employee.defaultOffTime = offTime;
+            employee.workingTimeCustom = !(onTime === DEFAULT_WORK_ON_TIME && offTime === DEFAULT_WORK_OFF_TIME);
+        }
     }
     await employee.save();
 
-    // Also persist as system defaults so they auto-apply to subsequent employees and sheets
     let settings = await Settings.findOne();
     if (!settings) settings = await Settings.create({});
-    if (onTime) settings.defaultOnTime = onTime;
-    if (offTime) settings.defaultOffTime = offTime;
     if (inputRate && Number(inputRate) > 0) settings.defaultHourlyRate = Number(inputRate);
     await settings.save();
 
@@ -2042,12 +2057,12 @@ export const getEmployeeSalaryCycle = asyncHandler(async (req, res) => {
         res.status(400);
         throw new Error('Employee ID is required');
     }
-    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay firstName lastName fullName');
+    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay firstName lastName fullName dateOfJoining');
     if (!employee) {
         res.status(404);
         throw new Error('Employee not found');
     }
-    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee) });
+    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee, undefined, { reachBack: true }) });
 });
 
 /**
@@ -2073,7 +2088,7 @@ export const saveEmployeeSalaryCycle = asyncHandler(async (req, res) => {
         throw new Error('Salary end day must be a day of the month from 1 to 31');
     }
     if (!startDay || isDefaultEndDay(startDay, endDay)) endDay = null; // "day before next start" is the default
-    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay employeeCode firstName lastName fullName');
+    const employee = await Employee.findById(employeeId).select('salaryCycleStartDay salaryCycleEndDay employeeCode firstName lastName fullName dateOfJoining');
     if (!employee) {
         res.status(404);
         throw new Error('Employee not found');
@@ -2093,5 +2108,52 @@ export const saveEmployeeSalaryCycle = asyncHandler(async (req, res) => {
             req,
         });
     } catch { /* audit log must never block the save */ }
-    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee) });
+    res.json({ success: true, data: await getEmployeeSalaryCycleInfo(employee, undefined, { reachBack: true }) });
+});
+
+/**
+ * @desc    Save an employee's own shift working time (IN/OUT) used every time their Manual paysheet opens (v87).
+ * @route   PUT /api/hr/manual-attendance/working-time   body { employeeId, onTime, offTime } or { employeeId, reset: true }
+ *          reset (or 08:00 - 18:00) = back to the default working time.
+ */
+export const saveEmployeeWorkingTime = asyncHandler(async (req, res) => {
+    const { employeeId, onTime, offTime, reset } = req.body || {};
+    if (!employeeId || !mongoose.Types.ObjectId.isValid(employeeId)) {
+        res.status(400);
+        throw new Error('Employee ID is required');
+    }
+    if (!reset && (!isValidHHMM(onTime) || !isValidHHMM(offTime))) {
+        res.status(400);
+        throw new Error('IN and OUT time must be like 08:00 and 18:00');
+    }
+    if (!reset && onTime === offTime) {
+        res.status(400);
+        throw new Error('IN and OUT time cannot be the same');
+    }
+    const employee = await Employee.findById(employeeId).select('defaultOnTime defaultOffTime workingTimeCustom employeeCode firstName lastName fullName');
+    if (!employee) {
+        res.status(404);
+        throw new Error('Employee not found');
+    }
+    const before = getEmployeeWorkingTime(employee);
+    const isDefault = reset || (onTime === DEFAULT_WORK_ON_TIME && offTime === DEFAULT_WORK_OFF_TIME);
+    const set = isDefault
+        ? { defaultOnTime: DEFAULT_WORK_ON_TIME, defaultOffTime: DEFAULT_WORK_OFF_TIME, workingTimeCustom: false }
+        : { defaultOnTime: onTime, defaultOffTime: offTime, workingTimeCustom: true };
+    // updateOne so no other employee field is re-validated or changed
+    await Employee.updateOne({ _id: employee._id }, { $set: set });
+    const after = getEmployeeWorkingTime(set);
+    if (before.onTime !== after.onTime || before.offTime !== after.offTime || before.isCustom !== after.isCustom) {
+        try {
+            await createAuditLog({
+                action: 'UPDATE',
+                module: 'Employee',
+                documentId: employee._id,
+                documentCode: employee.employeeCode,
+                description: `Working time for ${employee.fullName || `${employee.firstName || ''} ${employee.lastName || ''}`.trim()}: ${before.onTime}-${before.offTime} -> ${after.onTime}-${after.offTime}${after.isCustom ? '' : ' (default)'}`,
+                req,
+            });
+        } catch { /* audit log must never block the save */ }
+    }
+    res.json({ success: true, data: after });
 });

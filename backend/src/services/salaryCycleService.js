@@ -31,17 +31,45 @@ export const hasUnpaidWorkBetween = async (employeeId, from, to) => {
     return advances.some(a => { const d = toDateStr(a.date); return d >= from && d <= to; });
 };
 
+/** Oldest unpaid day ('YYYY-MM-DD') after the last paid day that has work / a deduction / an advance. */
+export const getEarliestUnpaidDay = async (employeeId, afterDay = null) => {
+    const att = await Attendance.findOne({
+        employeeId,
+        isSettled: { $ne: true },
+        ...(afterDay ? { dateString: { $gt: afterDay } } : {}),
+        $or: [{ isTicked: true }, { dailyDeduction: { $ne: 0 } }],
+    }).sort({ dateString: 1 }).select('dateString').lean();
+    const adv = await SalaryAdvance.findOne({
+        employeeId,
+        status: { $ne: 'rejected' },
+        isDeducted: { $ne: true },
+        ...(afterDay ? { date: { $gte: dayStartUtc(afterDay) } } : {}),
+    }).sort({ date: 1 }).select('date').lean();
+    let advDay = adv?.date ? toDateStr(adv.date) : null;
+    if (advDay && afterDay && advDay <= afterDay) advDay = null;
+    const days = [att?.dateString, advDay].filter(Boolean).sort();
+    return days[0] || null;
+};
+
 /**
  * The employee's saved range and the range to open now.
  * Returns { startDay: null } when the employee has no saved range.
+ * options.reachBack (Manual paysheet, v87): may open an older unpaid range too (the oldest unpaid day,
+ * or the joining date of a new employee who was never paid), not only the previous / current range.
  */
-export const getEmployeeSalaryCycleInfo = async (employee, today = todayStr()) => {
+export const getEmployeeSalaryCycleInfo = async (employee, today = todayStr(), options = {}) => {
     const startDay = normalizeCycleStartDay(employee?.salaryCycleStartDay);
     if (!startDay) return { startDay: null, endDay: null };
     const endDay = normalizeCycleEndDay(employee?.salaryCycleEndDay);
     const lastPaidDay = await getLastPaidDay(employee);
+    const reach = options.reachBack
+        ? {
+            earliestUnpaid: await getEarliestUnpaidDay(employee._id, lastPaidDay),
+            joinedOn: employee?.dateOfJoining ? toDateStr(employee.dateOfJoining) : null,
+        }
+        : {};
     const open = await findOpenCycle(startDay, today, lastPaidDay,
-        (from, to) => hasUnpaidWorkBetween(employee._id, from, to), endDay);
+        (from, to) => hasUnpaidWorkBetween(employee._id, from, to), endDay, reach);
     return {
         startDay,
         endDay,

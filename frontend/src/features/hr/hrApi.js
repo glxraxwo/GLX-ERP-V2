@@ -111,6 +111,8 @@ export const manualAttendanceApi = {
     deleteSalaryPayment: async (id, reason = '') => (await api.delete(`/hr/manual-attendance/salary-payment/${id}`, { params: { anyPayment: 'true', reason } })).data,
     // Saved salary date range per employee (start day of month). data.openCycle = range to open now.
     getSalaryCycle: async (employeeId) => (await api.get('/hr/manual-attendance/salary-cycle', { params: { employeeId } })).data,
+    saveWorkingTime: async (employeeId, onTime, offTime) => (await api.put('/hr/manual-attendance/working-time', { employeeId, onTime, offTime })).data,
+    resetWorkingTime: async (employeeId) => (await api.put('/hr/manual-attendance/working-time', { employeeId, reset: true })).data,
     saveSalaryCycle: async (employeeId, startDay, endDay = null) => (await api.put('/hr/manual-attendance/salary-cycle', { employeeId, startDay, endDay })).data,
     // Unsaved typed paysheet days kept in the database (v79). days = [{ date, local, base }]; [] clears.
     getSheetDraft: async (params) => (await api.get('/hr/manual-attendance/sheet-draft', { params })).data,

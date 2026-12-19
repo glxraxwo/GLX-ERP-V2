@@ -115,18 +115,36 @@ export const daysFromDateRange = (fromStr, toStr) => {
 /**
  * Which cycle the paysheet / advance screen should open for an employee.
  *  - Starts from the cycle after the last PAID day (or the previous cycle when nothing was paid),
- *    but never further back than the cycle before today's cycle.
- *  - A cycle that has already ended and has nothing left to pay counts as paid: the next one opens.
+ *    but never further back than the cycle before today's cycle...
+ *  - ...unless older UNPAID days exist (options.earliestUnpaid, after the last paid day): then it opens
+ *    the cycle of the oldest unpaid day, so an older month typed in by hand can still be paid (v87).
+ *  - A new employee who was never paid opens on the cycle of their joining date (options.joinedOn,
+ *    at most ~13 months back), so their earlier months can be entered and paid (v87).
+ *  - A cycle that has already ended and has nothing left to pay counts as paid: the next one opens
+ *    (for a never-paid employee with a joining date, empty cycles from the joining date are kept).
  *  - So once a cycle's salary is paid, the employee opens on the next month's range automatically.
  */
-export const findOpenCycle = async (startDay, today, lastPaidEnd, hasUnpaidWork, endDay = null) => {
+export const findOpenCycle = async (startDay, today, lastPaidEnd, hasUnpaidWork, endDay = null, options = {}) => {
     const sd = normalizeCycleStartDay(startDay);
     if (!sd) return null;
     const todayCycle = cycleContaining(sd, today, endDay);
-    const floor = previousCycle(sd, todayCycle, endDay);
+    let floor = previousCycle(sd, todayCycle, endDay);
+    const oldestAllowed = addDays(today, -400); // never reach back more than ~13 months
+    const { earliestUnpaid = null, joinedOn = null } = options || {};
+    if (earliestUnpaid && earliestUnpaid >= oldestAllowed && (!lastPaidEnd || earliestUnpaid > lastPaidEnd)) {
+        const c = cycleContaining(sd, earliestUnpaid, endDay);
+        if (c.start < floor.start) floor = c;
+    }
+    let keepFrom = null; // cycles starting from here are not skipped for being empty
+    if (!lastPaidEnd && joinedOn && joinedOn >= oldestAllowed && joinedOn <= today) {
+        const c = cycleContaining(sd, joinedOn, endDay);
+        keepFrom = c.start;
+        if (c.start < floor.start) floor = c;
+    }
     let cand = lastPaidEnd ? cycleContaining(sd, addDays(lastPaidEnd, 1), endDay) : floor;
     if (cand.start < floor.start) cand = floor;
-    for (let guard = 0; guard < 3 && cand.end < today; guard++) {
+    for (let guard = 0; guard < 40 && cand.end < today; guard++) {
+        if (keepFrom && cand.start >= keepFrom) break;
         const from = lastPaidEnd && lastPaidEnd >= cand.start ? addDays(lastPaidEnd, 1) : cand.start;
         const unpaid = from <= cand.end ? await hasUnpaidWork(from, cand.end) : false;
         if (unpaid) break;

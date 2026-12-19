@@ -682,6 +682,13 @@ export default function EmployeePaymentRecordSheetPage() {
     const [isSavingCycle, setIsSavingCycle] = useState(false);
     const [onTime, setOnTime] = useState('08:00');
     const [offTime, setOffTime] = useState('18:00');
+    // --- Each employee's own shift working time (v87) ---
+    // Default for everyone is 08:00 - 18:00. Changing Shift Working Hours saves that time for the
+    // selected employee in the database, and it is used every time their sheet opens.
+    const [workingTimeCustom, setWorkingTimeCustom] = useState(false);
+    const [isSavingWorkTime, setIsSavingWorkTime] = useState(false);
+    const savedWorkTimeRef = useRef({ employeeId: '', onTime: '', offTime: '' }); // what the server has
+    const workTimeSaveTimerRef = useRef(null);
     const [customHourlyRate, setCustomHourlyRate] = useState(null);
     const [customTotalAdvance, setCustomTotalAdvance] = useState(null);
     const [rows, setRows] = useState([]);
@@ -931,6 +938,34 @@ export default function EmployeePaymentRecordSheetPage() {
         return c ? c.end : '';
     };
 
+    // --- Month picker for employees with a saved salary range (v89, Dilum) ---
+    // Picking a month opens THAT month's saved range (e.g. 6th - 5th of next month) in DATE FROM / TO.
+    // Like the Pay Period FROM / TO, this is only a view filter: it never changes the saved range.
+    const savedCycleEndDay = salaryCycle?.endDay ?? null;
+    const rangeMonthValue = useMemo(() => {
+        if (!savedCycleDay || !isDateStr(startDate)) return '';
+        const c = cycleStartingInMonth(savedCycleDay, Number(startDate.slice(0, 4)), Number(startDate.slice(5, 7)), savedCycleEndDay);
+        return c && c.start === startDate && c.end === endDate ? startDate.slice(0, 7) : '';
+    }, [savedCycleDay, savedCycleEndDay, startDate, endDate]);
+    const openRangeMonth = (ym) => {
+        if (!savedCycleDay || !/^\d{4}-\d{2}$/.test(ym || '')) return;
+        const c = cycleStartingInMonth(savedCycleDay, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), savedCycleEndDay);
+        if (!c) return;
+        autoRangeRef.current = false; // picked by hand: kept when coming back
+        setStartDate(c.start);
+        setEndDate(c.end);
+        setSearchParams({ employeeId: selectedEmployeeId, startDate: c.start, endDate: c.end });
+        toast.success(`Showing ${c.start} to ${c.end}`, { id: 'salary-range-month' });
+    };
+    const shiftRangeMonth = (delta) => {
+        const base = rangeMonthValue || (isDateStr(startDate) ? startDate.slice(0, 7) : todayStr().slice(0, 7));
+        let y = Number(base.slice(0, 4));
+        let m = Number(base.slice(5, 7)) + delta;
+        if (m < 1) { m = 12; y -= 1; }
+        if (m > 12) { m = 1; y += 1; }
+        openRangeMonth(`${y}-${String(m).padStart(2, '0')}`);
+    };
+
     const openCycleModal = () => {
         if (!selectedEmployeeId) {
             toast.error('Select an employee first');
@@ -966,7 +1001,15 @@ export default function EmployeePaymentRecordSheetPage() {
             queryClient.invalidateQueries({ queryKey: ['advance-management-overview'] });
             setIsCycleModalOpen(false);
             const info = res?.data;
-            if (info?.openCycle) {
+            if (info?.openCycle && !remove && isDateStr(cycleFrom) && isDateStr(cycleTo) && cycleFrom < info.openCycle.start) {
+                // An older month was picked in the window (e.g. a new employee's past months, v87):
+                // show exactly those dates so that month can be filled and paid. Kept as picked by hand.
+                autoRangeRef.current = false;
+                setStartDate(cycleFrom);
+                setEndDate(cycleTo);
+                setSearchParams({ employeeId: selectedEmployeeId, startDate: cycleFrom, endDate: cycleTo });
+                toast.success(`Salary date range saved (${info.description}). Showing ${cycleFrom} to ${cycleTo}`);
+            } else if (info?.openCycle) {
                 const { start, end } = info.openCycle;
                 autoRangeRef.current = true;
                 setStartDate(start);
@@ -1114,6 +1157,12 @@ export default function EmployeePaymentRecordSheetPage() {
             }
             if (sheetData.defaultOnTime) setOnTime(sheetData.defaultOnTime);
             if (sheetData.defaultOffTime) setOffTime(sheetData.defaultOffTime);
+            savedWorkTimeRef.current = {
+                employeeId: String(selectedEmployeeId || ''),
+                onTime: sheetData.defaultOnTime || '08:00',
+                offTime: sheetData.defaultOffTime || '18:00'
+            };
+            setWorkingTimeCustom(Boolean(sheetData.workingTimeCustom));
             if (sheetData.employee?.hourlyRate !== undefined && customHourlyRate === null) {
                 setCustomHourlyRate(sheetData.employee.hourlyRate);
             }
@@ -1771,12 +1820,72 @@ export default function EmployeePaymentRecordSheetPage() {
         setCustomTotalAdvance(num);
     };
 
+    // Save the shift working time for this employee in the database (v87).
+    // Waits a moment so typing 08:30 saves once; nothing is sent when the time did not change.
+    const patchCachedSheetsWorkTime = (employeeId, on, off, isCustom) => {
+        // Other date ranges of this employee already in memory get the new time too (no refetch, so
+        // days typed on the sheet on screen are never reloaded).
+        queryClient.getQueriesData({ queryKey: ['employee-payment-sheet', employeeId] }).forEach(([key, data]) => {
+            if (!data || (key[2] === startDate && key[3] === endDate)) return;
+            queryClient.setQueryData(key, { ...data, defaultOnTime: on, defaultOffTime: off, workingTimeCustom: isCustom });
+        });
+    };
+    const scheduleWorkTimeSave = (on, off) => {
+        const employeeId = selectedEmployeeId;
+        if (!employeeId || !isEmployeeActive) return;
+        const saved = savedWorkTimeRef.current;
+        if (saved.employeeId !== String(employeeId)) return; // sheet of this employee not loaded yet
+        clearTimeout(workTimeSaveTimerRef.current);
+        if (saved.onTime === on && saved.offTime === off) return;
+        if (on === off) return; // IN and OUT the same: not a working time
+        workTimeSaveTimerRef.current = setTimeout(async () => {
+            setIsSavingWorkTime(true);
+            try {
+                const res = await manualAttendanceApi.saveWorkingTime(employeeId, on, off);
+                const data = res?.data || { onTime: on, offTime: off, isCustom: true };
+                if (savedWorkTimeRef.current.employeeId === String(employeeId)) {
+                    savedWorkTimeRef.current = { employeeId: String(employeeId), onTime: data.onTime, offTime: data.offTime };
+                    setWorkingTimeCustom(Boolean(data.isCustom));
+                }
+                patchCachedSheetsWorkTime(employeeId, data.onTime, data.offTime, Boolean(data.isCustom));
+                toast.success(`Working time ${data.onTime} - ${data.offTime} saved for ${sheetData?.employee?.name || 'this employee'}`, { id: 'work-time-save' });
+            } catch (err) {
+                toast.error(err?.response?.data?.message || 'Could not save the working time for this employee', { id: 'work-time-save' });
+            } finally {
+                setIsSavingWorkTime(false);
+            }
+        }, 700);
+    };
+    useEffect(() => () => clearTimeout(workTimeSaveTimerRef.current), []);
+
+    // Back to the default working time 08:00 - 18:00 for this employee
+    const resetWorkingTime = async () => {
+        const employeeId = selectedEmployeeId;
+        if (!employeeId || !isEmployeeActive) return;
+        clearTimeout(workTimeSaveTimerRef.current);
+        setIsSavingWorkTime(true);
+        try {
+            await manualAttendanceApi.resetWorkingTime(employeeId);
+            savedWorkTimeRef.current = { employeeId: String(employeeId), onTime: '08:00', offTime: '18:00' };
+            setWorkingTimeCustom(false);
+            patchCachedSheetsWorkTime(employeeId, '08:00', '18:00', false);
+            applyShiftWorkingHours('08:00', '18:00', true, false);
+            toast.success('Working time set back to default 08:00 - 18:00', { id: 'work-time-save' });
+        } catch (err) {
+            toast.error(err?.response?.data?.message || 'Could not reset the working time', { id: 'work-time-save' });
+        } finally {
+            setIsSavingWorkTime(false);
+        }
+    };
+
     // Apply shift working hours to onTime, offTime, and update all table rows below
-    const applyShiftWorkingHours = (newOn, newOff, forceAllRows = false) => {
+    // (and save them as this employee's working time, unless saveForEmployee is false)
+    const applyShiftWorkingHours = (newOn, newOff, forceAllRows = false, saveForEmployee = true) => {
         const validatedOn = normalizeTimeString(newOn, onTime || '08:00');
         const validatedOff = normalizeTimeString(newOff, offTime || '18:00');
         setOnTime(validatedOn);
         setOffTime(validatedOff);
+        if (saveForEmployee) scheduleWorkTimeSave(validatedOn, validatedOff);
 
         setRows(prevRows => prevRows.map(r => {
             if (isRowLocked(r)) return r; // saved days stay as saved
@@ -2859,6 +2968,21 @@ export default function EmployeePaymentRecordSheetPage() {
                                             {savedCycleDay ? 'Change Range' : 'Save Salary Date Range'}
                                         </button>
                                     </div>
+                                    {/* Month picker, beside the Salary Date Range box: only for employees with a saved range (v89) */}
+                                    {selectedEmployeeId && savedCycleDay && (
+                                        <div className="flex items-center gap-0.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-1 shrink-0" title="Choose a month: opens this employee's saved salary range for that month (does not change the saved range)">
+                                            <span className="text-[8.5px] font-black uppercase tracking-wider text-emerald-700 mr-0.5">Month</span>
+                                            <button type="button" onClick={() => shiftRangeMonth(-1)} className="text-emerald-700 hover:bg-emerald-100 rounded px-1 text-sm font-black" aria-label="Previous month">‹</button>
+                                            <input
+                                                type="month"
+                                                value={rangeMonthValue}
+                                                onChange={(e) => openRangeMonth(e.target.value)}
+                                                className="bg-white border border-emerald-300 rounded px-1 py-0.5 text-[11px] font-mono font-bold text-slate-800 outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                                                aria-label="Salary range month"
+                                            />
+                                            <button type="button" onClick={() => shiftRangeMonth(1)} className="text-emerald-700 hover:bg-emerald-100 rounded px-1 text-sm font-black" aria-label="Next month">›</button>
+                                        </div>
+                                    )}
                                     </div>
                                 </div>
                             </div>
@@ -2952,9 +3076,38 @@ export default function EmployeePaymentRecordSheetPage() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                         {/* Tile A: Shift Hours (only changes days that are not locked) */}
                         <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-0.5">
-                                Shift Working Hours
-                            </span>
+                            <div className="flex items-center justify-between gap-1 mb-0.5">
+                                <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                    Shift Working Hours
+                                </span>
+                                {selectedEmployeeId && (
+                                    <span className="flex items-center gap-1 text-[9px] font-bold whitespace-nowrap">
+                                        {isSavingWorkTime ? (
+                                            <span className="text-slate-400">Saving...</span>
+                                        ) : workingTimeCustom ? (
+                                            <>
+                                                <span className="px-1.5 py-px rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" title="This working time is saved for this employee and used every time">
+                                                    Saved for this employee
+                                                </span>
+                                                {isEmployeeActive && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={resetWorkingTime}
+                                                        className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                                                        title="Set this employee back to the default working time 08:00 - 18:00"
+                                                    >
+                                                        Reset to 08:00 - 18:00
+                                                    </button>
+                                                )}
+                                            </>
+                                        ) : (
+                                            <span className="px-1.5 py-px rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Change IN / OUT to save a different working time for this employee">
+                                                Default 08:00 - 18:00
+                                            </span>
+                                        )}
+                                    </span>
+                                )}
+                            </div>
                             <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
                                 <div className="flex items-center gap-1 flex-1 min-w-[110px]">
                                     <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">IN</label>

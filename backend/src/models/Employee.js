@@ -139,8 +139,11 @@ const employeeSchema = new mongoose.Schema({
     otEligible: { type: Boolean, default: true },
     commissionEligible: { type: Boolean, default: false },
     standardDailyHours: { type: Number, default: 9 },
+    // Shift working time on the Manual paysheet. Used only when workingTimeCustom is true
+    // (saved for this employee on the paysheet); otherwise everyone works 08:00 - 18:00 (v87).
     defaultOnTime: { type: String, default: '08:00' },
-    defaultOffTime: { type: String, default: '17:00' },
+    defaultOffTime: { type: String, default: '18:00' },
+    workingTimeCustom: { type: Boolean, default: false },
     epfNumber: String, // Employee's EPF number
     etfNumber: String,
     taxRegistrationNumber: String, // TIN
