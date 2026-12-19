@@ -20,7 +20,7 @@ import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 import { toDateStr, todayStr, isDateStr, addDays, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
 import { getPayPeriod } from '../utils/payPeriod';
-import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX, PAYSHEET_HEADER, paysheetHeaderCss, PAYSHEET_TABLE, paysheetBodyCss, paysheetPdfSummaryHeight } from '../utils/paysheetColumns';
+import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX, PAYSHEET_HEADER, paysheetHeaderCss, PAYSHEET_TABLE, paysheetBodyCss, paysheetPdfSummaryHeight, formatPaysheetTime, PAYSHEET_TIME_FORMATS, PAYSHEET_TIME_FORMAT_DEFAULT, PAYSHEET_TIME_FORMAT_STORAGE_KEY } from '../utils/paysheetColumns';
 import { cycleContaining, cycleStartingInMonth, describeCycle, daysFromDateRange, normalizeCycleStartDay } from '../utils/salaryCycle';
 
 // Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time. Strings stay as they are, so a day can never
@@ -30,17 +30,7 @@ const formatDateStr = (d) => toDateStr(d);
 // Helper: Format Date to M/D/YYYY matching physical payment sheet (e.g. 8/8/2026)
 const formatPrintDate = (val) => toPrintDate(val);
 
-// Helper: Format Time to HH:mm:00 (e.g. 08:40:00)
-const formatPrintTime = (val) => {
-    if (!val) return '00:00:00';
-    const s = String(val).trim();
-    if (!s) return '00:00:00';
-    const parts = s.split(':');
-    const h = (parts[0] || '0').padStart(2, '0');
-    const m = (parts[1] || '0').padStart(2, '0');
-    const sec = parts[2] ? parts[2].padStart(2, '0') : '00';
-    return `${h}:${m}:${sec}`;
-};
+// IN / OUT times on the PDF / Print view: formatPaysheetTime() in utils/paysheetColumns.js (12h or 24h)
 
 // Helper: Format duration between IN and OUT as HH:mm:00 (e.g. 09:20:00)
 const formatPrintDuration = (row) => {
@@ -728,6 +718,31 @@ export default function EmployeePaymentRecordSheetPage() {
     const [isPaySalaryModalOpen, setIsPaySalaryModalOpen] = useState(false);
     const [paidPaymentIdForPayslip, setPaidPaymentIdForPayslip] = useState(null);
     const [hideHeaderForLetterhead, setHideHeaderForLetterhead] = useState(false);
+    // IN / OUT time format for the PDF and Print view only: '12h' (AM/PM, default) or '24h'. Remembered in this browser.
+    const [printTimeFormat, setPrintTimeFormat] = useState(() => {
+        try {
+            const saved = localStorage.getItem(PAYSHEET_TIME_FORMAT_STORAGE_KEY);
+            return PAYSHEET_TIME_FORMATS.includes(saved) ? saved : PAYSHEET_TIME_FORMAT_DEFAULT;
+        } catch { return PAYSHEET_TIME_FORMAT_DEFAULT; }
+    });
+    const changePrintTimeFormat = (fmt) => {
+        setPrintTimeFormat(fmt);
+        try { localStorage.setItem(PAYSHEET_TIME_FORMAT_STORAGE_KEY, fmt); } catch { /* private mode: just don't remember */ }
+    };
+    const renderTimeFormatToggle = () => (
+        <div className="flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden text-xs font-semibold" title="IN / OUT time format on the PDF and Print view">
+            {PAYSHEET_TIME_FORMATS.map(fmt => (
+                <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => changePrintTimeFormat(fmt)}
+                    className={`px-2 py-[3px] transition cursor-pointer ${printTimeFormat === fmt ? 'bg-indigo-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-50'}`}
+                >
+                    {fmt === '12h' ? '12h AM/PM' : '24h'}
+                </button>
+            ))}
+        </div>
+    );
     const sheetPrintRef = useRef(null);
     const officialPrintRef = useRef(null);
     const onTimeInputRef = useRef(null);
@@ -804,8 +819,8 @@ export default function EmployeePaymentRecordSheetPage() {
     const paysheetRowCells = (r) => paysheetCellsInOrder({
         date: formatPrintDate(r.date),
         // Absent days (not ticked) print "-" for IN/OUT/HOURS but still show their deduction
-        in: (r.__off || !r.isTicked) ? '-' : formatPrintTime(r.inTime || r.in),
-        out: (r.__off || !r.isTicked) ? '-' : formatPrintTime(r.outTime || r.out),
+        in: (r.__off || !r.isTicked) ? '-' : formatPaysheetTime(r.inTime || r.in, printTimeFormat),
+        out: (r.__off || !r.isTicked) ? '-' : formatPaysheetTime(r.outTime || r.out, printTimeFormat),
         hours: (r.__off || !r.isTicked) ? '-' : formatPrintDuration(r),
         daySalary: formatPrintCurrency(r.daySalary),
         advance: formatPrintCurrency(r.advance),
@@ -2706,6 +2721,7 @@ export default function EmployeePaymentRecordSheetPage() {
 
                     {/* Right Output & Print Controls */}
                     <div className="flex flex-wrap items-center gap-1.5">
+                        {renderTimeFormatToggle()}
                         <button
                             type="button"
                             onClick={() => setHideHeaderForLetterhead(!hideHeaderForLetterhead)}
@@ -3755,6 +3771,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
+                                {renderTimeFormatToggle()}
                                 <button
                                     type="button"
                                     onClick={handleDownloadOfficialPdf}
