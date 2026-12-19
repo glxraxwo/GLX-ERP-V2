@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:print": "node tests/print-layout/run.mjs"
+    "test:print": "node tests/print-layout/run.mjs",
+    "test:paysheet": "node tests/paysheet-columns/run.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

@@ -20,6 +20,7 @@ import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 import { toDateStr, todayStr, isDateStr, addDays, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
 import { getPayPeriod } from '../utils/payPeriod';
+import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX } from '../utils/paysheetColumns';
 import { cycleContaining, cycleStartingInMonth, describeCycle, daysFromDateRange, normalizeCycleStartDay } from '../utils/salaryCycle';
 
 // Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time. Strings stay as they are, so a day can never
@@ -303,7 +304,7 @@ const isSavedDeductionManual = (row, policies = []) => {
     if (ded === 0) return false;
     const reason = String(row.reason || '').trim();
     if (reason.startsWith('Late') || reason.startsWith('Early')) return false;
-    if (reason === 'Absent' || policies.some(p => p && p.type === 'ABSENT_DEDUCTION' && p.name && p.name === reason)) return false;
+    if (reason.startsWith('Absent') || policies.some(p => p && p.type === 'ABSENT_DEDUCTION' && p.name && reason.startsWith(p.name))) return false;
     return true;
 };
 
@@ -344,7 +345,8 @@ const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePol
             hours: 0,
             daySalary: 0,
             deduction: row.deductionEdited ? row.deduction : cut,
-            reason: row.deductionEdited ? (row.reason || '') : (cut !== 0 ? (absentPol?.name || 'Absent') : '')
+            // Shown on the day like the late/early cuts, e.g. "Absent (-1000)", and saved with the day
+            reason: row.deductionEdited ? (row.reason || '') : (cut !== 0 ? `Absent (${cut})` : '')
         };
     }
 
@@ -804,6 +806,19 @@ export default function EmployeePaymentRecordSheetPage() {
     // Per-day deduction for the printed / downloaded paysheet (negative = cut, 0.00 when none).
     // Monthly staff get no policy deductions (same as the Deductions total), so they print 0.00.
     const printRowDeduction = (r) => (isMonthlyEmployee || r.__off ? 0 : (Number(r.deduction) || 0));
+
+    // Values of one printed paysheet row, by column key. Column order, labels and alignment come from
+    // utils/paysheetColumns.js (PAYSHEET_COLUMNS) so PDF, Print and Print Preview always match.
+    const paysheetRowCells = (r) => paysheetCellsInOrder({
+        date: formatPrintDate(r.date),
+        // Absent days (not ticked) print "-" for IN/OUT/HOURS but still show their deduction
+        in: (r.__off || !r.isTicked) ? '-' : formatPrintTime(r.inTime || r.in),
+        out: (r.__off || !r.isTicked) ? '-' : formatPrintTime(r.outTime || r.out),
+        hours: (r.__off || !r.isTicked) ? '-' : formatPrintDuration(r),
+        daySalary: formatPrintCurrency(r.daySalary),
+        advance: formatPrintCurrency(r.advance),
+        deduction: formatPrintCurrency(printRowDeduction(r))
+    });
 
     // Three small summary cards at the top of the printed / downloaded paysheet
     const getPrintStatCards = () => [
@@ -1924,17 +1939,10 @@ export default function EmployeePaymentRecordSheetPage() {
         iframe.style.visibility = 'hidden';
         document.body.appendChild(iframe);
 
-        const rowsHtml = printableRows.map(r => `
-            <tr>
-                <td style="padding: 3px 6px; text-align: left;">${formatPrintDate(r.date)}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintDuration(r))}</td>
-                <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(r.daySalary)}</td>
-                <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(r.advance)}</td>
-                <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(printRowDeduction(r))}</td>
-            </tr>
-        `).join('');
+        const rowsHtml = printableRows.map(r => {
+            const cells = paysheetRowCells(r);
+            return `<tr>${PAYSHEET_COLUMNS.map((c, ci) => `<td style="padding: 3px 6px; text-align: ${c.align};${c.key === 'date' ? '' : " font-family: 'Courier New', Courier, monospace;"}">${cells[ci]}</td>`).join('')}</tr>`;
+        }).join('');
 
         const doc = iframe.contentDocument || iframe.contentWindow.document;
         doc.open();
@@ -2138,13 +2146,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th class="text-left" style="width: 16%;">Date</th>
-                                <th class="text-center" style="width: 12%;">IN</th>
-                                <th class="text-center" style="width: 12%;">OUT</th>
-                                <th class="text-center" style="width: 12%;">HOURS</th>
-                                <th class="text-right" style="width: 16%;">DAY SALARY</th>
-                                <th class="text-right" style="width: 16%;">ADVANCE</th>
-                                <th class="text-right" style="width: 16%;">DEDUCTION</th>
+                                ${PAYSHEET_COLUMNS.map(c => `<th class="${ALIGN_CLASS[c.align]}" style="width: ${c.pct}%;">${c.label}</th>`).join('')}
                             </tr>
                         </thead>
                         <tbody>
@@ -2296,21 +2298,14 @@ export default function EmployeePaymentRecordSheetPage() {
             currentY += 5.5;
 
             // 6-Column Data Rows
-            const tableBody = printableRows.map(r => [
-                formatPrintDate(r.date),
-                (r.__off ? '-' : formatPrintTime(r.inTime || r.in)),
-                (r.__off ? '-' : formatPrintTime(r.outTime || r.out)),
-                (r.__off ? '-' : formatPrintDuration(r)),
-                formatPrintCurrency(r.daySalary),
-                formatPrintCurrency(r.advance),
-                formatPrintCurrency(printRowDeduction(r))
-            ]);
+            const tableBody = printableRows.map(r => paysheetRowCells(r));
 
             autoTable(doc, {
                 startY: currentY,
-                margin: { left: 15, right: 15 },
+                margin: { left: PDF_TABLE_LEFT, right: 210 - PDF_TABLE_LEFT - PDF_TABLE_WIDTH },
                 theme: 'plain',
-                head: [['Date', 'IN', 'OUT', 'HOURS', 'DAY SALARY', 'ADVANCE', 'DEDUCTION']],
+                // Header + column alignment both come from PAYSHEET_COLUMNS (utils/paysheetColumns.js)
+                head: paysheetPdfHead(),
                 body: tableBody,
                 styles: {
                     font: 'helvetica',
@@ -2326,15 +2321,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     lineWidth: { top: 0.25, bottom: 0.25 },
                     lineColor: [0, 0, 0]
                 },
-                columnStyles: {
-                    0: { cellWidth: 28, halign: 'left' },
-                    1: { cellWidth: 22, halign: 'center' },
-                    2: { cellWidth: 22, halign: 'center' },
-                    3: { cellWidth: 22, halign: 'center' },
-                    4: { cellWidth: 29, halign: 'right' },
-                    5: { cellWidth: 28, halign: 'right' },
-                    6: { cellWidth: 29, halign: 'right' }
-                }
+                columnStyles: paysheetPdfColumnStyles()
             });
 
             const finalTableY = doc.lastAutoTable.finalY;
@@ -2345,8 +2332,9 @@ export default function EmployeePaymentRecordSheetPage() {
 
             // Right-Aligned Summary Box
             let sumY = finalTableY + 4.5;
-            const labelX = 135;
-            const valX = 195;
+            // Labels start under the ADVANCE column; amounts end exactly where the table's money columns end.
+            const labelX = paysheetPdfColumnX('advance') + 1; // ADVANCE column start (+ cell padding)
+            const valX = PDF_TABLE_LEFT + PDF_TABLE_WIDTH - 1; // table right edge (- cell padding)
 
             // Basic Salary / OT-Commission rows removed from the paysheet: only the total is shown.
             doc.setFont('helvetica', 'bold');
@@ -3634,25 +3622,17 @@ export default function EmployeePaymentRecordSheetPage() {
                 <table className="w-full text-xs font-sans border-collapse mb-0">
                     <thead>
                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
-                            <th className="py-1.5 px-2 text-left font-bold w-[16%]">Date</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">IN</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">OUT</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">HOURS</th>
-                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">DAY SALARY</th>
-                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">ADVANCE</th>
-                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">DEDUCTION</th>
+                            {PAYSHEET_COLUMNS.map(c => (
+                                <th key={c.key} className={`py-1.5 px-2 font-bold ${ALIGN_CLASS[c.align]}`} style={{ width: `${c.pct}%` }}>{c.label}</th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
                         {printableRows.map((r, i) => (
                             <tr key={i} className="text-black">
-                                <td className="py-1 px-2 text-left">{formatPrintDate(r.date)}</td>
-                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
-                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
-                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintDuration(r))}</td>
-                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.daySalary)}</td>
-                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.advance)}</td>
-                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(printRowDeduction(r))}</td>
+                                {paysheetRowCells(r).map((v, ci) => (
+                                    <td key={PAYSHEET_COLUMNS[ci].key} className={`py-1 px-2 ${ALIGN_CLASS[PAYSHEET_COLUMNS[ci].align]}${PAYSHEET_COLUMNS[ci].key === 'date' ? '' : ' font-mono'}`}>{v}</td>
+                                ))}
                             </tr>
                         ))}
                     </tbody>
@@ -3794,25 +3774,17 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <table className="w-full text-xs font-sans border-collapse mb-0">
                                     <thead>
                                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
-                                            <th className="py-2 px-2 text-left font-bold w-[16%]">Date</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[12%]">IN</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[12%]">OUT</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[12%]">HOURS</th>
-                                            <th className="py-2 px-2 text-right font-bold w-[16%]">DAY SALARY</th>
-                                            <th className="py-2 px-2 text-right font-bold w-[16%]">ADVANCE</th>
-                                            <th className="py-2 px-2 text-right font-bold w-[16%]">DEDUCTION</th>
+                                            {PAYSHEET_COLUMNS.map(c => (
+                                                <th key={c.key} className={`py-2 px-2 font-bold ${ALIGN_CLASS[c.align]}`} style={{ width: `${c.pct}%` }}>{c.label}</th>
+                                            ))}
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {printableRows.map((r, i) => (
                                             <tr key={i} className="text-black">
-                                                <td className="py-1 px-2 text-left">{formatPrintDate(r.date)}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintDuration(r))}</td>
-                                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.daySalary)}</td>
-                                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.advance)}</td>
-                                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(printRowDeduction(r))}</td>
+                                                {paysheetRowCells(r).map((v, ci) => (
+                                                    <td key={PAYSHEET_COLUMNS[ci].key} className={`py-1 px-2 ${ALIGN_CLASS[PAYSHEET_COLUMNS[ci].align]}${PAYSHEET_COLUMNS[ci].key === 'date' ? '' : ' font-mono'}`}>{v}</td>
+                                                ))}
                                             </tr>
                                         ))}
                                     </tbody>

@@ -395,6 +395,13 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
     });
 });
 
+// Days that count for pay: worked (ticked) days, plus absent days saved on the manual paysheet with a
+// deduction (the absent policy cut). Before v81 absent days were left out, so their -1000 was lost.
+const ABSENT_DEDUCTION_OR_WORKED = [
+    { isTicked: true },
+    { isManualSheetSaved: true, dailyDeduction: { $lt: 0 } }
+];
+
 /**
  * @desc    Get Detailed Employee Payment Record Sheet for a single employee over date range
  * @route   GET /api/hr/manual-attendance/employee-sheet
@@ -518,7 +525,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             const isTicked = att.isManualSheetSaved ? Boolean(att.isTicked) : false;
             const inTime = att.manualInTime || defaultShiftOn;
             const outTime = att.manualOutTime || defaultShiftOff;
-            const deduction = isTicked ? (att.dailyDeduction || 0) : 0;
+            // A saved absent (unticked) day keeps its deduction too, e.g. the absent policy's -1000
+            const deduction = (isTicked || att.isManualSheetSaved) ? (Number(att.dailyDeduction) || 0) : 0;
             const reason = deduction !== 0 ? (att.deductionReason || '') : '';
             let hours = isTicked ? (att.payableHours !== undefined ? att.payableHours : calculateWorkingHours(inTime, outTime)) : 0;
             // Late rows: hours are the real time worked (IN -> OUT); the late fine is only the flat deduction
@@ -648,8 +656,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
                 unsettledDays += 1;
                 unsettledHours += roundHoursToMinute(Number(r.hours) || 0);
                 unsettledSalary += Number(r.daySalary) || 0;
-                unsettledDeduction += Number(r.deduction) || 0;
             }
+            unsettledDeduction += Number(r.deduction) || 0; // absent days can carry a deduction too
             unsettledAdvance += Number(r.advance) || 0;
         }
     });
@@ -1058,11 +1066,11 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
     const startStr = effectiveStartStr || addDays(today, -30);
     const endStr = toDateStr(endDate) || today;
 
-    // Get attendance records in date range: strictly count explicitly ticked records
+    // Get attendance records in date range: ticked (worked) days, plus saved absent days that carry a deduction
     const attendances = await Attendance.find({
         employeeId: employee._id,
         dateString: { $gte: startStr, $lte: endStr },
-        isTicked: true,
+        $or: ABSENT_DEDUCTION_OR_WORKED,
         ...(employee.lastSalarySettlementDateString && !startDate ? { isSettled: { $ne: true } } : {})
     });
 
@@ -1073,6 +1081,11 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
     let totalDeductions = 0;
 
     attendances.forEach(att => {
+        if (!att.isTicked) {
+            // Absent day: no hours or pay, only its deduction (e.g. absent policy -1000)
+            if (att.dailyDeduction < 0) totalDeductions += Math.abs(att.dailyDeduction);
+            return;
+        }
         const hrs = att.payableHours || 0;
         totalHours += roundHoursToMinute(hrs);
         // Prioritize employee's registered hourly rate unless daySalary was locked via saved manual sheet with matching rate
@@ -1444,7 +1457,7 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     const attendances = await Attendance.find({
         employeeId: employee._id,
         dateString: { $gte: periodStartDate, $lte: settleEndDate },
-        isTicked: true,
+        $or: ABSENT_DEDUCTION_OR_WORKED,
         isSettled: { $ne: true }
     });
 
@@ -1457,6 +1470,11 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     let totalDeductions = 0;
 
     attendances.forEach(att => {
+        if (!att.isTicked) {
+            // Absent day: no hours or pay, only its deduction (e.g. absent policy -1000)
+            if (att.dailyDeduction < 0) totalDeductions += Math.abs(att.dailyDeduction);
+            return;
+        }
         workingDays += 1;
         const hrs = att.payableHours || 0;
         totalHours += roundHoursToMinute(hrs);
