@@ -15,36 +15,18 @@ import NormalPayslipModal from '../components/NormalPayslipModal';
 import SalaryPoliciesModal from '../components/SalaryPoliciesModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
 import PaySalaryModal from '../components/PaySalaryModal';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
+import { toDateStr, todayStr, isDateStr, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
+import { getPayPeriod } from '../utils/payPeriod';
 
-// Helper: Format Date to YYYY-MM-DD
-const formatDateStr = (d) => {
-    const date = new Date(d);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
+// Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time. Strings stay as they are, so a day can never
+// move by one because of UTC/local time conversion. See utils/localDate.js.
+const formatDateStr = (d) => toDateStr(d);
 
 // Helper: Format Date to M/D/YYYY matching physical payment sheet (e.g. 8/8/2026)
-const formatPrintDate = (val) => {
-    if (!val) return '';
-    if (typeof val === 'string' && val.includes('-')) {
-        const parts = val.split('-');
-        if (parts.length === 3) {
-            const y = parts[0];
-            const m = parseInt(parts[1], 10);
-            const d = parseInt(parts[2], 10);
-            if (!isNaN(m) && !isNaN(d)) {
-                return `${m}/${d}/${y}`;
-            }
-        }
-    }
-    const d = new Date(val);
-    if (isNaN(d.getTime())) return String(val);
-    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
-};
+const formatPrintDate = (val) => toPrintDate(val);
 
 // Helper: Format Time to HH:mm:00 (e.g. 08:40:00)
 const formatPrintTime = (val) => {
@@ -274,6 +256,27 @@ const defaultPoliciesFallback = [
         isActive: false
     }
 ];
+
+// Has this day been changed on screen compared with what the server gave? (v62)
+const ROW_EDIT_FIELDS = ['isTicked', 'inTime', 'outTime', 'hours', 'daySalary', 'advance', 'deduction', 'reason'];
+const isRowChangedOnScreen = (local, server) => ROW_EDIT_FIELDS.some(f => (
+    f === 'isTicked'
+        ? Boolean(local?.[f]) !== Boolean(server?.[f])
+        : String(local?.[f] ?? '') !== String(server?.[f] ?? '')
+));
+
+// Was a saved day's deduction typed by hand? (then policies must keep it)
+// Days saved since v57 carry deductionManual; older days are judged by their reason:
+// no deduction, or a "Late..." / "Early..." / absent-policy reason, came from the policies.
+const isSavedDeductionManual = (row, policies = []) => {
+    if (typeof row.deductionManual === 'boolean') return row.deductionManual;
+    const ded = Number(row.deduction) || 0;
+    if (ded === 0) return false;
+    const reason = String(row.reason || '').trim();
+    if (reason.startsWith('Late') || reason.startsWith('Early')) return false;
+    if (reason === 'Absent' || policies.some(p => p && p.type === 'ABSENT_DEDUCTION' && p.name && p.name === reason)) return false;
+    return true;
+};
 
 // Pure Helper: Evaluate policy for a single row
 const doesPolicyApplyToEmployee = (policy, employeeId) => {
@@ -630,21 +633,39 @@ export default function EmployeePaymentRecordSheetPage() {
     const { data: settingsData } = useSettings();
     const systemSettings = settingsData?.data || {};
 
-    // Default Date Range: 1st of month to end of month
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
+    // Default Date Range: 1st of month to end of month (Sri Lanka calendar)
+    const todayYmd = todayStr();
+    const year = Number(todayYmd.slice(0, 4));
+    const month = Number(todayYmd.slice(5, 7)); // 1-12
+    const firstDayStr = monthStartStr(year, month);
+    const lastDayStr = monthEndStr(year, month);
 
     const [selectedEmployeeId, setSelectedEmployeeId] = useState(() => searchParams.get('employeeId') || '');
-    const [startDate, setStartDate] = useState(() => searchParams.get('startDate') || formatDateStr(firstDay));
-    const [endDate, setEndDate] = useState(() => searchParams.get('endDate') || formatDateStr(lastDay));
+    const [startDate, setStartDate] = useState(() => {
+        const fromUrl = searchParams.get('startDate');
+        return isDateStr(fromUrl) ? fromUrl : firstDayStr;
+    });
+    const [endDate, setEndDate] = useState(() => {
+        const fromUrl = searchParams.get('endDate');
+        return isDateStr(fromUrl) ? fromUrl : lastDayStr;
+    });
     const [onTime, setOnTime] = useState('08:00');
     const [offTime, setOffTime] = useState('18:00');
     const [customHourlyRate, setCustomHourlyRate] = useState(null);
     const [customTotalAdvance, setCustomTotalAdvance] = useState(null);
     const [rows, setRows] = useState([]);
+    // --- Save Sheet safety (v62) ---
+    // Which employee + date range the rows on screen were loaded from the server for.
+    // '' while the sheet is still loading: saving then would write blank/old rows over the saved days.
+    const sheetKey = `${selectedEmployeeId}|${startDate}|${endDate}`;
+    const loadedSheetKeyRef = useRef('');
+    // The rows exactly as the server last gave them (by date), to tell which days were changed on screen.
+    const serverRowsRef = useRef({});
+    // After a save the next server load replaces the rows completely.
+    const forceFreshLoadRef = useRef(false);
+    const [sheetReloadTick, setSheetReloadTick] = useState(0);
+    const savingRef = useRef(false);
+    const [saveConfirm, setSaveConfirm] = useState(null); // { worked, changed } while the confirm box is open
     // Days that were already SAVED open locked (read-only). Unsaved days stay editable.
     // The Edit button unlocks the saved days; saving locks them again.
     const [isSheetLocked, setIsSheetLocked] = useState(false);
@@ -725,11 +746,37 @@ export default function EmployeePaymentRecordSheetPage() {
     const [etfEmployerRate, setEtfEmployerRate] = useState(3);
     const [salaryPolicies, setSalaryPolicies] = useState(defaultPoliciesFallback);
 
-    // Active rows filtered for official print/PDF matching GLX physical paysheet
+    // Rows for the official print/PDF matching GLX physical paysheet.
+    // The list always starts on the "Date From" day (so it matches the period on the sheet), and runs
+    // up to the last day that has something filled in. Days not worked show "-" for IN/OUT/HOURS.
     const printableRows = useMemo(() => {
-        const active = rows.filter(r => r.isTicked || (Number(r.hours) > 0) || (Number(r.advance) > 0) || (Number(r.daySalary) > 0));
-        return active.length > 0 ? active : rows;
+        const isActive = (r) => r.isTicked || (Number(r.hours) > 0) || (Number(r.advance) > 0) || (Number(r.daySalary) > 0) || (Number(r.deduction) || 0) !== 0;
+        let lastActive = -1;
+        rows.forEach((r, i) => { if (isActive(r)) lastActive = i; });
+        if (lastActive < 0) return rows;
+        return rows.slice(0, lastActive + 1).map(r => (isActive(r) ? r : { ...r, __off: true }));
     }, [rows]);
+
+    // Per-day deduction for the printed / downloaded paysheet (negative = cut, 0.00 when none).
+    // Monthly staff get no policy deductions (same as the Deductions total), so they print 0.00.
+    const printRowDeduction = (r) => (isMonthlyEmployee || r.__off ? 0 : (Number(r.deduction) || 0));
+
+    // Three small summary cards at the top of the printed / downloaded paysheet
+    const getPrintStatCards = () => [
+        { label: 'Days Worked', value: String(dynamicTotals?.totalDays ?? 0) },
+        { label: 'Leaves', value: String(dynamicTotals?.totalLeave ?? 0) },
+        { label: 'Total Hours', value: dynamicTotals?.totalHoursText || '0h' }
+    ];
+    const renderPrintStatCards = () => (
+        <div className="grid grid-cols-3 gap-3 mb-3">
+            {getPrintStatCards().map(c => (
+                <div key={c.label} className="border border-black rounded-md px-3 py-1.5 text-center">
+                    <div className="text-[9px] font-bold uppercase tracking-wider text-gray-600">{c.label}</div>
+                    <div className="text-sm font-bold text-black">{c.value}</div>
+                </div>
+            ))}
+        </div>
+    );
 
     // Fetch active employees
     const { data: employeesData } = useQuery({
@@ -744,13 +791,12 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Generate initial blank calendar rows (always unticked by default)
     useEffect(() => {
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
+        // Days are walked as 'YYYY-MM-DD' strings, so the first row is always exactly the "Date From" day
+        const days = dateRange(startDate, endDate);
+        if (days.length > 0) {
             const daysList = [];
-            for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-                const dateStr = formatDateStr(d);
-                const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
+            for (const dateStr of days) {
+                const dayName = dayNameOf(dateStr);
                 daysList.push({
                     date: dateStr,
                     day: dayName,
@@ -768,6 +814,9 @@ export default function EmployeePaymentRecordSheetPage() {
             }
             setRows(daysList);
         }
+        // These blank rows are only a placeholder until the server sheet arrives: they must never be saved.
+        loadedSheetKeyRef.current = '';
+        serverRowsRef.current = {};
     }, [selectedEmployeeId, startDate, endDate]);
 
     // Reset custom rates and advances when employee changes so their own rate is loaded
@@ -816,12 +865,40 @@ export default function EmployeePaymentRecordSheetPage() {
                 ? sheetData.employee.hourlyRate
                 : (customHourlyRate !== null ? customHourlyRate : effectiveHourlyRate);
 
-            setRows(sheetData.rows.map(r => {
-                // Saved days keep the deduction & reason that were saved (they may have been edited by hand)
+            const freshRows = sheetData.rows.map(r => {
+                // Saved days open showing exactly the deduction & reason that were saved...
                 const row = r.isSaved ? { ...r, deductionEdited: true } : r;
-                if (!row.isTicked) return row;
-                return evaluateRowPolicy(row, defaultOn, defaultOff, rate, pols, selectedEmployeeId, sheetData.employee?.paymentType === 'monthly');
-            }));
+                const shown = row.isTicked
+                    ? evaluateRowPolicy(row, defaultOn, defaultOff, rate, pols, selectedEmployeeId, sheetData.employee?.paymentType === 'monthly')
+                    : row;
+                if (!r.isSaved) return shown;
+                // ...but once "Edit Saved Days" is used, changing IN/OUT re-applies the policies,
+                // unless that day's deduction was typed by hand.
+                return { ...shown, deductionEdited: isSavedDeductionManual(r, pols) };
+            });
+            // A reload of the SAME sheet (after recording an advance, saving policies...) must not wipe
+            // days typed on screen that are not saved yet. Those days keep what was typed.
+            const prevServer = serverRowsRef.current;
+            const keepTyped = loadedSheetKeyRef.current === sheetKey && !forceFreshLoadRef.current;
+            forceFreshLoadRef.current = false;
+            serverRowsRef.current = Object.fromEntries(freshRows.map(r => [r.date, r]));
+            loadedSheetKeyRef.current = sheetKey;
+            if (keepTyped) {
+                setRows(prev => {
+                    const prevByDate = new Map(prev.map(r => [r.date, r]));
+                    return freshRows.map(r => {
+                        const local = prevByDate.get(r.date);
+                        const old = prevServer[r.date];
+                        if (!local || !old || r.isSettled || !isRowChangedOnScreen(local, old)) return r;
+                        const merged = { ...local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+                        // An advance recorded elsewhere still shows, unless the advance box itself was typed in
+                        if (String(local.advance ?? '') === String(old.advance ?? '')) merged.advance = r.advance;
+                        return merged;
+                    });
+                });
+            } else {
+                setRows(freshRows);
+            }
             // Lock the sheet when it is opened (new employee / new date range) and it already has saved days
             const loadKey = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
             if (lockLoadKeyRef.current !== loadKey) {
@@ -840,7 +917,7 @@ export default function EmployeePaymentRecordSheetPage() {
             if (sheetData.epfEmployerRate !== undefined) setEpfEmployerRate(sheetData.epfEmployerRate);
             if (sheetData.etfEmployerRate !== undefined) setEtfEmployerRate(sheetData.etfEmployerRate);
         }
-    }, [sheetData]);
+    }, [sheetData, sheetReloadTick]);
 
     // Current employee
     const currentEmployee = useMemo(() => {
@@ -887,7 +964,7 @@ export default function EmployeePaymentRecordSheetPage() {
             return employeesApi.update(id, { status: newStatus });
         },
         onSuccess: (_, variables) => {
-            queryClient.invalidateQueries(['all-employees-list']);
+            queryClient.invalidateQueries({ queryKey: ['all-employees-list'] });
             toast.success(`Employee marked as ${variables.newStatus}!`);
         },
         onError: (err) => {
@@ -903,24 +980,80 @@ export default function EmployeePaymentRecordSheetPage() {
 
     const saveMutation = useMutation({
         mutationFn: (payload) => manualAttendanceApi.saveEmployeeSheet(payload),
-        onSuccess: (res) => {
-            toast.success('Payment sheet saved. Saved days are now locked.');
+        onSuccess: async (res, vars) => {
+            const saved = Number(res?.savedCount ?? res?.saved ?? NaN);
+            if (res?.success === false || saved === 0) {
+                toast.error(res?.message || 'Nothing was saved. Please check the sheet and save again.', { id: 'sheet-save', duration: 8000 });
+            } else {
+                const paidNote = Number(res?.skippedPaidCount) > 0 ? ` (${res.skippedPaidCount} paid day(s) were left unchanged)` : '';
+                toast.success(`Payment sheet saved${Number.isFinite(saved) ? `: ${saved} day(s)` : ''}${paidNote}. Saved days are now locked.`, { id: 'sheet-save' });
+            }
             setIsSheetLocked(true);
-            queryClient.invalidateQueries(['employee-payment-sheet', selectedEmployeeId, startDate, endDate]);
-            queryClient.invalidateQueries(['manual-attendance-daily']);
+            // Load the saved sheet back from the server straight away (no manual refresh needed)
+            forceFreshLoadRef.current = true;
+            queryClient.invalidateQueries({ queryKey: ['manual-attendance-daily'] });
+            await queryClient.invalidateQueries({ queryKey: ['employee-payment-sheet', vars?.employeeId] });
+            // Even if the server answer looks the same as before, re-apply it to the rows
+            setSheetReloadTick(t => t + 1);
         },
         onError: (err) => {
-            toast.error(err.response?.data?.message || err.message || 'Failed to save');
+            const msg = err.response?.data?.message || err.message || 'Unknown error';
+            toast.error(`Payment sheet NOT saved: ${msg}`, { id: 'sheet-save', duration: 8000 });
         }
     });
+
+    // Latest values for saving, so Ctrl+S and the confirm box never send old rows
+    const latestSaveRef = useRef({});
+    latestSaveRef.current = { rows, hourlyRate: effectiveHourlyRate, onTime, offTime, employeeId: selectedEmployeeId, sheetKey, isEmployeeActive };
+
+    // Finish the box being typed in: its blur rounds the time / turns the deduction negative
+    const commitFocusedCell = async () => {
+        const el = document.activeElement;
+        if (el && el !== document.body && typeof el.blur === 'function') el.blur();
+        await new Promise(resolve => setTimeout(resolve, 0)); // let React apply that last change
+    };
+
+    // Saves exactly what is on screen. Returns true only when the server confirmed the save.
+    const saveSheetNow = async () => {
+        if (savingRef.current) return false; // a save is already running (double click / Ctrl+S)
+        await commitFocusedCell();
+        const cur = latestSaveRef.current;
+        if (!cur.employeeId) {
+            toast.error('Please select an employee');
+            return false;
+        }
+        if (!cur.isEmployeeActive) {
+            toast.error('Cannot save payment sheet for an inactive employee. Inactive accounts are fully locked.');
+            return false;
+        }
+        if (loadedSheetKeyRef.current !== cur.sheetKey || !cur.rows.length) {
+            toast.error('The sheet is still loading. Wait a moment, then click Save Sheet again.', { id: 'sheet-save' });
+            return false;
+        }
+        savingRef.current = true;
+        try {
+            await saveMutation.mutateAsync({
+                employeeId: cur.employeeId,
+                rows: cur.rows,
+                hourlyRate: cur.hourlyRate,
+                onTime: cur.onTime,
+                offTime: cur.offTime
+            });
+            return true;
+        } catch {
+            return false; // the error toast is already shown
+        } finally {
+            savingRef.current = false;
+        }
+    };
 
     // Undo the latest salary payment (its days become unpaid again)
     const undoPaymentMutation = useMutation({
         mutationFn: (paymentId) => manualAttendanceApi.undoSalaryPayment(paymentId),
         onSuccess: (res) => {
             toast.success(res?.message || 'Salary payment undone.');
-            queryClient.invalidateQueries(['employee-payment-sheet', selectedEmployeeId, startDate, endDate]);
-            refetch();
+            forceFreshLoadRef.current = true;
+            queryClient.invalidateQueries({ queryKey: ['employee-payment-sheet', selectedEmployeeId] });
         },
         onError: (err) => {
             toast.error(err.response?.data?.message || err.message || 'Failed to undo payment');
@@ -937,8 +1070,8 @@ export default function EmployeePaymentRecordSheetPage() {
     const savePoliciesMutation = useMutation({
         mutationFn: (payload) => manualAttendanceApi.savePolicies(payload),
         onSuccess: (res) => {
-            queryClient.invalidateQueries(['manual-attendance-policies']);
-            queryClient.invalidateQueries(['employee-payment-sheet']);
+            queryClient.invalidateQueries({ queryKey: ['manual-attendance-policies'] });
+            queryClient.invalidateQueries({ queryKey: ['employee-payment-sheet'] });
         }
     });
 
@@ -971,7 +1104,9 @@ export default function EmployeePaymentRecordSheetPage() {
         if (payload.etfEmployerRate !== undefined) setEtfEmployerRate(payload.etfEmployerRate);
 
         // Immediately recalculate all rows currently in the sheet with the newly saved policies!
+        // (locked saved days and paid days stay as saved)
         setRows(prevRows => prevRows.map(r => {
+            if (isRowLocked(r)) return r;
             return evaluateRowPolicy(r, onTime, offTime, effectiveHourlyRate, payload.salaryPolicies, selectedEmployeeId, isMonthlyEmployee);
         }));
     };
@@ -1503,13 +1638,9 @@ export default function EmployeePaymentRecordSheetPage() {
         };
     }, [rows, customTotalAdvance, includeEpfEtf, epfEmployeeRate, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
 
-    // Last unpaid day that has something filled in (worked / advance / deduction).
-    // Pay settles only up to this day, so the days after it start again from 0.
-    const { payStartDate, payEndDate } = useMemo(() => {
-        const dates = rows.filter(r => r.date && !r.isSettled
-            && (r.isTicked || Number(r.advance) > 0 || Number(r.deduction) !== 0)).map(r => r.date).sort();
-        return { payStartDate: dates[0] || null, payEndDate: dates[dates.length - 1] || null };
-    }, [rows]);
+    // Pay period for the Pay Salary box: starts on the chosen "Date From" day (not the first worked day).
+    // The rule lives in utils/payPeriod.js so it can't drift back to the old "first ticked day" bug.
+    const { payStartDate, payEndDate } = useMemo(() => getPayPeriod(rows), [rows]);
 
     // If every filled day on this sheet is already PAID, the slip shows that payment's real figures
     const paidPaymentIdInSheet = useMemo(() => {
@@ -1526,36 +1657,35 @@ export default function EmployeePaymentRecordSheetPage() {
             toast.error('There are no unpaid days to pay yet.');
             return;
         }
-        try {
-            await saveMutation.mutateAsync({
-                employeeId: selectedEmployeeId,
-                rows,
-                hourlyRate: effectiveHourlyRate,
-                onTime,
-                offTime
-            });
-        } catch {
-            return; // save error toast already shown
-        }
+        if (!(await saveSheetNow())) return; // not saved: the reason is already shown
         setIsPaySalaryModalOpen(true);
     };
 
-    const handleSave = () => {
-        if (!selectedEmployeeId) {
+    // Save Sheet button / Ctrl+S: ask first, then save (v62)
+    const handleSave = async () => {
+        if (savingRef.current || saveConfirm) return;
+        await commitFocusedCell();
+        const cur = latestSaveRef.current;
+        if (!cur.employeeId) {
             toast.error('Please select an employee');
             return;
         }
-        if (!isEmployeeActive) {
+        if (!cur.isEmployeeActive) {
             toast.error('Cannot save payment sheet for an inactive employee. Inactive accounts are fully locked.');
             return;
         }
-        saveMutation.mutate({
-            employeeId: selectedEmployeeId,
-            rows,
-            hourlyRate: effectiveHourlyRate,
-            onTime,
-            offTime
-        });
+        if (loadedSheetKeyRef.current !== cur.sheetKey || !cur.rows.length) {
+            toast.error('The sheet is still loading. Wait a moment, then click Save Sheet again.', { id: 'sheet-save' });
+            return;
+        }
+        const worked = cur.rows.filter(r => r.isTicked).length;
+        const changed = cur.rows.filter(r => !r.isSettled && isRowChangedOnScreen(r, serverRowsRef.current[r.date])).length;
+        setSaveConfirm({ worked, changed });
+    };
+
+    const handleConfirmSave = async () => {
+        const ok = await saveSheetNow();
+        if (ok) setSaveConfirm(null);
     };
 
     // Dedicated Corporate Print Handler - Prints Official 6-Column Format Matching GLX Physical Paysheet
@@ -1581,11 +1711,12 @@ export default function EmployeePaymentRecordSheetPage() {
         const rowsHtml = printableRows.map(r => `
             <tr>
                 <td style="padding: 3px 6px; text-align: left;">${formatPrintDate(r.date)}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${formatPrintTime(r.inTime || r.in)}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${formatPrintTime(r.outTime || r.out)}</td>
-                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${formatPrintDuration(r)}</td>
+                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
+                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
+                <td style="padding: 3px 6px; text-align: center; font-family: 'Courier New', Courier, monospace;">${(r.__off ? '-' : formatPrintDuration(r))}</td>
                 <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(r.daySalary)}</td>
                 <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(r.advance)}</td>
+                <td style="padding: 3px 6px; text-align: right; font-family: 'Courier New', Courier, monospace;">${formatPrintCurrency(printRowDeduction(r))}</td>
             </tr>
         `).join('');
 
@@ -1707,6 +1838,32 @@ export default function EmployeePaymentRecordSheetPage() {
                     .line-double {
                         border-bottom: 3px double #000000 !important;
                     }
+                    .stat-cards {
+                        width: 100% !important;
+                        border-collapse: separate !important;
+                        border-spacing: 8px 0 !important;
+                        margin: 0 -8px 10px -8px !important;
+                        width: calc(100% + 16px) !important;
+                    }
+                    .stat-cards td {
+                        width: 33.33% !important;
+                        border: 1px solid #000000 !important;
+                        border-radius: 5px !important;
+                        padding: 5px 8px !important;
+                        text-align: center !important;
+                    }
+                    .stat-label {
+                        font-size: 7pt !important;
+                        font-weight: 700 !important;
+                        text-transform: uppercase !important;
+                        letter-spacing: 0.5px !important;
+                        color: #4b5563 !important;
+                    }
+                    .stat-value {
+                        font-size: 11pt !important;
+                        font-weight: 700 !important;
+                        margin-top: 1px !important;
+                    }
                     .text-left { text-align: left !important; }
                     .text-center { text-align: center !important; }
                     .text-right { text-align: right !important; }
@@ -1727,6 +1884,17 @@ export default function EmployeePaymentRecordSheetPage() {
                             <hr class="divider-line" />
                         </div>
                     `}
+
+                    <table class="stat-cards">
+                        <tr>
+                            ${getPrintStatCards().map(c => `
+                                <td>
+                                    <div class="stat-label">${c.label}</div>
+                                    <div class="stat-value">${c.value}</div>
+                                </td>
+                            `).join('')}
+                        </tr>
+                    </table>
 
                     <table class="meta-table">
                         <tr>
@@ -1754,12 +1922,13 @@ export default function EmployeePaymentRecordSheetPage() {
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th class="text-left" style="width: 17%;">Date</th>
-                                <th class="text-center" style="width: 15%;">IN</th>
-                                <th class="text-center" style="width: 15%;">OUT</th>
-                                <th class="text-center" style="width: 15%;">HOURS</th>
-                                <th class="text-right" style="width: 19%;">DAY SALARY</th>
-                                <th class="text-right" style="width: 19%;">ADVANCE</th>
+                                <th class="text-left" style="width: 16%;">Date</th>
+                                <th class="text-center" style="width: 12%;">IN</th>
+                                <th class="text-center" style="width: 12%;">OUT</th>
+                                <th class="text-center" style="width: 12%;">HOURS</th>
+                                <th class="text-right" style="width: 16%;">DAY SALARY</th>
+                                <th class="text-right" style="width: 16%;">ADVANCE</th>
+                                <th class="text-right" style="width: 16%;">DEDUCTION</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1770,22 +1939,16 @@ export default function EmployeePaymentRecordSheetPage() {
 
                     <table class="summary-table">
                         <tr>
-                            <td class="font-bold text-left">Basic Salary</td>
-                            <td class="text-right">${formatPrintCurrency(dynamicTotals.basicSalary)}</td>
-                        </tr>
-                        ${dynamicTotals.otCommission > 0 ? `
-                        <tr>
-                            <td class="font-bold text-left">OT / Commission</td>
-                            <td class="text-right">${formatPrintCurrency(dynamicTotals.otCommission)}</td>
-                        </tr>
-                        ` : ''}
-                        <tr style="border-top: 1px solid #000;">
                             <td class="font-bold text-left">Total Salary</td>
                             <td class="text-right">${formatPrintCurrency(dynamicTotals.totalSalary)}</td>
                         </tr>
+                        <tr>
+                            <td class="font-bold text-left">Total Advances</td>
+                            <td class="text-right">${formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                        </tr>
                         <tr class="line-single">
-                            <td class="font-bold text-left" style="padding-bottom: 3px;">Total Advances</td>
-                            <td class="text-right" style="padding-bottom: 3px;">${formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                            <td class="font-bold text-left" style="padding-bottom: 3px;">Deductions</td>
+                            <td class="text-right" style="padding-bottom: 3px;">${formatPrintCurrency(dynamicTotals.totalDeduction)}</td>
                         </tr>
                         ${includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 ? `
                             <tr class="line-single">
@@ -1866,6 +2029,28 @@ export default function EmployeePaymentRecordSheetPage() {
                 currentY += 5.5;
             }
 
+            // Summary cards: Days Worked, Leaves, Total Hours
+            {
+                const cards = getPrintStatCards();
+                const gap = 6;
+                const cardW = (180 - gap * 2) / 3;
+                const cardH = 13;
+                doc.setDrawColor(0, 0, 0);
+                doc.setLineWidth(0.3);
+                cards.forEach((c, i) => {
+                    const x = 15 + i * (cardW + gap);
+                    doc.roundedRect(x, currentY, cardW, cardH, 1.5, 1.5, 'S');
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(7);
+                    doc.setTextColor(75, 85, 99);
+                    doc.text(c.label.toUpperCase(), x + cardW / 2, currentY + 4.8, { align: 'center' });
+                    doc.setFontSize(11);
+                    doc.setTextColor(0, 0, 0);
+                    doc.text(c.value, x + cardW / 2, currentY + 10.3, { align: 'center' });
+                });
+                currentY += cardH + 6;
+            }
+
             // Header Metadata Rows
             doc.setFontSize(9);
             doc.setFont('helvetica', 'bold');
@@ -1897,18 +2082,19 @@ export default function EmployeePaymentRecordSheetPage() {
             // 6-Column Data Rows
             const tableBody = printableRows.map(r => [
                 formatPrintDate(r.date),
-                formatPrintTime(r.inTime || r.in),
-                formatPrintTime(r.outTime || r.out),
-                formatPrintDuration(r),
+                (r.__off ? '-' : formatPrintTime(r.inTime || r.in)),
+                (r.__off ? '-' : formatPrintTime(r.outTime || r.out)),
+                (r.__off ? '-' : formatPrintDuration(r)),
                 formatPrintCurrency(r.daySalary),
-                formatPrintCurrency(r.advance)
+                formatPrintCurrency(r.advance),
+                formatPrintCurrency(printRowDeduction(r))
             ]);
 
             autoTable(doc, {
                 startY: currentY,
                 margin: { left: 15, right: 15 },
                 theme: 'plain',
-                head: [['Date', 'IN', 'OUT', 'HOURS', 'DAY SALARY', 'ADVANCE']],
+                head: [['Date', 'IN', 'OUT', 'HOURS', 'DAY SALARY', 'ADVANCE', 'DEDUCTION']],
                 body: tableBody,
                 styles: {
                     font: 'helvetica',
@@ -1925,12 +2111,13 @@ export default function EmployeePaymentRecordSheetPage() {
                     lineColor: [0, 0, 0]
                 },
                 columnStyles: {
-                    0: { cellWidth: 30, halign: 'left' },
-                    1: { cellWidth: 26, halign: 'center' },
-                    2: { cellWidth: 26, halign: 'center' },
-                    3: { cellWidth: 26, halign: 'center' },
-                    4: { cellWidth: 36, halign: 'right' },
-                    5: { cellWidth: 36, halign: 'right' }
+                    0: { cellWidth: 28, halign: 'left' },
+                    1: { cellWidth: 22, halign: 'center' },
+                    2: { cellWidth: 22, halign: 'center' },
+                    3: { cellWidth: 22, halign: 'center' },
+                    4: { cellWidth: 29, halign: 'right' },
+                    5: { cellWidth: 28, halign: 'right' },
+                    6: { cellWidth: 29, halign: 'right' }
                 }
             });
 
@@ -1945,22 +2132,9 @@ export default function EmployeePaymentRecordSheetPage() {
             const labelX = 135;
             const valX = 195;
 
+            // Basic Salary / OT-Commission rows removed from the paysheet: only the total is shown.
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(9);
-            doc.text('Basic Salary', labelX, sumY);
-            doc.setFont('helvetica', 'normal');
-            doc.text(formatPrintCurrency(dynamicTotals.basicSalary), valX, sumY, { align: 'right' });
-
-            if (dynamicTotals.otCommission > 0) {
-                sumY += 5;
-                doc.setFont('helvetica', 'bold');
-                doc.text('OT / Commission', labelX, sumY);
-                doc.setFont('helvetica', 'normal');
-                doc.text(formatPrintCurrency(dynamicTotals.otCommission), valX, sumY, { align: 'right' });
-            }
-
-            sumY += 5;
-            doc.setFont('helvetica', 'bold');
             doc.text('Total Salary', labelX, sumY);
             doc.setFont('helvetica', 'normal');
             doc.text(formatPrintCurrency(dynamicTotals.totalSalary), valX, sumY, { align: 'right' });
@@ -1971,7 +2145,14 @@ export default function EmployeePaymentRecordSheetPage() {
             doc.setFont('helvetica', 'normal');
             doc.text(formatPrintCurrency(dynamicTotals.totalAdvance), valX, sumY, { align: 'right' });
 
-            // Single underline under Total Advances
+            // Deductions are always shown (0.00 when there are none)
+            sumY += 5;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Deductions', labelX, sumY);
+            doc.setFont('helvetica', 'normal');
+            doc.text(formatPrintCurrency(dynamicTotals.totalDeduction), valX, sumY, { align: 'right' });
+
+            // Single underline under Deductions
             doc.setLineWidth(0.25);
             doc.line(labelX, sumY + 1.2, valX, sumY + 1.2);
 
@@ -2131,50 +2312,58 @@ export default function EmployeePaymentRecordSheetPage() {
                 }
             `}</style>
 
+            {/* Compact header: index.css forces 16px on all inputs (iOS zoom guard); on desktop the paysheet header uses smaller inputs */}
+            <style>{`
+                /* Sticky table header: the page scrolls inside #main-content, whose padding (p-3 / sm:p-4 / lg:p-6)
+                   made a top:0 sticky header stop that far down, so rows showed above it. Pull it up by the same amount. */
+                #paysheet-grid thead,
+                #paysheet-grid thead th {
+                    top: -12px !important;
+                }
+                @media (min-width: 640px) {
+                    #paysheet-grid thead,
+                    #paysheet-grid thead th {
+                        top: -16px !important;
+                    }
+                }
+                @media (min-width: 1024px) {
+                    #paysheet-grid thead,
+                    #paysheet-grid thead th {
+                        top: -24px !important;
+                    }
+                }
+                @media (min-width: 768px) {
+                    .paysheet-compact input[type="text"],
+                    .paysheet-compact input[type="date"] {
+                        font-size: 13px !important;
+                    }
+                    .paysheet-compact .paysheet-emp-search input[type="text"] {
+                        font-size: 14px !important;
+                    }
+                }
+            `}</style>
+
             {/* TOP EXECUTIVE APP BAR (Screen Only - Fills Full Screen Width) */}
-            <div className="w-full mb-3 print:hidden">
-                <div className="bg-white border border-slate-200/90 rounded-xl p-3 sm:p-3.5 shadow-xs mb-2 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                            Employee Payment Record Sheet
-                        </h1>
-                    </div>
+            <div className="w-full mb-2 print:hidden">
+                <div className="bg-white border border-slate-200/90 rounded-lg px-3 py-1 shadow-xs mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <h1 className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight leading-tight">
+                        Employee Payment Record Sheet
+                    </h1>
 
-                    {/* Live Overview Badges */}
-                    <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                        <div className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg text-center min-w-[75px]">
-                            <span className="text-[9px] text-slate-500 font-semibold block uppercase">Days Worked</span>
-                            <span className="font-bold text-slate-900 font-mono text-xs">{dynamicTotals.totalDays}</span>
-                        </div>
-                        <div className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg text-center min-w-[75px]">
-                            <span className="text-[9px] text-slate-500 font-semibold block uppercase">Total Hours</span>
-                            <span className="font-bold text-slate-900 font-mono text-xs">{dynamicTotals.totalHoursText}</span>
-                        </div>
-                        <div className="bg-indigo-50/80 border border-indigo-200 px-2.5 py-1 rounded-lg text-center min-w-[95px]">
-                            <span className="text-[9px] text-indigo-700 font-semibold block uppercase">Net Payable</span>
-                            <span className="font-extrabold text-indigo-950 font-mono text-xs">
-                                Rs. {Number(dynamicTotals.netSalary).toLocaleString()}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Keyboard Navigation Shortcuts Bar (Screen Only) */}
-                <div className="flex items-center justify-between text-[10px] bg-slate-50 border border-slate-200/90 rounded-lg px-2.5 py-1 text-slate-600 mb-2 shadow-2xs">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    {/* Keyboard Navigation Shortcuts (Screen Only) */}
+                    <div className="hidden lg:flex items-center gap-2 flex-wrap text-[10px] text-slate-600">
                         <span className="font-bold text-slate-800 flex items-center gap-1">
                             <Keyboard size={12} className="text-indigo-600" />
                             Shortcuts:
                         </span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Enter</kbd> Down</span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Tab</kbd> Next</span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Space</kbd> Tick</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Enter</kbd> Down</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Tab</kbd> Next</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Space</kbd> Tick</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Ctrl+S</kbd> Save</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Ctrl+P</kbd> Print</span>
+                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Alt+A</kbd> Advance</span>
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Ctrl+S</kbd> Save</span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Ctrl+P</kbd> Print</span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-mono font-semibold text-[9px]">Alt+A</kbd> Advance</span>
-                    </div>
+
                 </div>
 
                 {/* Streamlined Action Control Bar */}
@@ -2183,7 +2372,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             onClick={() => navigate('/hr/daily-manual-attendance')}
-                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-2.5 py-[3px] text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer"
                         >
                             <ArrowLeft size={13} className="text-slate-500" />
                             Daily Attendance Grid
@@ -2191,7 +2380,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         
                         <button
                             onClick={() => setIsPoliciesModalOpen(true)}
-                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-300 text-slate-800 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-2.5 py-[3px] text-xs font-semibold bg-white border border-slate-300 text-slate-800 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer"
                             title="Configure Late Arrival rules, grace cover hours, absent cuts and EPF/ETF rates"
                         >
                             <Sliders size={13} className="text-slate-600" />
@@ -2201,7 +2390,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             onClick={handleFillAllDays}
                             disabled={!selectedEmployeeId || !isEmployeeActive}
-                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-300 text-slate-800 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-2.5 py-[3px] text-xs font-semibold bg-white border border-slate-300 text-slate-800 rounded-lg shadow-xs hover:bg-slate-50 hover:border-slate-400 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title="Auto-tick all days with default shift hours & apply policies"
                         >
                             <CheckCheck size={13} className="text-slate-600" />
@@ -2210,7 +2399,7 @@ export default function EmployeePaymentRecordSheetPage() {
 
                         <button
                             onClick={() => setIsPayslipModalOpen(true)}
-                            className="px-3 py-1 text-xs font-semibold bg-[#131943] hover:bg-[#1a2259] text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-3 py-[3px] text-xs font-semibold bg-[#131943] hover:bg-[#1a2259] text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
                             title="View and download modern executive salary slip"
                         >
                             <FileText size={13} className="text-emerald-400" />
@@ -2220,7 +2409,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             onClick={handleOpenPayModal}
                             disabled={!selectedEmployeeId || !isEmployeeActive || saveMutation.isPending}
-                            className="px-3.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-3.5 py-[3px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={isEmployeeActive ? "Pay salary to employee and settle current pay cycle" : "Employee is inactive - Salary payment locked"}
                         >
                             <Wallet size={13} className="text-white" />
@@ -2230,7 +2419,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             onClick={() => setIsAdvanceModalOpen(true)}
                             disabled={!selectedEmployeeId || !isEmployeeActive}
-                            className="px-3 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-3 py-[3px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={isEmployeeActive ? "Record salary advance for this employee" : "Employee is inactive - Advances locked"}
                         >
                             <Plus size={13} className="text-white" />
@@ -2243,7 +2432,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             type="button"
                             onClick={() => setHideHeaderForLetterhead(!hideHeaderForLetterhead)}
-                            className={`px-2.5 py-1 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition cursor-pointer ${
+                            className={`px-2.5 py-[3px] text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition cursor-pointer ${
                                 hideHeaderForLetterhead
                                     ? 'bg-amber-50 border-amber-300 text-amber-900 font-bold'
                                     : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -2257,7 +2446,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             type="button"
                             onClick={() => setIsPrintPreviewOpen(true)}
-                            className="px-3 py-1 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 border border-indigo-200 rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-3 py-[3px] text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 border border-indigo-200 rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
                             title="Open official paper print preview matching GLX physical paysheet"
                         >
                             <Eye size={13} className="text-indigo-600 dark:text-indigo-400" />
@@ -2267,7 +2456,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             type="button"
                             onClick={handleDownloadOfficialPdf}
-                            className="px-2.5 py-1 text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-2.5 py-[3px] text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
                         >
                             <Download size={13} className="text-slate-600" />
                             PDF
@@ -2276,7 +2465,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             type="button"
                             onClick={handlePrint}
-                            className="px-3 py-1 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
+                            className="px-3 py-[3px] text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer"
                         >
                             <Printer size={13} />
                             Print
@@ -2285,7 +2474,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         <button
                             onClick={() => refetch()}
                             disabled={Boolean(isFetching)}
-                            className="p-1 text-xs bg-white border border-slate-300 rounded-lg shadow-xs hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                            className="p-[3px] text-xs bg-white border border-slate-300 rounded-lg shadow-xs hover:bg-slate-50 text-slate-700 transition cursor-pointer"
                             title="Reload sheet"
                         >
                             <RefreshCw size={13} className={isFetching ? 'animate-spin' : ''} />
@@ -2339,7 +2528,7 @@ export default function EmployeePaymentRecordSheetPage() {
             )}
 
             {/* SPREADSHEET PAGE CANVAS (Interactive on-screen spreadsheet - Fills Full Screen Width) */}
-            <div ref={sheetPrintRef} className="sheet-print-container w-full bg-white border border-slate-200/90 rounded-xl p-3 sm:p-4 shadow-xs print:hidden">
+            <div ref={sheetPrintRef} className="sheet-print-container w-full bg-white border border-slate-200/90 rounded-xl p-2 sm:p-2.5 shadow-xs print:hidden">
                 
                 {/* Optional Company Letterhead Banner (Print Only) */}
                 {!hideHeaderForLetterhead && (
@@ -2432,17 +2621,17 @@ export default function EmployeePaymentRecordSheetPage() {
                 </div>
 
                 {/* Screen Only: Ultra-Modern Executive Parameters Deck */}
-                <div className="print:hidden space-y-2 mb-2.5">
+                <div className="paysheet-compact print:hidden space-y-1.5 mb-1.5">
                     {/* 1. Employee Selection & Status Card (Clean Modern Light Surface) */}
-                    <div className="bg-white border border-slate-200/90 rounded-xl p-2 sm:p-2.5 shadow-2xs text-slate-900">
-                        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+                    <div className="bg-white border border-slate-200/90 rounded-lg px-2 py-1.5 shadow-2xs text-slate-900">
+                        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
                             {/* Employee Profile & Autocomplete */}
                             <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                                <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center font-black text-xs shadow-2xs shrink-0">
+                                <div className="w-7 h-7 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center font-black text-[11px] shadow-2xs shrink-0">
                                     {employeeFullName ? employeeFullName.slice(0, 2).toUpperCase() : 'EMP'}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                                         <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.2 rounded-full ${
                                             selectedEmployeeId 
                                                 ? 'text-indigo-700 bg-indigo-50 border border-indigo-200/80' 
@@ -2462,7 +2651,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         )}
                                     </div>
                                     {/* Modern Clean Combobox Search */}
-                                    <div className="bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white border border-slate-200 focus-within:border-indigo-500 rounded-lg px-2 py-1 transition">
+                                    <div className="paysheet-emp-search bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white border border-slate-200 focus-within:border-indigo-500 rounded-md px-1.5 py-0 transition">
                                         <EmployeeSearchCombobox
                                             employees={employees}
                                             selectedEmployeeId={selectedEmployeeId}
@@ -2480,8 +2669,8 @@ export default function EmployeePaymentRecordSheetPage() {
 
                             {/* Shift Rate Pill & Actions */}
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <div className="bg-slate-50 border border-slate-200/90 rounded-lg px-3 py-1 text-center min-w-[110px]">
-                                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">Wage Rate / Hr</span>
+                                <div className="bg-slate-50 border border-slate-200/90 rounded-lg px-2 py-0.5 flex items-center gap-1.5">
+                                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Wage / Hr</span>
                                     <div className="flex items-center justify-center gap-1">
                                         <span className="text-[11px] text-emerald-600 font-bold">Rs.</span>
                                         <input
@@ -2491,7 +2680,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             value={effectiveHourlyRate}
                                             onChange={(e) => handleHourlyRateChange(e.target.value)}
                                             onFocus={handleCellSelectAll}
-                                            className="bg-transparent text-slate-900 font-bold font-mono text-sm w-12 text-center outline-none focus:bg-white rounded border border-transparent focus:border-slate-300 disabled:opacity-40"
+                                            className="bg-transparent text-slate-900 font-bold font-mono text-sm w-14 py-0 text-center outline-none focus:bg-white rounded border border-transparent focus:border-slate-300 disabled:opacity-40"
                                         />
                                     </div>
                                 </div>
@@ -2502,7 +2691,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     onClick={() => { setIsSheetLocked(false); toast.success('Saved days unlocked for editing. Click "Save Sheet" when done.'); }}
                                     disabled={!selectedEmployeeId || !isEmployeeActive}
                                     title="Saved days are locked. Click to edit them."
-                                    className="px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider text-white bg-amber-500 hover:bg-amber-600 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider text-white bg-amber-500 hover:bg-amber-600 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <Lock size={14} />
                                     Edit Saved Days
@@ -2511,8 +2700,8 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <button
                                     type="button"
                                     onClick={handleSave}
-                                    disabled={saveMutation.isPending || !selectedEmployeeId || !isEmployeeActive}
-                                    className="px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-700 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    disabled={saveMutation.isPending || isLoading || !selectedEmployeeId || !isEmployeeActive}
+                                    className="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-700 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <Save size={14} className={saveMutation.isPending ? 'animate-spin' : ''} />
                                     {saveMutation.isPending ? 'Saving...' : 'Save Sheet'}
@@ -2566,13 +2755,13 @@ export default function EmployeePaymentRecordSheetPage() {
                     {/* 2. Shift & Date Range Control Deck (Clean 3-tile grid) */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                         {/* Tile A: Shift Hours (only changes days that are not locked) */}
-                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-0.5">
                                 Shift Working Hours
                             </span>
-                            <div className="grid grid-cols-2 gap-1.5 mb-1.5">
-                                <div>
-                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">ON TIME (In)</label>
+                            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+                                <div className="flex items-center gap-1 flex-1 min-w-[110px]">
+                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">IN</label>
                                     <input
                                         ref={onTimeInputRef}
                                         type="text"
@@ -2601,11 +2790,11 @@ export default function EmployeePaymentRecordSheetPage() {
                                                 offTimeInputRef.current?.select();
                                             }
                                         }}
-                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white text-center outline-none focus:ring-1 focus:ring-indigo-500"
+                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-white text-center outline-none focus:ring-1 focus:ring-indigo-500"
                                     />
                                 </div>
-                                <div>
-                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">OFF TIME (Out)</label>
+                                <div className="flex items-center gap-1 flex-1 min-w-[110px]">
+                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">OUT</label>
                                     <input
                                         ref={offTimeInputRef}
                                         type="text"
@@ -2633,69 +2822,77 @@ export default function EmployeePaymentRecordSheetPage() {
                                                 focusGridCell(0, 1, 'next');
                                             }
                                         }}
-                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white text-center outline-none focus:ring-1 focus:ring-indigo-500"
+                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-white text-center outline-none focus:ring-1 focus:ring-indigo-500"
                                     />
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        applyShiftWorkingHours(onTime, offTime, true);
+                                        toast.success(`Applied ${onTime} - ${offTime} to all rows`);
+                                    }}
+                                    className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
+                                    title="Set all table rows below to these shift hours"
+                                >
+                                    ⚡ Apply Shift to All Rows
+                                </button>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    applyShiftWorkingHours(onTime, offTime, true);
-                                    toast.success(`Applied ${onTime} - ${offTime} to all rows`);
-                                }}
-                                className="w-full mt-1 py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-lg transition-all flex items-center justify-center gap-1 shadow-sm"
-                                title="Set all table rows below to these shift hours"
-                            >
-                                ⚡ Apply Shift to All Rows
-                            </button>
                         </div>
 
                         {/* Tile B: Pay Period Date Range */}
-                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5">
-                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-0.5">
                                 Pay Period Range
                             </span>
-                            <div className="grid grid-cols-2 gap-1.5">
-                                <div>
-                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">DATE FROM</label>
+                            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+                                <div className="flex items-center gap-1 flex-1 min-w-[130px]">
+                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">FROM</label>
                                     <input
                                         type="date"
                                         value={startDate}
                                         onChange={(e) => {
-                                            setStartDate(e.target.value);
-                                            setSearchParams({ employeeId: selectedEmployeeId, startDate: e.target.value, endDate });
+                                            const v = e.target.value;
+                                            if (!isDateStr(v)) return; // half-typed date: keep the last full date
+                                            const newEnd = endDate && v > endDate ? v : endDate; // never start after the end
+                                            setStartDate(v);
+                                            if (newEnd !== endDate) setEndDate(newEnd);
+                                            setSearchParams({ employeeId: selectedEmployeeId, startDate: v, endDate: newEnd });
                                         }}
-                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                                     />
                                 </div>
-                                <div>
-                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5">DATE TO</label>
+                                <div className="flex items-center gap-1 flex-1 min-w-[130px]">
+                                    <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">TO</label>
                                     <input
                                         type="date"
                                         value={endDate}
                                         onChange={(e) => {
-                                            setEndDate(e.target.value);
-                                            setSearchParams({ employeeId: selectedEmployeeId, startDate, endDate: e.target.value });
+                                            const v = e.target.value;
+                                            if (!isDateStr(v)) return; // half-typed date: keep the last full date
+                                            const newStart = startDate && v < startDate ? v : startDate; // never end before the start
+                                            setEndDate(v);
+                                            if (newStart !== startDate) setStartDate(newStart);
+                                            setSearchParams({ employeeId: selectedEmployeeId, startDate: newStart, endDate: v });
                                         }}
-                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
                                     />
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        applyShiftWorkingHours(onTime, offTime);
+                                        toast.success(`Applied ${onTime} - ${offTime} to all rows`);
+                                    }}
+                                    className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
+                                    title="Set all table rows below to these shift hours"
+                                >
+                                    ⚡ Apply Shift to All Rows
+                                </button>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    applyShiftWorkingHours(onTime, offTime);
-                                    toast.success(`Applied ${onTime} - ${offTime} to all rows`);
-                                }}
-                                className="w-full mt-1 py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-lg transition-all flex items-center justify-center gap-1 shadow-sm"
-                                title="Set all table rows below to these shift hours"
-                            >
-                                ⚡ Apply Shift to All Rows
-                            </button>
                         </div>
 
                         {/* Tile C: Statutory & Advance Control */}
-                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5 flex flex-col justify-between">
                             <div className="flex items-center justify-between">
                                 <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                     Statutory & Advance
@@ -2711,10 +2908,10 @@ export default function EmployeePaymentRecordSheetPage() {
                                 </label>
                             </div>
 
-                            <div className="flex items-center justify-between gap-1.5 mt-1.5">
-                                <div className="flex-1">
-                                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 block">Total Month Advance</span>
-                                    <div className="relative">
+                            <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                                <div className="flex-1 flex items-center gap-1 min-w-0">
+                                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Month Advance</span>
+                                    <div className="relative flex-1 min-w-0">
                                         <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">Rs.</span>
                                         <input
                                             type="text"
@@ -2723,14 +2920,14 @@ export default function EmployeePaymentRecordSheetPage() {
                                             placeholder="0"
                                             onChange={(e) => handleHeaderAdvanceChange(e.target.value)}
                                             onFocus={handleCellSelectAll}
-                                            className="w-full pl-6 pr-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 text-right"
+                                            className="w-full pl-6 pr-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 text-right"
                                         />
                                     </div>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setIsAdvanceModalOpen(true)}
-                                    className="mt-3.5 p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 transition cursor-pointer"
+                                    className="p-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 transition cursor-pointer"
                                     title="Record advance payment"
                                 >
                                     <Plus size={14} />
@@ -2740,39 +2937,55 @@ export default function EmployeePaymentRecordSheetPage() {
                     </div>
 
                     {/* 3. Live Financial KPI Metric Strip */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                        <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                    <div className={`grid grid-cols-2 sm:grid-cols-3 ${includeEpfEtf ? 'lg:grid-cols-7' : 'lg:grid-cols-6'} gap-1.5`}>
+                        <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Days Worked</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-slate-900 dark:text-white">{dynamicTotals.totalDays}</span>
+                            <span className="text-sm font-black font-mono block text-slate-900 dark:text-white">{dynamicTotals.totalDays}</span>
                             <span className="text-[8.5px] text-slate-400 block">({dynamicTotals.totalLeave} Off)</span>
                         </div>
-                        <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                        <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Hours</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-indigo-600 dark:text-indigo-400">{dynamicTotals.totalHoursText}</span>
+                            <span className="text-sm font-black font-mono block text-indigo-600 dark:text-indigo-400">{dynamicTotals.totalHoursText}</span>
                             <span className="text-[8.5px] text-slate-400 block">worked</span>
                         </div>
-                        <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                        <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Gross Earnings</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-slate-900 dark:text-white">Rs. {Math.round(dynamicTotals.totalSalary).toLocaleString()}</span>
+                            <span className="text-sm font-black font-mono block text-slate-900 dark:text-white">Rs. {Math.round(dynamicTotals.totalSalary).toLocaleString()}</span>
                             <span className="text-[8.5px] text-slate-400 block">
                                 Basic: Rs. {Math.round(dynamicTotals.basicSalary).toLocaleString()} {dynamicTotals.otCommission > 0 ? `| OT: Rs. ${Math.round(dynamicTotals.otCommission).toLocaleString()}` : ''}
                             </span>
                         </div>
-                        <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                        <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Advance Taken</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-amber-600 dark:text-amber-400">Rs. {Math.round(dynamicTotals.totalAdvance).toLocaleString()}</span>
+                            <span className="text-sm font-black font-mono block text-amber-600 dark:text-amber-400">Rs. {Math.round(dynamicTotals.totalAdvance).toLocaleString()}</span>
                             <span className="text-[8.5px] text-slate-400 block">deducted</span>
                         </div>
+                        {/* Deductions: sum of the Deduction column (late / early / absent cuts are negative, manual additions positive) */}
+                        <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Deductions</span>
+                            <span className={`text-sm font-black font-mono block ${
+                                Number(dynamicTotals.totalDeduction) < 0
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : Number(dynamicTotals.totalDeduction) > 0
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : 'text-slate-900 dark:text-white'
+                            }`}>
+                                {Number(dynamicTotals.totalDeduction) < 0 ? '-' : Number(dynamicTotals.totalDeduction) > 0 ? '+' : ''}Rs. {Math.abs(Math.round(Number(dynamicTotals.totalDeduction) || 0)).toLocaleString()}
+                            </span>
+                            <span className="text-[8.5px] text-slate-400 block">
+                                {Number(dynamicTotals.totalDeduction) > 0 ? 'added' : 'late / early / absent'}
+                            </span>
+                        </div>
                         {includeEpfEtf && (
-                            <div className="bg-slate-50 dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
+                            <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                                 <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block">EPF ({epfEmployeeRate}%)</span>
-                                <span className="text-sm sm:text-base font-black font-mono text-rose-600">-Rs. {Math.round(dynamicTotals.epfEmployeeDeduction).toLocaleString()}</span>
+                                <span className="text-sm font-black font-mono block text-rose-600">-Rs. {Math.round(dynamicTotals.epfEmployeeDeduction).toLocaleString()}</span>
                                 <span className="text-[8.5px] text-slate-400 block">statutory</span>
                             </div>
                         )}
-                        <div className={`bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-300 dark:border-emerald-800 p-2 rounded-xl text-center ${includeEpfEtf ? '' : 'col-span-2 sm:col-span-1'}`}>
+                        <div className={`bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-300 dark:border-emerald-800 px-2 py-1 rounded-lg text-center leading-tight ${includeEpfEtf ? 'col-span-2 sm:col-span-1' : ''}`}>
                             <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">Net Payable</span>
-                            <span className="text-base sm:text-lg font-black font-mono text-emerald-700 dark:text-emerald-400">
+                            <span className="text-sm sm:text-base font-black font-mono text-emerald-700 dark:text-emerald-400 block">
                                 Rs. {Math.round(dynamicTotals.netSalary).toLocaleString()}
                             </span>
                             <span className="text-[8.5px] text-emerald-700/80 font-bold block">Take home</span>
@@ -2793,14 +3006,9 @@ export default function EmployeePaymentRecordSheetPage() {
                     </div>
                 ) : (
                     <>
-                    {isSheetLocked && rows.some(r => r.isSaved) && (
-                        <div className="print:hidden mb-2 flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-semibold">
-                            <Lock size={14} className="shrink-0" />
-                            Days that are already saved are locked (shown with a lock), so they can't be changed by mistake. You can keep filling the other days. Click "Edit Saved Days" to change a saved day.
-                        </div>
-                    )}
-                    <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-270px)] border border-slate-200 rounded-2xl shadow-xs mb-3 relative">
-                        <table className="w-full border-collapse text-xs font-sans">
+                    {/* No inner vertical scroll: all days show at full height and the page scrolls (header row stays sticky). Sideways scroll only on narrow screens. The table's no-sticky-height class opts out of index.css's global max-height table rule. */}
+                    <div className="overflow-x-auto lg:overflow-visible border border-slate-200 rounded-2xl shadow-xs mb-3 relative">
+                        <table id="paysheet-grid" className="no-sticky-height w-full border-collapse text-xs font-sans">
                             <thead className="sticky top-0 z-20 bg-slate-100 shadow-xs border-b border-slate-300 select-none">
                                 <tr className="border-b border-slate-300 font-black text-slate-800 text-center text-[12px] uppercase tracking-wider">
                                     <th className="sticky top-0 z-20 bg-slate-100 border-r border-slate-200 py-2.5 px-1.5 w-12 text-slate-800">
@@ -3154,6 +3362,9 @@ export default function EmployeePaymentRecordSheetPage() {
                     </div>
                 )}
 
+                {/* Summary cards: Days Worked, Leaves, Total Hours */}
+                {renderPrintStatCards()}
+
                 {/* Metadata Section */}
                 <table className="w-full text-xs font-sans text-black mb-3 border-collapse">
                     <tbody>
@@ -3184,23 +3395,25 @@ export default function EmployeePaymentRecordSheetPage() {
                 <table className="w-full text-xs font-sans border-collapse mb-0">
                     <thead>
                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
-                            <th className="py-1.5 px-2 text-left font-bold w-[17%]">Date</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[15%]">IN</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[15%]">OUT</th>
-                            <th className="py-1.5 px-2 text-center font-bold w-[15%]">HOURS</th>
-                            <th className="py-1.5 px-2 text-right font-bold w-[19%]">DAY SALARY</th>
-                            <th className="py-1.5 px-2 text-right font-bold w-[19%]">ADVANCE</th>
+                            <th className="py-1.5 px-2 text-left font-bold w-[16%]">Date</th>
+                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">IN</th>
+                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">OUT</th>
+                            <th className="py-1.5 px-2 text-center font-bold w-[12%]">HOURS</th>
+                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">DAY SALARY</th>
+                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">ADVANCE</th>
+                            <th className="py-1.5 px-2 text-right font-bold w-[16%]">DEDUCTION</th>
                         </tr>
                     </thead>
                     <tbody>
                         {printableRows.map((r, i) => (
                             <tr key={i} className="text-black">
                                 <td className="py-1 px-2 text-left">{formatPrintDate(r.date)}</td>
-                                <td className="py-1 px-2 text-center font-mono">{formatPrintTime(r.inTime || r.in)}</td>
-                                <td className="py-1 px-2 text-center font-mono">{formatPrintTime(r.outTime || r.out)}</td>
-                                <td className="py-1 px-2 text-center font-mono">{formatPrintDuration(r)}</td>
+                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
+                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
+                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintDuration(r))}</td>
                                 <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.daySalary)}</td>
                                 <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.advance)}</td>
+                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(printRowDeduction(r))}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -3214,9 +3427,13 @@ export default function EmployeePaymentRecordSheetPage() {
                             <td className="font-bold py-0.5">Total Salary</td>
                             <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalSalary)}</td>
                         </tr>
+                        <tr>
+                            <td className="font-bold py-0.5">Total Advances</td>
+                            <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                        </tr>
                         <tr className="border-b border-black">
-                            <td className="font-bold py-0.5 pb-1">Total Advances</td>
-                            <td className="text-right py-0.5 pb-1 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                            <td className="font-bold py-0.5 pb-1">Deductions</td>
+                            <td className="text-right py-0.5 pb-1 font-mono">{formatPrintCurrency(dynamicTotals.totalDeduction)}</td>
                         </tr>
                         {includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 && (
                             <tr className="border-b border-black">
@@ -3305,6 +3522,9 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                 )}
 
+                                {/* Summary cards: Days Worked, Leaves, Total Hours */}
+                                {renderPrintStatCards()}
+
                                 {/* Metadata Section */}
                                 <table className="w-full text-xs font-sans text-black mb-3 border-collapse">
                                     <tbody>
@@ -3335,23 +3555,25 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <table className="w-full text-xs font-sans border-collapse mb-0">
                                     <thead>
                                         <tr className="border-t border-b border-black text-[11px] font-bold text-black uppercase">
-                                            <th className="py-2 px-2 text-left font-bold w-[17%]">Date</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[15%]">IN</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[15%]">OUT</th>
-                                            <th className="py-2 px-2 text-center font-bold w-[15%]">HOURS</th>
-                                            <th className="py-2 px-2 text-right font-bold w-[19%]">DAY SALARY</th>
-                                            <th className="py-2 px-2 text-right font-bold w-[19%]">ADVANCE</th>
+                                            <th className="py-2 px-2 text-left font-bold w-[16%]">Date</th>
+                                            <th className="py-2 px-2 text-center font-bold w-[12%]">IN</th>
+                                            <th className="py-2 px-2 text-center font-bold w-[12%]">OUT</th>
+                                            <th className="py-2 px-2 text-center font-bold w-[12%]">HOURS</th>
+                                            <th className="py-2 px-2 text-right font-bold w-[16%]">DAY SALARY</th>
+                                            <th className="py-2 px-2 text-right font-bold w-[16%]">ADVANCE</th>
+                                            <th className="py-2 px-2 text-right font-bold w-[16%]">DEDUCTION</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {printableRows.map((r, i) => (
                                             <tr key={i} className="text-black">
                                                 <td className="py-1 px-2 text-left">{formatPrintDate(r.date)}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{formatPrintTime(r.inTime || r.in)}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{formatPrintTime(r.outTime || r.out)}</td>
-                                                <td className="py-1 px-2 text-center font-mono">{formatPrintDuration(r)}</td>
+                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.inTime || r.in))}</td>
+                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintTime(r.outTime || r.out))}</td>
+                                                <td className="py-1 px-2 text-center font-mono">{(r.__off ? '-' : formatPrintDuration(r))}</td>
                                                 <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.daySalary)}</td>
                                                 <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(r.advance)}</td>
+                                                <td className="py-1 px-2 text-right font-mono">{formatPrintCurrency(printRowDeduction(r))}</td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -3362,22 +3584,16 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <table className="w-64 ml-auto text-xs font-sans text-black border-collapse">
                                     <tbody>
                                         <tr>
-                                            <td className="font-bold py-0.5">Basic Salary</td>
-                                            <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.basicSalary)}</td>
-                                        </tr>
-                                        {dynamicTotals.otCommission > 0 && (
-                                            <tr>
-                                                <td className="font-bold py-0.5">OT / Commission</td>
-                                                <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.otCommission)}</td>
-                                            </tr>
-                                        )}
-                                        <tr className="border-t border-gray-300">
                                             <td className="font-bold py-0.5">Total Salary</td>
                                             <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalSalary)}</td>
                                         </tr>
+                                        <tr>
+                                            <td className="font-bold py-0.5">Total Advances</td>
+                                            <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                                        </tr>
                                         <tr className="border-b border-black">
-                                            <td className="font-bold py-0.5 pb-1">Total Advances</td>
-                                            <td className="text-right py-0.5 pb-1 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                                            <td className="font-bold py-0.5 pb-1">Deductions</td>
+                                            <td className="text-right py-0.5 pb-1 font-mono">{formatPrintCurrency(dynamicTotals.totalDeduction)}</td>
                                         </tr>
                                         {includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 && (
                                             <tr className="border-b border-black">
@@ -3416,6 +3632,19 @@ export default function EmployeePaymentRecordSheetPage() {
                     setIsPayslipModalOpen(false);
                     handleOpenPayModal();
                 }}
+            />
+
+            {/* Save Sheet confirm (v62): nothing is saved until "Yes, Save" is clicked */}
+            <ConfirmDialog
+                isOpen={Boolean(saveConfirm)}
+                onClose={() => { if (!saveMutation.isPending) setSaveConfirm(null); }}
+                onConfirm={handleConfirmSave}
+                title="Save payment sheet?"
+                message={saveConfirm ? `Save ${employeeFullName || 'this employee'}'s sheet for ${startDate} to ${endDate}? ${saveConfirm.worked} worked day(s)${saveConfirm.changed ? `, ${saveConfirm.changed} changed day(s)` : ', no changes since the last save'}. Saved days will be locked.` : ''}
+                confirmLabel="Yes, Save"
+                cancelLabel="Cancel"
+                variant="primary"
+                loading={saveMutation.isPending}
             />
 
             {/* Pay Salary & Settle Cycle Modal */}

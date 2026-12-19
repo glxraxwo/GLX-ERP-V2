@@ -7,15 +7,11 @@ import Settings from '../models/Settings.js';
 import SalaryPayment from '../models/SalaryPayment.js';
 import { createAuditLog } from '../utils/auditLogger.js';
 import { formatHoursHM, minutesToHours, payForHours, roundHoursToMinute } from '../utils/timeFormat.js';
+import { toDateStr, todayStr, addDays, dayNameOf, dayStartUtc, dayEndUtc } from '../utils/localDate.js';
 
-// Helper: Format Date to YYYY-MM-DD
-const formatDateStr = (d) => {
-    const date = new Date(d);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-};
+// Helper: calendar day 'YYYY-MM-DD' in Sri Lanka time (Asia/Colombo), whatever time zone the
+// server runs in. A 'YYYY-MM-DD' string is returned as it is. See utils/localDate.js.
+const formatDateStr = (d) => toDateStr(d);
 
 // Helper: Calculate working hours with overnight shift support
 export const calculateWorkingHours = (inTimeStr, outTimeStr, unpaidBreakMinutes = 0) => {
@@ -37,11 +33,7 @@ export const calculateWorkingHours = (inTimeStr, outTimeStr, unpaidBreakMinutes 
 };
 
 // Helper: Day name in uppercase
-const getDayName = (dateStr) => {
-    const days = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-    const d = new Date(dateStr + 'T00:00:00');
-    return days[d.getDay()] || '';
-};
+const getDayName = (dateStr) => dayNameOf(dateStr);
 
 // Helper: Get employee's registered payment rate from employee profile
 export const getEmployeeRegisteredRate = (employee, fallback = 260) => {
@@ -71,7 +63,7 @@ export const getEmployeeRegisteredRate = (employee, fallback = 260) => {
  */
 export const getDailyManualAttendance = asyncHandler(async (req, res) => {
     const { date } = req.query;
-    const selectedDateStr = date || formatDateStr(new Date());
+    const selectedDateStr = date || todayStr();
 
     // 1. Fetch all employees (active & inactive) and settings
     const [employees, settings] = await Promise.all([
@@ -97,9 +89,9 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
     // 3. Query advances on this date (with timezone tolerance)
     const [dY, dM, dD] = selectedDateStr.split('-').map(Number);
     const dayQueryStart = new Date(Date.UTC(dY, dM - 1, dD, 0, 0, 0));
-    dayQueryStart.setDate(dayQueryStart.getDate() - 1);
+    dayQueryStart.setUTCDate(dayQueryStart.getUTCDate() - 1);
     const dayQueryEnd = new Date(Date.UTC(dY, dM - 1, dD, 23, 59, 59, 999));
-    dayQueryEnd.setDate(dayQueryEnd.getDate() + 1);
+    dayQueryEnd.setUTCDate(dayQueryEnd.getUTCDate() + 1);
 
     const existingAdvances = await SalaryAdvance.find({
         status: { $ne: 'rejected' },
@@ -370,10 +362,9 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
 
     // Advance record sync
     for (const adv of advancesToUpsert) {
-        const start = new Date(adv.date);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(adv.date);
-        end.setHours(23, 59, 59, 999);
+        const advDay = toDateStr(adv.date);
+        const start = dayStartUtc(advDay);
+        const end = dayEndUtc(advDay);
 
         const existingAdv = await SalaryAdvance.findOne({
             employeeId: adv.employeeId,
@@ -425,12 +416,9 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     }
 
     // Default to last 30 days if not provided
-    const today = new Date();
-    const defaultStart = new Date();
-    defaultStart.setDate(today.getDate() - 30);
-
-    const startStr = startDate || formatDateStr(defaultStart);
-    const endStr = endDate || formatDateStr(today);
+    const today = todayStr();
+    const startStr = toDateStr(startDate) || addDays(today, -30);
+    const endStr = toDateStr(endDate) || today;
 
     const startObj = new Date(startStr + 'T00:00:00.000Z');
     const endObj = new Date(endStr + 'T23:59:59.999Z');
@@ -440,9 +428,9 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     const [sY, sM, sD] = startStr.split('-').map(Number);
     const [eY, eM, eD] = endStr.split('-').map(Number);
     const advQueryStart = new Date(Date.UTC(sY, sM - 1, sD, 0, 0, 0));
-    advQueryStart.setDate(advQueryStart.getDate() - 2);
+    advQueryStart.setUTCDate(advQueryStart.getUTCDate() - 2);
     const advQueryEnd = new Date(Date.UTC(eY, eM - 1, eD, 23, 59, 59, 999));
-    advQueryEnd.setDate(advQueryEnd.getDate() + 2);
+    advQueryEnd.setUTCDate(advQueryEnd.getUTCDate() + 2);
 
     const existingAdvances = await SalaryAdvance.find({
         employeeId: employee._id,
@@ -482,7 +470,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
 
     // Generate date sequence
     const rows = [];
-    const curr = new Date(startObj);
+    // Walk the days as 'YYYY-MM-DD' strings (no Date maths, so no day can shift with time zones)
+    let curr = startStr;
 
     let totalLeave = 0;
     let totalDays = 0;
@@ -494,8 +483,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     const defaultShiftOn = employee.defaultOnTime || settings?.defaultOnTime || '08:00';
     const defaultShiftOff = employee.defaultOffTime || settings?.defaultOffTime || '18:00';
 
-    while (curr <= endObj) {
-        const dateStr = formatDateStr(curr);
+    while (curr && curr <= endStr) {
+        const dateStr = curr;
         const dayName = getDayName(dateStr);
         const att = attendanceMap.get(dateStr);
 
@@ -559,6 +548,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
                 advance,
                 deduction,
                 reason,
+                // Whether the saved deduction was typed by hand (null = saved before this was recorded)
+                deductionManual: typeof att.deductionManual === 'boolean' ? att.deductionManual : null,
                 attendanceId: att._id,
                 // Only days that were saved with something filled in count as saved (and get locked on the sheet)
                 isSaved: Boolean(att.isManualSheetSaved) && (isTicked || Number(att.dailyAdvance) > 0 || deduction !== 0),
@@ -596,7 +587,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         }
 
         rows.push(row);
-        curr.setDate(curr.getDate() + 1);
+        curr = addDays(curr, 1);
     }
 
     const netSalary = Math.max(0, totalSalary - totalAdvance + totalDeduction);
@@ -801,9 +792,19 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         ? Number(inputRate)
         : getEmployeeRegisteredRate(employee, settings?.defaultHourlyRate || 260);
     const bulkOperations = [];
+    // Every row day as a plain 'YYYY-MM-DD' Sri Lanka calendar day before anything is saved
+    rows.forEach(r => { if (r && r.date) r.date = toDateStr(r.date); });
+
+    // Paid (settled) days are never overwritten by a sheet save (v62)
+    const rowDates = rows.filter(r => r && r.date).map(r => r.date);
+    const paidDays = rowDates.length
+        ? await Attendance.find({ employeeId, dateString: { $in: rowDates }, isSettled: true }).select('dateString').lean()
+        : [];
+    const paidDateSet = new Set(paidDays.map(a => a.dateString));
 
     for (const row of rows) {
         if (!row.date) continue;
+        if (paidDateSet.has(row.date)) continue;
 
         const isTicked = Boolean(row.isTicked);
         const inTimeStr = row.inTime || '08:00';
@@ -833,6 +834,7 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
                         dailyAdvance: advance,
                         dailyDeduction: deduction,
                         deductionReason: reason,
+                        deductionManual: Boolean(row.deductionEdited),
                         status: isTicked ? 'present' : 'absent',
                         checkInMethod: 'manual_spreadsheet',
                         isManualSheetSaved: true,
@@ -851,19 +853,20 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
     // Sync non-zero advances to SalaryAdvance collection
     for (const row of rows) {
         const advanceAmount = Number(row.advance) || 0;
-        if (advanceAmount > 0 && row.date) {
-            const [y, m, d] = row.date.split('-').map(Number);
-            const dayStart = new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
-            const dayEnd = new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999));
-
-            const existingAdv = await SalaryAdvance.findOne({
+        if (advanceAmount > 0 && row.date && !paidDateSet.has(row.date)) {
+            const dayStart = dayStartUtc(row.date);
+            // Look one day either side, then keep only the advance whose Sri Lanka day is this row's day
+            // (the same rule the sheet uses to show it), so an advance saved at e.g. 00:10 Sri Lanka time
+            // is updated instead of being added a second time.
+            const nearby = await SalaryAdvance.find({
                 employeeId: employee._id,
                 status: { $ne: 'rejected' },
                 $or: [
-                    { date: { $gte: dayStart, $lte: dayEnd } },
-                    { createdAt: { $gte: dayStart, $lte: dayEnd } }
+                    { date: { $gte: dayStartUtc(addDays(row.date, -1)), $lte: dayEndUtc(addDays(row.date, 1)) } },
+                    { createdAt: { $gte: dayStartUtc(addDays(row.date, -1)), $lte: dayEndUtc(addDays(row.date, 1)) } }
                 ]
-            });
+            }).sort({ createdAt: 1 });
+            const existingAdv = nearby.find(a => formatDateStr(a.date || a.createdAt) === row.date) || null;
 
             if (existingAdv) {
                 existingAdv.amount = advanceAmount;
@@ -881,9 +884,18 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         }
     }
 
+    // Read back how many days really carry this save, so the screen never says "saved" when it wasn't
+    const savedCount = bulkOperations.length
+        ? await Attendance.countDocuments({ employeeId, dateString: { $in: rowDates.filter(d => !paidDateSet.has(d)) }, isManualSheetSaved: true })
+        : 0;
+
     res.json({
         success: true,
-        message: `Successfully saved ${bulkOperations.length} payment sheet rows`
+        savedCount,
+        skippedPaidCount: paidDateSet.size,
+        message: savedCount > 0
+            ? `Successfully saved ${savedCount} payment sheet rows`
+            : (paidDateSet.size > 0 ? 'Nothing saved: every day on this sheet is already paid.' : 'Nothing was saved. Please check the sheet and save again.')
     });
 });
 
@@ -932,8 +944,8 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
                 isInactive: true
             },
             period: {
-                startDate: startDate || formatDateStr(new Date()),
-                endDate: endDate || formatDateStr(new Date()),
+                startDate: startDate || todayStr(),
+                endDate: endDate || todayStr(),
                 totalDays: 0,
                 totalHours: 0
             },
@@ -1033,20 +1045,16 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
         }
     }
 
-    const today = new Date();
-    const defaultStart = new Date();
-    defaultStart.setDate(today.getDate() - 30);
+    const today = todayStr();
 
     // If no startDate provided and last settlement date exists, start from next day after settlement
-    let effectiveStartStr = startDate;
+    let effectiveStartStr = toDateStr(startDate);
     if (!effectiveStartStr && employee.lastSalarySettlementDateString) {
-        const nextDay = new Date(employee.lastSalarySettlementDateString + 'T00:00:00.000Z');
-        nextDay.setDate(nextDay.getDate() + 1);
-        effectiveStartStr = formatDateStr(nextDay);
+        effectiveStartStr = addDays(toDateStr(employee.lastSalarySettlementDateString), 1);
     }
 
-    const startStr = effectiveStartStr || formatDateStr(defaultStart);
-    const endStr = endDate || formatDateStr(today);
+    const startStr = effectiveStartStr || addDays(today, -30);
+    const endStr = toDateStr(endDate) || today;
 
     // Get attendance records in date range: strictly count explicitly ticked records
     const attendances = await Attendance.find({
@@ -1083,9 +1091,9 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
     const [sY, sM, sD] = startStr.split('-').map(Number);
     const [eY, eM, eD] = endStr.split('-').map(Number);
     const advQueryStart = new Date(Date.UTC(sY, sM - 1, sD, 0, 0, 0));
-    advQueryStart.setDate(advQueryStart.getDate() - 2);
+    advQueryStart.setUTCDate(advQueryStart.getUTCDate() - 2);
     const advQueryEnd = new Date(Date.UTC(eY, eM - 1, eD, 23, 59, 59, 999));
-    advQueryEnd.setDate(advQueryEnd.getDate() + 2);
+    advQueryEnd.setUTCDate(advQueryEnd.getUTCDate() + 2);
 
     const existingAdvances = await SalaryAdvance.find({
         employeeId: employee._id,
@@ -1368,8 +1376,8 @@ export const saveManualAttendancePolicies = asyncHandler(async (req, res) => {
 export const payEmployeeSalary = asyncHandler(async (req, res) => {
     const {
         employeeId,
-        periodStartDate,
-        periodEndDate,
+        periodStartDate: rawPeriodStart,
+        periodEndDate: rawPeriodEnd,
         paymentDate,
         paymentMethod = 'cash',
         bankAccountId,
@@ -1384,9 +1392,16 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         res.status(400);
         throw new Error('Employee ID is required');
     }
+    // Pay period days are plain 'YYYY-MM-DD' Sri Lanka calendar days
+    const periodStartDate = toDateStr(rawPeriodStart);
+    const periodEndDate = toDateStr(rawPeriodEnd);
     if (!periodStartDate || !periodEndDate) {
         res.status(400);
         throw new Error('Period start date and end date are required');
+    }
+    if (periodStartDate > periodEndDate) {
+        res.status(400);
+        throw new Error('Period start date cannot be after the end date');
     }
 
     const [employee, settings] = await Promise.all([
@@ -1404,8 +1419,9 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         throw new Error('Cannot process salary payment for an inactive employee. Inactive accounts are fully locked.');
     }
 
-    const payDate = paymentDate ? new Date(paymentDate) : new Date();
-    const payDateStr = formatDateStr(payDate);
+    // Payment day as a Sri Lanka calendar day; stored like every other day (UTC midnight)
+    const payDateStr = toDateStr(paymentDate) || todayStr();
+    const payDate = dayStartUtc(payDateStr);
 
     // Only settle up to the LAST day that actually has work / advance / deduction filled in.
     // Otherwise paying would also close all the empty future days of the period, and the
@@ -1459,9 +1475,9 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     const [sY, sM, sD] = periodStartDate.split('-').map(Number);
     const [eY, eM, eD] = periodEndDate.split('-').map(Number);
     const advQueryStart = new Date(Date.UTC(sY, sM - 1, sD, 0, 0, 0));
-    advQueryStart.setDate(advQueryStart.getDate() - 2);
+    advQueryStart.setUTCDate(advQueryStart.getUTCDate() - 2);
     const advQueryEnd = new Date(Date.UTC(eY, eM - 1, eD, 23, 59, 59, 999));
-    advQueryEnd.setDate(advQueryEnd.getDate() + 2);
+    advQueryEnd.setUTCDate(advQueryEnd.getUTCDate() + 2);
 
     const activeAdvances = await SalaryAdvance.find({
         employeeId: employee._id,
@@ -1569,6 +1585,13 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         paidBy: req.user?._id
     });
 
+    // Guard (Dilum, Dec 2026): the saved pay period must start on the day that was asked for
+    // (the paysheet's "Date From"), never on the first worked day. Unworked days at the start stay in
+    // the period with 0 pay. See frontend/src/utils/payPeriod.js.
+    if (salaryPayment.periodStartDate !== periodStartDate) {
+        res.status(500);
+        throw new Error(`Pay period start changed from ${periodStartDate} to ${salaryPayment.periodStartDate}. Payment not saved.`);
+    }
     await salaryPayment.save();
 
     // 5. Mark attendances up to periodEndDate as settled
@@ -1851,7 +1874,7 @@ export const updateSalaryPayment = asyncHandler(async (req, res) => {
         }
         if (ds !== payment.paymentDateString) {
             const [y, m, d] = ds.split('-').map(Number);
-            setField('paymentDate', new Date(y, m - 1, d, 12, 0, 0));
+            setField('paymentDate', new Date(Date.UTC(y, m - 1, d, 0, 0, 0)));
             setField('paymentDateString', ds);
         }
     }

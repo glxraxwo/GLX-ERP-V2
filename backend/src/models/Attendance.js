@@ -59,6 +59,9 @@ const attendanceSchema = new mongoose.Schema({
     dailyAdvance: { type: Number, default: 0 },
     dailyDeduction: { type: Number, default: 0 },
     deductionReason: { type: String, default: 'FILL' },
+    // true = the deduction/reason was typed by hand on the manual paysheet (policies must not overwrite it);
+    // false = filled by the late/early/absent policies. Unset on days saved before v57.
+    deductionManual: { type: Boolean },
     defaultOnTime: { type: String, default: '08:00' },
     defaultOffTime: { type: String, default: '17:00' },
     isOvernight: { type: Boolean, default: false },

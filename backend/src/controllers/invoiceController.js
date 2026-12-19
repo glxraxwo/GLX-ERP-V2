@@ -469,7 +469,7 @@ const buildFlexibleVehicleRegex = (raw) => {
 export const getInvoices = asyncHandler(async (req, res) => {
     const {
         search, vehicleNo, customerId, paymentStatus, status, agingBucket, invoiceType,
-        startDate, endDate,
+        startDate, endDate, credit,
         page = 1, limit = 20,
         sortBy = 'invoiceDate', sortOrder = 'desc',
     } = req.query;
@@ -518,6 +518,16 @@ export const getInvoices = asyncHandler(async (req, res) => {
         } else {
             filter.status = status;
         }
+    }
+    if (credit === 'true' || credit === true) {
+        // Credit Invoices: only invoices that still have money outstanding
+        // (not fully paid, not cancelled, not converted into another document).
+        andConditions.push(
+            { paymentStatus: { $in: ['unpaid', 'partially_paid', 'overdue'] } },
+            { balanceDue: { $gt: 0 } },
+            { status: { $nin: ['converted', 'cancelled'] } },
+            { $or: [{ convertedAs: null }, { convertedAs: { $exists: false } }] },
+        );
     }
     if (agingBucket) filter.agingBucket = agingBucket;
     if (startDate || endDate) {

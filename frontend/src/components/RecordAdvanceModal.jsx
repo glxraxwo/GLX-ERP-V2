@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { todayStr } from '../utils/localDate';
 import { 
     X, 
     Calendar, 
@@ -28,13 +29,7 @@ export default function RecordAdvanceModal({
     const { data: employeesData } = useEmployees({ status: 'active', limit: 1000 });
     const employees = employeesData?.data || [];
 
-    const getTodayStr = () => {
-        const d = new Date();
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    };
+    const getTodayStr = () => todayStr(); // today in Sri Lanka
 
     const [employeeId, setEmployeeId] = useState(defaultEmployeeId);
     const [searchTerm, setSearchTerm] = useState('');
@@ -94,7 +89,8 @@ export default function RecordAdvanceModal({
         try {
             await advancesApi.create({
                 employeeId,
-                date: new Date(date + 'T12:00:00'),
+                // Noon Sri Lanka time on the chosen day, so it is the same calendar day in every time zone check
+                date: new Date(date + 'T12:00:00+05:30'),
                 amount: numAmount,
                 reason: reason ? `${reason} (${paymentMethod})` : `Salary Advance (${paymentMethod})`,
                 status: autoApprove ? 'approved' : 'pending',

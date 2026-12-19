@@ -188,7 +188,7 @@ export default function InvoicesPage() {
     };
 
     const [filters, setFilters] = useState({
-        search: '', paymentStatus: '', agingBucket: '', invoiceType: 'commercial',
+        search: '', paymentStatus: '', agingBucket: '', invoiceType: 'commercial', credit: '',
         startDate: '', endDate: '',
         page: 1, limit: 15,
     });
@@ -625,9 +625,9 @@ export default function InvoicesPage() {
                         {/* Invoice Type & Status Filter Pills */}
                         <div className="flex overflow-x-auto flex-nowrap border-b border-gray-200 dark:border-slate-700 bg-white dark:bg-[#111F33] rounded-t-xl">
                             <button
-                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'commercial', paymentStatus: '', status: '', page: 1 }))}
+                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'commercial', paymentStatus: '', status: '', credit: '', page: 1 }))}
                                 className={`flex-1 py-3 px-4 text-xs md:text-sm font-semibold border-b-2 text-center transition-all ${
-                                    filters.invoiceType === 'commercial' && !filters.paymentStatus && !filters.status
+                                    filters.invoiceType === 'commercial' && !filters.paymentStatus && !filters.status && !filters.credit
                                         ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-slate-50 dark:bg-slate-800/60'
                                         : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                                 }`}
@@ -635,9 +635,9 @@ export default function InvoicesPage() {
                                 Standard / Commercial
                             </button>
                             <button
-                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'commercial', paymentStatus: 'paid', status: '', page: 1 }))}
+                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'commercial', paymentStatus: 'paid', status: '', credit: '', page: 1 }))}
                                 className={`flex-1 py-3 px-4 text-xs md:text-sm font-semibold border-b-2 text-center transition-all ${
-                                    filters.invoiceType === 'commercial' && filters.paymentStatus === 'paid' && !filters.status
+                                    filters.invoiceType === 'commercial' && filters.paymentStatus === 'paid' && !filters.status && !filters.credit
                                         ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-slate-50 dark:bg-slate-800/60'
                                         : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                                 }`}
@@ -645,9 +645,9 @@ export default function InvoicesPage() {
                                 Fully Paid Invoices
                             </button>
                             <button
-                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'proforma', paymentStatus: '', status: '', page: 1 }))}
+                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'proforma', paymentStatus: '', status: '', credit: '', page: 1 }))}
                                 className={`flex-1 py-3 px-4 text-xs md:text-sm font-semibold border-b-2 text-center transition-all ${
-                                    filters.invoiceType === 'proforma' && !filters.status
+                                    filters.invoiceType === 'proforma' && !filters.status && !filters.credit
                                         ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-slate-50 dark:bg-slate-800/60'
                                         : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                                 }`}
@@ -655,14 +655,14 @@ export default function InvoicesPage() {
                                 Proforma Invoices
                             </button>
                             <button
-                                onClick={() => setFilters((f) => ({ ...f, invoiceType: '', paymentStatus: '', status: 'converted', page: 1 }))}
+                                onClick={() => setFilters((f) => ({ ...f, invoiceType: 'commercial', paymentStatus: '', status: '', credit: 'true', page: 1 }))}
                                 className={`flex-1 py-3 px-4 text-xs md:text-sm font-semibold border-b-2 text-center transition-all ${
-                                    filters.status === 'converted'
-                                        ? 'border-purple-600 text-purple-600 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/40 font-bold'
+                                    filters.credit
+                                        ? 'border-amber-600 text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/40 font-bold'
                                         : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                                 }`}
                             >
-                                Converted Invoices
+                                Credit Invoices
                             </button>
                         </div>
 

@@ -15,6 +15,7 @@ import NormalPayslipModal from '../components/NormalPayslipModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
 import PaySalaryModal from '../components/PaySalaryModal';
 import SalaryPaymentsRecords from '../components/hr/SalaryPaymentsRecords';
+import { todayStr, toDateStr } from '../utils/localDate';
 
 const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -23,9 +24,9 @@ const MONTH_NAMES = [
 
 export default function MonthlySalaryPayslipsPage() {
     const navigate = useNavigate();
-    const today = new Date();
-    const [selectedYear, setSelectedYear] = useState(today.getFullYear());
-    const [selectedMonth, setSelectedMonth] = useState(today.getMonth() + 1); // 1-12
+    const todayYmd = todayStr(); // Sri Lanka calendar day
+    const [selectedYear, setSelectedYear] = useState(Number(todayYmd.slice(0, 4)));
+    const [selectedMonth, setSelectedMonth] = useState(Number(todayYmd.slice(5, 7))); // 1-12
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedDept, setSelectedDept] = useState('ALL');
     const [includeEpfEtf, setIncludeEpfEtf] = useState(false);
@@ -117,8 +118,8 @@ export default function MonthlySalaryPayslipsPage() {
             if (adv.status === 'rejected') return;
             const empId = adv.employeeId?._id || adv.employeeId;
             if (!empId) return;
-            const d = new Date(adv.date || adv.createdAt);
-            if (d.getFullYear() === selectedYear && d.getMonth() + 1 === selectedMonth) {
+            const advDay = toDateStr(adv.date || adv.createdAt); // Sri Lanka calendar day of the advance
+            if (Number(advDay.slice(0, 4)) === selectedYear && Number(advDay.slice(5, 7)) === selectedMonth) {
                 map[String(empId)] = (map[String(empId)] || 0) + Number(adv.amount || 0);
             }
         });
@@ -256,8 +257,8 @@ export default function MonthlySalaryPayslipsPage() {
     };
 
     const handleCurrentMonth = () => {
-        setSelectedYear(today.getFullYear());
-        setSelectedMonth(today.getMonth() + 1);
+        setSelectedYear(Number(todayYmd.slice(0, 4)));
+        setSelectedMonth(Number(todayYmd.slice(5, 7)));
     };
 
     // Open Payslip Modal for Employee
@@ -449,7 +450,7 @@ Thank you for your hard work!`;
                             type="button"
                             onClick={handleCurrentMonth}
                             className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
-                                selectedMonth === today.getMonth() + 1 && selectedYear === today.getFullYear()
+                                selectedMonth === Number(todayYmd.slice(5, 7)) && selectedYear === Number(todayYmd.slice(0, 4))
                                     ? 'bg-indigo-600 text-white shadow-2xs'
                                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
                             }`}

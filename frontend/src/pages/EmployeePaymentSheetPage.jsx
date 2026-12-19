@@ -12,25 +12,10 @@ import ProtectedView from '../components/security/ProtectedView';
 import SendPaymentSheetSmsModal from '../components/SendPaymentSheetSmsModal';
 import { useEmployee } from '../features/hr/useHr';
 import { getDocTranslation } from '../utils/documentTranslations';
+import { todayStr, addDays, toPrintDate } from '../utils/localDate';
 
 // Helper: Format Date to M/D/YYYY matching physical payment sheet (e.g. 8/8/2026)
-const formatPrintDate = (val) => {
-    if (!val) return '';
-    if (typeof val === 'string' && val.includes('-')) {
-        const parts = val.split('-');
-        if (parts.length === 3) {
-            const y = parts[0];
-            const m = parseInt(parts[1], 10);
-            const d = parseInt(parts[2], 10);
-            if (!isNaN(m) && !isNaN(d)) {
-                return `${m}/${d}/${y}`;
-            }
-        }
-    }
-    const d = new Date(val);
-    if (isNaN(d.getTime())) return String(val);
-    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
-};
+const formatPrintDate = (val) => toPrintDate(val);
 
 // Helper: Format Time to HH:mm:00 (e.g. 08:40:00)
 const formatPrintTime = (val) => {
@@ -90,12 +75,11 @@ export default function EmployeePaymentSheetPage() {
     const t = getDocTranslation(lang);
 
     // Default to last 30 days
-    const today = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(today.getDate() - 30);
+    // Sri Lanka calendar days. toISOString() gave the UTC day, which is yesterday before 5:30 AM here.
+    const todayYmd = todayStr();
 
-    const [startDate, setStartDate] = useState(thirtyDaysAgo.toISOString().split('T')[0]);
-    const [endDate, setEndDate] = useState(today.toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(addDays(todayYmd, -30));
+    const [endDate, setEndDate] = useState(todayYmd);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(false);
 

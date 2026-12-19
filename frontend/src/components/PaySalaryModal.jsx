@@ -6,6 +6,7 @@ import api from '../api/axios';
 import AddBankAccountButton from './finance/AddBankAccountButton';
 import { manualAttendanceApi } from '../features/hr/hrApi';
 import { formatHoursHM } from '../utils/timeFormat';
+import { todayStr } from '../utils/localDate';
 
 export default function PaySalaryModal({
     isOpen,
@@ -19,19 +20,14 @@ export default function PaySalaryModal({
 }) {
     const queryClient = useQueryClient();
 
-    const todayStr = () => {
-        const d = new Date();
-        const yr = d.getFullYear();
-        const mo = String(d.getMonth() + 1).padStart(2, '0');
-        const da = String(d.getDate()).padStart(2, '0');
-        return `${yr}-${mo}-${da}`;
-    };
 
     const [paymentDate, setPaymentDate] = useState(todayStr());
     const [paymentMethod, setPaymentMethod] = useState('cash');
     const [bankAccountId, setBankAccountId] = useState('');
     const [reference, setReference] = useState('');
     const [notes, setNotes] = useState('');
+    // Second step: a final "Are you sure?" check before the salary is recorded.
+    const [showConfirm, setShowConfirm] = useState(false);
 
     // Fetch bank accounts
     const { data: bankAccountsData } = useQuery({
@@ -51,6 +47,7 @@ export default function PaySalaryModal({
             setBankAccountId('');
             setReference('');
             setNotes('');
+            setShowConfirm(false);
         }
     }, [isOpen]);
 
@@ -63,12 +60,14 @@ export default function PaySalaryModal({
             queryClient.invalidateQueries({ queryKey: ['salary-payments'] });
             queryClient.invalidateQueries({ queryKey: ['manual-attendance-daily'] });
             queryClient.invalidateQueries({ queryKey: ['advances'] });
+            setShowConfirm(false);
             onClose();
             if (onPaymentSuccess && res.salaryPayment) {
                 onPaymentSuccess(res.salaryPayment);
             }
         },
         onError: (err) => {
+            setShowConfirm(false);
             toast.error(err.response?.data?.message || err.message || 'Failed to record salary payment');
         }
     });
@@ -80,6 +79,31 @@ export default function PaySalaryModal({
     const empCode = employee?.employeeCode || employee?.payrollNumber || 'EMP';
     const netPayable = totals.netSalary !== undefined ? totals.netSalary : 0;
 
+    const methodLabels = {
+        cash: 'Cash (මුදල්)',
+        bank_transfer: 'Bank Transfer (බැංකු තැන්පතු)',
+        cheque: 'Cheque (චෙක්පත්)'
+    };
+    const selectedBank = bankAccounts.find((acc) => acc._id === bankAccountId);
+
+    // Step 1: check the form, then ask for a final confirmation.
+    const handleRequestConfirm = () => {
+        if (!employee?._id && !employee?.id) {
+            toast.error('No employee selected');
+            return;
+        }
+        if (!startDate || !endDate) {
+            toast.error('Pay period dates are required');
+            return;
+        }
+        if (!paymentDate) {
+            toast.error('Please select the payment date');
+            return;
+        }
+        setShowConfirm(true);
+    };
+
+    // Step 2: user said "Yes" - record the payment.
     const handleConfirmPayment = () => {
         if (!employee?._id && !employee?.id) {
             toast.error('No employee selected');
@@ -112,7 +136,7 @@ export default function PaySalaryModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs select-none sm:select-auto">
-            <div className="bg-white dark:bg-[#111F33] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xl max-h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-white dark:bg-[#111F33] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xl max-h-[94vh] flex flex-col overflow-hidden relative animate-in fade-in zoom-in-95 duration-150">
                 {/* Modal Header */}
                 <div className="flex items-center justify-between px-5 py-4 bg-slate-900 text-white border-b border-slate-800 shrink-0">
                     <div className="flex items-center gap-2.5">
@@ -313,7 +337,7 @@ export default function PaySalaryModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        disabled={payMutation.isPending}
+                        disabled={payMutation.isPending || showConfirm}
                         className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer text-xs"
                     >
                         Cancel
@@ -321,8 +345,8 @@ export default function PaySalaryModal({
 
                     <button
                         type="button"
-                        onClick={handleConfirmPayment}
-                        disabled={payMutation.isPending}
+                        onClick={handleRequestConfirm}
+                        disabled={payMutation.isPending || showConfirm}
                         className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer text-xs"
                     >
                         {payMutation.isPending ? (
@@ -335,6 +359,91 @@ export default function PaySalaryModal({
                         )}
                     </button>
                 </div>
+
+                {/* Final confirmation step */}
+                {showConfirm && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+                        <div
+                            role="alertdialog"
+                            aria-modal="true"
+                            aria-labelledby="pay-salary-confirm-title"
+                            className="w-full max-w-sm bg-white dark:bg-[#0E1A2B] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden text-xs text-slate-800 dark:text-slate-100"
+                        >
+                            <div className="px-4 pt-4 pb-3 flex items-start gap-3">
+                                <div className="p-2 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 shrink-0">
+                                    <AlertCircle size={20} />
+                                </div>
+                                <div>
+                                    <h3 id="pay-salary-confirm-title" className="text-sm font-bold text-slate-900 dark:text-white">
+                                        Confirm Salary Payment?
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                        මෙම වැටුප් ගෙවීම සිදු කිරීමට ඔබට විශ්වාසද?
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="mx-4 mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                                <div className="flex justify-between gap-2">
+                                    <span className="text-slate-500 dark:text-slate-400">Employee</span>
+                                    <span className="font-bold text-right">{empName} ({empCode})</span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <span className="text-slate-500 dark:text-slate-400">Pay Period</span>
+                                    <span className="font-mono font-bold">{startDate} to {endDate}</span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <span className="text-slate-500 dark:text-slate-400">Payment Date</span>
+                                    <span className="font-mono font-bold">{paymentDate}</span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <span className="text-slate-500 dark:text-slate-400">Method</span>
+                                    <span className="font-bold text-right">
+                                        {methodLabels[paymentMethod] || paymentMethod}
+                                        {paymentMethod === 'bank_transfer' && selectedBank ? ` - ${selectedBank.bankName}` : ''}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-800">
+                                    <span className="font-bold text-emerald-800 dark:text-emerald-400">Net Amount</span>
+                                    <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
+                                        Rs. {Math.round(netPayable).toLocaleString()}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <p className="px-4 mb-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                {endDate} දක්වා දින සහ Advance මුදල් Settled ලෙස සටහන් වේ.
+                            </p>
+
+                            <div className="flex items-center justify-end gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfirm(false)}
+                                    disabled={payMutation.isPending}
+                                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer text-xs"
+                                >
+                                    No, Go Back (නැත)
+                                </button>
+                                <button
+                                    type="button"
+                                    autoFocus
+                                    onClick={handleConfirmPayment}
+                                    disabled={payMutation.isPending}
+                                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-bold transition flex items-center gap-1.5 cursor-pointer text-xs"
+                                >
+                                    {payMutation.isPending ? (
+                                        <>Processing Payment...</>
+                                    ) : (
+                                        <>
+                                            <CheckCircle size={14} />
+                                            Yes, Pay Salary (ඔව්, ගෙවන්න)
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

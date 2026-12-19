@@ -10,13 +10,15 @@ import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import api from '../../api/axios';
 import { manualAttendanceApi, departmentsApi } from '../../features/hr/hrApi';
+import { toDateStr, todayStr, addDays, monthStartStr, monthEndStr } from '../../utils/localDate';
 
 const METHOD_LABELS = { cash: 'Cash', bank_transfer: 'Bank Transfer', cheque: 'Cheque' };
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const money = (n) => `Rs. ${(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pad = (n) => String(n).padStart(2, '0');
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Sri Lanka calendar day 'YYYY-MM-DD' (see utils/localDate.js)
+const ymd = (d) => toDateStr(d);
 
 const empOf = (p) => (p.employeeId && typeof p.employeeId === 'object' ? p.employeeId : null);
 const deptOf = (p) => empOf(p)?.departmentId?.name || '-';
@@ -92,13 +94,17 @@ export default function SalaryPaymentsRecords({ selectedYear, selectedMonth, com
     const setFilter = (setter) => (e) => { setter(e.target.value); setPage(1); };
 
     const setQuickRange = (key) => {
-        const now = new Date();
+        const today = todayStr();
+        const y = Number(today.slice(0, 4));
+        const m = Number(today.slice(5, 7));
+        const prevY = m === 1 ? y - 1 : y;
+        const prevM = m === 1 ? 12 : m - 1;
         setPeriodMonth('');
-        if (key === 'today') { setFrom(ymd(now)); setTo(ymd(now)); }
-        else if (key === 'thisMonth') { setFrom(ymd(new Date(now.getFullYear(), now.getMonth(), 1))); setTo(ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0))); }
-        else if (key === 'lastMonth') { setFrom(ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1))); setTo(ymd(new Date(now.getFullYear(), now.getMonth(), 0))); }
-        else if (key === 'last7') { const s = new Date(now); s.setDate(s.getDate() - 6); setFrom(ymd(s)); setTo(ymd(now)); }
-        else if (key === 'thisYear') { setFrom(`${now.getFullYear()}-01-01`); setTo(`${now.getFullYear()}-12-31`); }
+        if (key === 'today') { setFrom(today); setTo(today); }
+        else if (key === 'thisMonth') { setFrom(monthStartStr(y, m)); setTo(monthEndStr(y, m)); }
+        else if (key === 'lastMonth') { setFrom(monthStartStr(prevY, prevM)); setTo(monthEndStr(prevY, prevM)); }
+        else if (key === 'last7') { setFrom(addDays(today, -6)); setTo(today); }
+        else if (key === 'thisYear') { setFrom(`${y}-01-01`); setTo(`${y}-12-31`); }
         else if (key === 'all') { setFrom(''); setTo(''); }
         setPage(1);
     };
@@ -161,7 +167,7 @@ export default function SalaryPaymentsRecords({ selectedYear, selectedMonth, com
             ws['!cols'] = Object.keys(sheetRows[0]).map(k => ({ wch: Math.max(12, k.length + 2) }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Salary Payments');
-            XLSX.writeFile(wb, `Salary_Payments_${ymd(new Date())}.xlsx`);
+            XLSX.writeFile(wb, `Salary_Payments_${todayStr()}.xlsx`);
             toast.success(`Exported ${list.length} salary payments to Excel`);
         } catch (err) {
             toast.error('Excel export failed: ' + (err.response?.data?.message || err.message));
@@ -195,7 +201,7 @@ export default function SalaryPaymentsRecords({ selectedYear, selectedMonth, com
                 columnStyles: { 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' }, 10: { halign: 'right', fontStyle: 'bold' } },
                 margin: { left: 10, right: 10 }
             });
-            doc.save(`Salary_Payments_${ymd(new Date())}.pdf`);
+            doc.save(`Salary_Payments_${todayStr()}.pdf`);
             toast.success(`Downloaded list of ${list.length} salary payments`);
         } catch (err) {
             toast.error('PDF export failed: ' + (err.response?.data?.message || err.message));
@@ -552,7 +558,7 @@ function ModalShell({ title, onClose, children, footer }) {
 function EditSalaryPaymentModal({ payment, onClose }) {
     const queryClient = useQueryClient();
     const [form, setForm] = useState({
-        paymentDate: payment.paymentDateString || (payment.paymentDate ? ymd(new Date(payment.paymentDate)) : ''),
+        paymentDate: payment.paymentDateString || (payment.paymentDate ? ymd(payment.paymentDate) : ''),
         paymentMethod: payment.paymentMethod || 'cash',
         bankAccountId: payment.bankAccountId?._id || payment.bankAccountId || '',
         reference: payment.reference || '',
