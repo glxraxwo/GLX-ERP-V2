@@ -270,8 +270,6 @@ const isRowChangedOnScreen = (local, server) => ROW_EDIT_FIELDS.some(f => (
 // --- Remember the paysheet when leaving the page (v77) ---
 // Last selected employee + date range, so coming back to the Manual paysheet opens the same sheet.
 const LAST_SHEET_KEY = 'glx_manual_paysheet_last';
-// Days typed on screen but not saved yet, per employee + date range (this browser tab only).
-const DRAFT_KEY_PREFIX = 'glx_manual_paysheet_draft:';
 const readLastSheet = () => {
     try {
         const v = JSON.parse(localStorage.getItem(LAST_SHEET_KEY) || 'null');
@@ -279,20 +277,6 @@ const readLastSheet = () => {
     } catch {
         return null;
     }
-};
-const readSheetDraft = (key) => {
-    try {
-        const v = JSON.parse(sessionStorage.getItem(DRAFT_KEY_PREFIX + key) || 'null');
-        return v && typeof v === 'object' ? v : null;
-    } catch {
-        return null;
-    }
-};
-const writeSheetDraft = (key, draft) => {
-    try {
-        if (draft) sessionStorage.setItem(DRAFT_KEY_PREFIX + key, JSON.stringify(draft));
-        else sessionStorage.removeItem(DRAFT_KEY_PREFIX + key);
-    } catch { /* storage full / blocked: nothing to do */ }
 };
 
 // Was a saved day's deduction typed by hand? (then policies must keep it)
@@ -500,10 +484,10 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
     }, [employeeFullName]);
 
     return (
-        <div ref={containerRef} className="relative flex-1 min-h-[24px] flex items-center">
+        <div ref={containerRef} className="relative flex-1 min-h-[40px] flex items-center">
             {/* Screen Search Input */}
             <div className="flex items-center w-full print-hide-input px-1">
-                <Search size={13} className="text-slate-700 mr-1.5 shrink-0" />
+                <Search size={18} className="text-slate-700 mr-2 shrink-0" />
                 <input
                     type="text"
                     value={searchTerm}
@@ -513,7 +497,7 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
                         setIsOpen(true);
                     }}
                     onFocus={() => setIsOpen(true)}
-                    className="w-full bg-transparent font-bold text-black focus:outline-none focus:bg-white text-[12px]"
+                    className="w-full bg-transparent font-bold text-black focus:outline-none focus:bg-white text-[16px] py-1.5"
                 />
                 {searchTerm && (
                     <button
@@ -537,7 +521,7 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
 
             {/* Autocomplete Suggestions Popover */}
             {isOpen && (
-                <div className="absolute left-0 top-full mt-1 w-full min-w-[340px] bg-white border border-slate-300 shadow-2xl rounded-xl z-50 max-h-72 overflow-hidden flex flex-col">
+                <div className="absolute left-0 top-full mt-1.5 w-full min-w-[480px] max-w-[92vw] bg-white border border-slate-400 ring-4 ring-indigo-500/10 shadow-[0_18px_45px_-8px_rgba(15,23,42,0.45)] rounded-xl z-[60] overflow-hidden flex flex-col">
                     {/* Filter Tabs Header */}
                     <div className="p-2 bg-slate-50 border-b border-slate-200 shrink-0">
                         <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -586,7 +570,8 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
                     </div>
 
                     {/* Scrollable list */}
-                    <div className="overflow-y-auto flex-1 divide-y divide-slate-100">
+                    {/* About 10 employees visible at once (each row ~50px), scroll for more */}
+                    <div className="overflow-y-auto flex-1 divide-y divide-slate-200" style={{ maxHeight: 'min(500px, calc(100vh - 260px))' }}>
                         {filteredEmployees.length === 0 ? (
                             <div className="p-4 text-xs text-slate-500 text-center italic">
                                 No employees matching "{searchTerm}" ({statusFilter})
@@ -605,13 +590,13 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
                                             setSearchTerm(name);
                                             setIsOpen(false);
                                         }}
-                                        className={`w-full px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition cursor-pointer ${
-                                            isSelected ? 'bg-indigo-50/80 border-l-4 border-l-indigo-600 font-bold' : ''
+                                        className={`w-full min-h-[50px] px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-indigo-50 transition cursor-pointer border-l-4 ${
+                                            isSelected ? 'bg-indigo-100/80 border-l-indigo-600 font-bold' : 'border-l-transparent'
                                         }`}
                                     >
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-1.5">
-                                                <span className="font-semibold text-slate-900 truncate">{name}</span>
+                                                <span className="font-bold text-[13px] text-slate-900 truncate">{name}</span>
                                                 <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-bold ${
                                                     isActive 
                                                         ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
@@ -620,7 +605,7 @@ function EmployeeSearchCombobox({ employees, selectedEmployeeId, onSelectEmploye
                                                     {isActive ? 'Active' : 'Inactive'}
                                                 </span>
                                             </div>
-                                            <div className="flex items-center gap-2 text-[10px] text-slate-500 font-mono mt-0.5">
+                                            <div className="flex items-center gap-2 text-[11px] text-slate-600 font-mono mt-0.5">
                                                 <span>{emp.payrollNumber || emp.employeeCode || 'EMP'}</span>
                                                 {emp.designationId?.title && <span>· {emp.designationId.title}</span>}
                                             </div>
@@ -1101,8 +1086,7 @@ export default function EmployeePaymentRecordSheetPage() {
             // A reload of the SAME sheet (after recording an advance, saving policies...) must not wipe
             // days typed on screen that are not saved yet. Those days keep what was typed.
             const prevServer = serverRowsRef.current;
-            const wasForcedFresh = forceFreshLoadRef.current;
-            const keepTyped = loadedSheetKeyRef.current === sheetKey && !wasForcedFresh;
+            const keepTyped = loadedSheetKeyRef.current === sheetKey && !forceFreshLoadRef.current;
             forceFreshLoadRef.current = false;
             serverRowsRef.current = Object.fromEntries(freshRows.map(r => [r.date, r]));
             loadedSheetKeyRef.current = sheetKey;
@@ -1120,25 +1104,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     });
                 });
             } else {
-                // Opening this sheet again after leaving the page: put back the days that were typed
-                // but not saved (v77). A day is only put back if nobody changed it on the server since.
-                const draft = (!wasForcedFresh && readSheetDraft(sheetKey)) || null;
-                let restoredCount = 0;
-                const withDraft = !draft ? freshRows : freshRows.map(r => {
-                    const d = draft[r.date];
-                    if (!d || !d.local || !d.base || r.isSettled || isRowChangedOnScreen(r, d.base)) return r;
-                    restoredCount += 1;
-                    return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
-                });
-                setRows(withDraft);
-                if (restoredCount > 0) {
-                    // The typed days may be saved days: open unlocked so they can still be saved
-                    if (withDraft.some(r => r.isSaved && isRowChangedOnScreen(r, serverRowsRef.current[r.date]))) {
-                        lockLoadKeyRef.current = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
-                        setIsSheetLocked(false);
-                    }
-                    toast(`${restoredCount} unsaved day(s) you typed before leaving were put back. Click Save Sheet to keep them.`, { id: 'sheet-draft-restored', icon: '📝', duration: 6000 });
-                }
+                setRows(freshRows);
             }
             // Lock the sheet when it is opened (new employee / new date range) and it already has saved days
             const loadKey = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
@@ -1160,20 +1126,92 @@ export default function EmployeePaymentRecordSheetPage() {
         }
     }, [sheetData, sheetReloadTick]);
 
-    // Keep the days typed but not saved yet, so leaving the page and coming back does not lose them (v77).
-    // Saving the sheet makes the rows equal to the server again, which clears this draft.
+    // --- Unsaved typed days kept in the DATABASE (v79) ---
+    // Days typed on screen but not saved with "Save Sheet" yet are sent to the server (a draft), so
+    // leaving the page, closing the browser or opening the sheet on another computer does not lose them.
+    // Saving the sheet makes the rows equal to the saved days again, which clears the draft.
+    const [draftResult, setDraftResult] = useState(null); // { key, days } as the server gave it for sheetKey
+    const draftReadyKeyRef = useRef('');   // sheetKey whose draft was loaded + applied (writing is off until then)
+    const draftSentRef = useRef('');       // JSON of the days the server holds now for draftReadyKeyRef
+    const draftTimerRef = useRef(null);
+    const draftPendingRef = useRef(null);  // payload waiting for the timer
+
+    const sendDraftNow = () => {
+        if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null; }
+        const payload = draftPendingRef.current;
+        draftPendingRef.current = null;
+        if (!payload) return;
+        manualAttendanceApi.saveSheetDraft(payload).catch(() => {
+            // Not stored: try again with the next change
+            if (draftSentRef.current === payload.json) draftSentRef.current = '';
+        });
+    };
+
+    // Load this sheet's draft from the server whenever the employee / date range changes
     useEffect(() => {
-        if (!selectedEmployeeId || loadedSheetKeyRef.current !== sheetKey) return; // sheet still loading
+        sendDraftNow(); // the previous sheet's last change goes first
+        draftReadyKeyRef.current = '';
+        draftSentRef.current = '';
+        setDraftResult(null);
+        if (!selectedEmployeeId || !isDateStr(startDate) || !isDateStr(endDate)) return;
+        let cancelled = false;
+        const key = sheetKey;
+        manualAttendanceApi.getSheetDraft({ employeeId: selectedEmployeeId, startDate, endDate })
+            .then(res => { if (!cancelled) setDraftResult({ key, days: Array.isArray(res?.data?.days) ? res.data.days : [] }); })
+            .catch(() => { /* draft could not be read: writing stays off so the server draft is never overwritten */ });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sheetKey]);
+
+    // Put the draft days back once both the sheet and its draft have arrived (once per sheet)
+    useEffect(() => {
+        if (!draftResult || draftResult.key !== sheetKey) return;
+        if (loadedSheetKeyRef.current !== sheetKey || draftReadyKeyRef.current === sheetKey) return;
+        draftReadyKeyRef.current = sheetKey;
+        const byDate = new Map(draftResult.days.map(d => [d.date, d]));
+        draftSentRef.current = JSON.stringify(draftResult.days.map(d => ({ date: d.date, local: d.local, base: d.base })));
+        if (!byDate.size) return;
         const server = serverRowsRef.current;
-        const draft = {};
+        let restored = 0;
+        let restoredSaved = false;
+        const next = rows.map(r => {
+            const d = byDate.get(r.date);
+            const base = server[r.date];
+            // Only if nobody changed / paid that day since it was typed
+            if (!d || !d.local || !base || r.isSettled || isRowChangedOnScreen(base, d.base || {})) return r;
+            if (!isRowChangedOnScreen(r, d.local)) return r; // already on screen
+            restored += 1;
+            if (r.isSaved) restoredSaved = true;
+            return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+        });
+        if (!restored) return;
+        setRows(next);
+        if (restoredSaved) setIsSheetLocked(false); // typed changes to saved days must stay editable to be saved
+        toast(`${restored} unsaved day(s) typed earlier were put back. Click Save Sheet to keep them.`, { id: 'sheet-draft-restored', icon: '📝', duration: 6000 });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draftResult, sheetData, sheetReloadTick, sheetKey]);
+
+    // Send the typed-but-unsaved days to the server (1 second after the last change)
+    useEffect(() => {
+        if (!selectedEmployeeId || loadedSheetKeyRef.current !== sheetKey || draftReadyKeyRef.current !== sheetKey) return;
+        const server = serverRowsRef.current;
+        const days = [];
         for (const r of rows) {
             const base = server[r.date];
             if (!base || r.isSettled || !isRowChangedOnScreen(r, base)) continue;
-            draft[r.date] = { local: r, base };
+            days.push({ date: r.date, local: r, base });
         }
-        writeSheetDraft(sheetKey, Object.keys(draft).length ? draft : null);
+        const json = JSON.stringify(days);
+        if (json === draftSentRef.current) return; // the server already has exactly this
+        draftSentRef.current = json;
+        draftPendingRef.current = { employeeId: selectedEmployeeId, startDate, endDate, days, json };
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = setTimeout(sendDraftNow, 1000);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [rows]);
+
+    // Leaving the page: send a waiting change straight away
+    useEffect(() => () => sendDraftNow(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Current employee
     const currentEmployee = useMemo(() => {
@@ -2475,7 +2513,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         font-size: 13px !important;
                     }
                     .paysheet-compact .paysheet-emp-search input[type="text"] {
-                        font-size: 14px !important;
+                        font-size: 16px !important;
                     }
                 }
             `}</style>
@@ -2789,7 +2827,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                     {/* Modern Clean Combobox Search */}
                                     <div className="flex items-stretch gap-1.5 flex-wrap sm:flex-nowrap">
-                                    <div className="paysheet-emp-search flex-1 min-w-[180px] max-w-[340px] bg-slate-50 hover:bg-slate-100/70 focus-within:bg-white border border-slate-200 focus-within:border-indigo-500 rounded-md px-1.5 py-0 transition">
+                                    <div className="paysheet-emp-search flex-1 min-w-[300px] max-w-[640px] bg-white hover:bg-slate-50 focus-within:bg-white border border-slate-300 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 rounded-lg px-2 py-0.5 transition">
                                         <EmployeeSearchCombobox
                                             employees={employees}
                                             selectedEmployeeId={selectedEmployeeId}

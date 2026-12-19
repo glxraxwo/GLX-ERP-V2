@@ -30,6 +30,7 @@ import {
     getEmployeeSalaryCycle,
     saveEmployeeSalaryCycle
 } from '../controllers/manualAttendanceController.js';
+import { getPaysheetDraft, savePaysheetDraft } from '../controllers/paysheetDraftController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requirePermission, requireAnyPermission } from '../middleware/permissionMiddleware.js';
 import { uploadEmployeeDocument as uploadDoc } from '../middleware/uploadMiddleware.js';
@@ -278,5 +279,9 @@ router.put('/manual-attendance/salary-payment/:id', requirePermission('hr.payrol
 router.route('/manual-attendance/salary-cycle')
     .get(requirePermission('hr.employees.view'), getEmployeeSalaryCycle)
     .put(requirePermission('hr.attendance.manage'), saveEmployeeSalaryCycle);
+// Unsaved typed paysheet days, kept in the database until Save Sheet (v79)
+router.route('/manual-attendance/sheet-draft')
+    .get(requirePermission('hr.employees.view'), getPaysheetDraft)
+    .put(requirePermission('hr.attendance.manage'), savePaysheetDraft);
 
 export default router;

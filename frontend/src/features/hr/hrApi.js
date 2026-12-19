@@ -112,4 +112,7 @@ export const manualAttendanceApi = {
     // Saved salary date range per employee (start day of month). data.openCycle = range to open now.
     getSalaryCycle: async (employeeId) => (await api.get('/hr/manual-attendance/salary-cycle', { params: { employeeId } })).data,
     saveSalaryCycle: async (employeeId, startDay, endDay = null) => (await api.put('/hr/manual-attendance/salary-cycle', { employeeId, startDay, endDay })).data,
+    // Unsaved typed paysheet days kept in the database (v79). days = [{ date, local, base }]; [] clears.
+    getSheetDraft: async (params) => (await api.get('/hr/manual-attendance/sheet-draft', { params })).data,
+    saveSheetDraft: async (data) => (await api.put('/hr/manual-attendance/sheet-draft', data)).data,
 };
