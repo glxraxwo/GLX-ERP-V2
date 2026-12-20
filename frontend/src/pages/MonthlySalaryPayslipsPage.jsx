@@ -9,7 +9,7 @@ import {
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { employeesApi, advancesApi } from '../features/hr/hrApi';
+import { employeesApi, advancesApi, salaryAdvanceRecordsApi } from '../features/hr/hrApi';
 import { useSettings } from '../features/settings/useSettings';
 import NormalPayslipModal from '../components/NormalPayslipModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
@@ -126,6 +126,21 @@ export default function MonthlySalaryPayslipsPage() {
         return map;
     }, [advancesData, selectedYear, selectedMonth]);
 
+    // Salary Advances (v91) not yet taken off a salary, whose salary range overlaps this month
+    const { data: salaryAdvData } = useQuery({
+        queryKey: ['salary-advance-records', 'monthly-payslips', startDate, endDate],
+        queryFn: () => salaryAdvanceRecordsApi.list({ status: 'pending', limit: 1000 }),
+    });
+    const salaryAdvanceMap = useMemo(() => {
+        const map = {};
+        (salaryAdvData?.data || []).forEach(a => {
+            if (a.salaryPeriodStart > endDate || a.salaryPeriodEnd < startDate) return;
+            const empId = String(a.employeeId?._id || a.employeeId || '');
+            if (empId) map[empId] = (map[empId] || 0) + Number(a.amount || 0);
+        });
+        return map;
+    }, [salaryAdvData, startDate, endDate]);
+
     // Calculate Row Data for each monthly employee
     const calculatedRows = useMemo(() => {
         return monthlyEmployees.map(emp => {
@@ -145,6 +160,7 @@ export default function MonthlySalaryPayslipsPage() {
                     basicSalary: 0,
                     otCommission: 0,
                     advance: 0,
+                    salaryAdvance: 0,
                     epfDeduction: 0,
                     netPayable: 0,
                     isEmpActive: false,
@@ -169,7 +185,8 @@ export default function MonthlySalaryPayslipsPage() {
             const autoAdvance = recordedAdvancesMap[empId] || 0;
             const advance = customAdvances[empId] !== undefined ? Number(customAdvances[empId]) : autoAdvance;
             const epfDeduction = includeEpfEtf ? Number(((mSalary * (epfRate || 8)) / 100).toFixed(2)) : 0;
-            const netPayable = Math.max(0, Number((mSalary - advance - epfDeduction).toFixed(2)));
+            const salaryAdvance = Number((salaryAdvanceMap[empId] || 0).toFixed(2));
+            const netPayable = Math.max(0, Number((mSalary - advance - salaryAdvance - epfDeduction).toFixed(2)));
 
             return {
                 emp,
@@ -182,13 +199,14 @@ export default function MonthlySalaryPayslipsPage() {
                 basicSalary,
                 otCommission,
                 advance,
+                salaryAdvance,
                 epfDeduction,
                 netPayable,
                 isEmpActive: true,
                 isLocked: false
             };
         });
-    }, [monthlyEmployees, recordedAdvancesMap, customAdvances, includeEpfEtf, epfRate]);
+    }, [monthlyEmployees, recordedAdvancesMap, salaryAdvanceMap, customAdvances, includeEpfEtf, epfRate]);
 
     // Filter by search & department
     const filteredRows = useMemo(() => {
@@ -386,6 +404,7 @@ Thank you for your hard work!`;
             basicSalary: activePayslipEmp.basicSalary,
             otCommission: activePayslipEmp.otCommission,
             totalAdvance: activePayslipEmp.advance,
+            totalSalaryAdvance: activePayslipEmp.salaryAdvance || 0,
             epfEmployeeDeduction: activePayslipEmp.epfDeduction,
             netSalary: activePayslipEmp.netPayable,
             totalDays: 30,
@@ -870,6 +889,7 @@ Thank you for your hard work!`;
                         totalHours: 208,
                         totalSalary: paySalaryEmp.monthlySalary,
                         totalAdvance: paySalaryEmp.advance,
+                        totalSalaryAdvance: paySalaryEmp.salaryAdvance || 0,
                         totalDeduction: 0,
                         epfEmployeeDeduction: paySalaryEmp.epfDeduction,
                         netSalary: paySalaryEmp.netPayable

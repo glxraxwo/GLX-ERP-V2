@@ -206,6 +206,15 @@ export default function PaySalaryModal({
                             </div>
                         )}
 
+                        {totals.totalSalaryAdvance > 0 && (
+                            <div className="flex justify-between items-center text-violet-700 dark:text-violet-400 pb-1.5 border-b border-indigo-100/80 dark:border-slate-800 text-xs">
+                                <span>Less: Salary Advance (වැටුප් අත්තිකාරම්):</span>
+                                <span className="font-mono font-bold">
+                                    -Rs. {Math.round(totals.totalSalaryAdvance || 0).toLocaleString()}
+                                </span>
+                            </div>
+                        )}
+
                         {totals.totalDeduction !== 0 && (
                             <div className="flex justify-between items-center text-rose-700 dark:text-rose-400 pb-1.5 border-b border-indigo-100/80 dark:border-slate-800 text-xs">
                                 <span>Less: Policy / Late Deductions:</span>

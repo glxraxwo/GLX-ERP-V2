@@ -26,6 +26,7 @@ const salaryPaymentSchema = new mongoose.Schema({
 
     // Deductions Breakdown
     totalAdvance: { type: Number, default: 0 },
+    totalSalaryAdvance: { type: Number, default: 0 }, // Salary Advances (v91, EmployeeSalaryAdvance) taken off
     totalDeductions: { type: Number, default: 0 },
     epfEmployeeDeduction: { type: Number, default: 0 },
     epfEmployerContribution: { type: Number, default: 0 },
@@ -44,6 +45,7 @@ const salaryPaymentSchema = new mongoose.Schema({
     // Linked IDs
     attendanceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Attendance' }],
     advanceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'SalaryAdvance' }],
+    salaryAdvanceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'EmployeeSalaryAdvance' }],
 
     status: { type: String, enum: ['paid', 'cancelled'], default: 'paid' },
     paidBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

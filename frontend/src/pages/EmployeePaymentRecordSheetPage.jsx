@@ -15,6 +15,7 @@ import NormalPayslipModal from '../components/NormalPayslipModal';
 import SalaryPoliciesModal from '../components/SalaryPoliciesModal';
 import RecordAdvanceModal from '../components/RecordAdvanceModal';
 import PaySalaryModal from '../components/PaySalaryModal';
+import SalaryAdvanceModal from '../components/hr/SalaryAdvanceModal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
@@ -981,6 +982,16 @@ export default function EmployeePaymentRecordSheetPage() {
         openRangeMonth(`${y}-${String(m).padStart(2, '0')}`);
     };
 
+    // Salary Advance window (v91)
+    const [isSalaryAdvanceModalOpen, setIsSalaryAdvanceModalOpen] = useState(false);
+    const openSalaryAdvanceModal = () => {
+        if (!selectedEmployeeId) {
+            toast.error('Select an employee first');
+            return;
+        }
+        setIsSalaryAdvanceModalOpen(true);
+    };
+
     const openCycleModal = () => {
         if (!selectedEmployeeId) {
             toast.error('Select an employee first');
@@ -1117,6 +1128,8 @@ export default function EmployeePaymentRecordSheetPage() {
         }),
         enabled: Boolean(selectedEmployeeId),
     });
+    // Salary Advances (v91) saved for the salary range shown (from the sheet response)
+    const rangeSalaryAdvances = useMemo(() => (Array.isArray(sheetData?.salaryAdvances) ? sheetData.salaryAdvances : []), [sheetData]);
 
     // Populate rows and defaults from backend
     useEffect(() => {
@@ -1960,6 +1973,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 totalHoursText: '0h',
                 totalSalary: 0,
                 totalAdvance: 0,
+                totalSalaryAdvance: 0,
                 totalDeduction: 0,
                 basicSalary: 0,
                 otCommission: 0,
@@ -1994,6 +2008,10 @@ export default function EmployeePaymentRecordSheetPage() {
         });
 
         const effectiveTotalAdvance = customTotalAdvance !== null ? customTotalAdvance : rowAdvanceSum;
+        // Salary Advances (v91) of the range shown that are not yet taken off a paid salary
+        const totalSalaryAdvance = rangeSalaryAdvances
+            .filter(a => !a.isDeducted)
+            .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
         const minSalary = Number(currentEmployee?.minimumSalary || currentEmployee?.basicSalary || 0);
         const monthlyPackage = isMonthlyEmployee ? Number(currentEmployee?.monthlySalary || currentEmployee?.basicSalary || 0) : 0;
 
@@ -2035,7 +2053,7 @@ export default function EmployeePaymentRecordSheetPage() {
         const etfEmployerContribution = includeEpfEtf ? Number((finalTotalSalary * (etfEmployerRate / 100)).toFixed(2)) : 0;
 
         // Net Salary calculation (no penalty policy deductions for monthly staff)
-        const netSalary = Math.max(0, finalTotalSalary - effectiveTotalAdvance + (isMonthlyEmployee ? 0 : totalDeduction) - epfEmployeeDeduction);
+        const netSalary = Math.max(0, finalTotalSalary - effectiveTotalAdvance - totalSalaryAdvance + (isMonthlyEmployee ? 0 : totalDeduction) - epfEmployeeDeduction);
 
         return {
             totalLeave,
@@ -2048,13 +2066,14 @@ export default function EmployeePaymentRecordSheetPage() {
             otCommission: Number(otCommission.toFixed(2)),
             minimumSalary: minSalary,
             totalAdvance: Number(effectiveTotalAdvance.toFixed(2)),
+            totalSalaryAdvance: Number(totalSalaryAdvance.toFixed(2)),
             totalDeduction: isMonthlyEmployee ? 0 : Number(totalDeduction.toFixed(2)),
             epfEmployeeDeduction,
             epfEmployerContribution,
             etfEmployerContribution,
             netSalary: Number(netSalary.toFixed(2))
         };
-    }, [rows, customTotalAdvance, includeEpfEtf, epfEmployeeRate, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
+    }, [rows, customTotalAdvance, rangeSalaryAdvances, includeEpfEtf, epfEmployeeRate, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
 
     // Pay period for the Pay Salary box: starts on the chosen "Date From" day (not the first worked day).
     // The rule lives in utils/payPeriod.js so it can't drift back to the old "first ticked day" bug.
@@ -2267,6 +2286,10 @@ export default function EmployeePaymentRecordSheetPage() {
                             <td class="font-bold text-left">Total Advances</td>
                             <td class="text-right">${formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
                         </tr>
+                        <tr>
+                            <td class="font-bold text-left">Salary Advance</td>
+                            <td class="text-right">${formatPrintCurrency(dynamicTotals.totalSalaryAdvance || 0)}</td>
+                        </tr>
                         <tr class="line-single">
                             <td class="font-bold text-left" style="padding-bottom: 3px;">Deductions</td>
                             <td class="text-right" style="padding-bottom: 3px;">${formatPrintCurrency(dynamicTotals.totalDeduction)}</td>
@@ -2436,6 +2459,13 @@ export default function EmployeePaymentRecordSheetPage() {
             doc.text('Total Advances', labelX, sumY);
             doc.setFont('helvetica', 'normal');
             doc.text(formatPrintCurrency(dynamicTotals.totalAdvance), valX, sumY, { align: 'right' });
+
+            // Salary Advance (v91): always shown, 0.00 when none
+            sumY += SL;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Salary Advance', labelX, sumY);
+            doc.setFont('helvetica', 'normal');
+            doc.text(formatPrintCurrency(dynamicTotals.totalSalaryAdvance || 0), valX, sumY, { align: 'right' });
 
             // Deductions are always shown (0.00 when there are none)
             sumY += SL;
@@ -2899,7 +2929,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                 <tr className="border-b border-black">
                                     <td className="bg-[#BAC8E8]/40 font-bold px-2 py-1 border-r border-black uppercase text-gray-800">Advance & Deductions</td>
                                     <td className="px-2 py-1 font-mono text-right font-bold text-black">
-                                        - Rs. {(Number(dynamicTotals.totalAdvance) + Math.abs(Number(dynamicTotals.totalDeduction) < 0 ? Number(dynamicTotals.totalDeduction) : 0)).toLocaleString()}
+                                        - Rs. {(Number(dynamicTotals.totalAdvance) + Number(dynamicTotals.totalSalaryAdvance || 0) + Math.abs(Number(dynamicTotals.totalDeduction) < 0 ? Number(dynamicTotals.totalDeduction) : 0)).toLocaleString()}
                                     </td>
                                 </tr>
                                 <tr className="bg-[#BAC8E8] font-bold">
@@ -2944,7 +2974,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         )}
                                     </div>
                                     {/* Modern Clean Combobox Search */}
-                                    <div className="flex items-stretch gap-1.5 flex-wrap sm:flex-nowrap">
+                                    <div className="flex items-stretch gap-1.5 flex-wrap">
                                     <div className="paysheet-emp-search flex-1 min-w-[300px] max-w-[640px] bg-white hover:bg-slate-50 focus-within:bg-white border border-slate-300 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 rounded-lg px-2 py-0.5 transition">
                                         <EmployeeSearchCombobox
                                             employees={employees}
@@ -2955,7 +2985,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         />
                                     </div>
                                     {/* Separate Salary Date Range box (beside the shorter search bar) */}
-                                    <div className="flex items-center gap-1.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-0.5 shrink-0">
+                                    <div className="flex items-center gap-1.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-0.5 shrink-0 min-h-[46px]">
                                         <div className="leading-tight">
                                             <div className="text-[8.5px] font-black uppercase tracking-wider text-emerald-700">Salary Date Range</div>
                                             <div className="text-[10px] font-bold text-slate-700 whitespace-nowrap">
@@ -2979,7 +3009,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                     {/* Month picker, beside the Salary Date Range box: only for employees with a saved range (v89) */}
                                     {selectedEmployeeId && savedCycleDay && (
-                                        <div className="flex items-center gap-0.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-1 shrink-0" title="Choose a month: opens this employee's saved salary range for that month (does not change the saved range)">
+                                        <div className="flex items-center gap-0.5 bg-emerald-50/70 border border-emerald-200 rounded-md px-1.5 py-1 shrink-0 min-h-[46px]" title="Choose a month: opens this employee's saved salary range for that month (does not change the saved range)">
                                             <span className="text-[8.5px] font-black uppercase tracking-wider text-emerald-700 mr-0.5">Month</span>
                                             <button type="button" onClick={() => shiftRangeMonth(-1)} className="text-emerald-700 hover:bg-emerald-100 rounded px-1 text-sm font-black" aria-label="Previous month">‹</button>
                                             <input
@@ -2992,12 +3022,29 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <button type="button" onClick={() => shiftRangeMonth(1)} className="text-emerald-700 hover:bg-emerald-100 rounded px-1 text-sm font-black" aria-label="Next month">›</button>
                                         </div>
                                     )}
+                                    {/* Salary Advance (v91, Dilum): its own clear button right beside the Month box */}
+                                    {selectedEmployeeId && savedCycleDay && (
+                                        <div className="flex items-center min-h-[46px] shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={openSalaryAdvanceModal}
+                                            disabled={!isEmployeeActive}
+                                            className="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider text-white bg-violet-600 hover:bg-violet-700 shadow-xs transition flex items-center gap-1.5 whitespace-nowrap shrink-0 self-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                            title="Mark a salary advance the employee took for this salary range"
+                                            aria-label="Salary Advance"
+                                        >
+                                            <Wallet size={14} />
+                                            Salary Advance
+                                        </button>
+                                        </div>
+                                    )}
                                     </div>
                                 </div>
                             </div>
 
-                            {/* Shift Rate Pill & Actions */}
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {/* Shift Rate Pill & Actions: on wide screens sits on the same line as the
+                                Salary Advance button (bottom line of the employee box, 46px tall) so they line up */}
+                            <div className="flex flex-wrap items-center gap-2 shrink-0 lg:self-end lg:min-h-[46px]">
                                 <div className="bg-slate-50 border border-slate-200/90 rounded-lg px-2 py-0.5 flex items-center gap-1.5">
                                     <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Wage / Hr</span>
                                     <div className="flex items-center justify-center gap-1">
@@ -3297,7 +3344,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     </div>
 
                     {/* 3. Live Financial KPI Metric Strip */}
-                    <div className={`grid grid-cols-2 sm:grid-cols-3 ${includeEpfEtf ? 'lg:grid-cols-7' : 'lg:grid-cols-6'} gap-1.5`}>
+                    <div className={`grid grid-cols-2 sm:grid-cols-4 ${includeEpfEtf ? 'lg:grid-cols-8' : 'lg:grid-cols-7'} gap-1.5`}>
                         <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Days Worked</span>
                             <span className="text-sm font-black font-mono block text-slate-900 dark:text-white">{dynamicTotals.totalDays}</span>
@@ -3320,6 +3367,21 @@ export default function EmployeePaymentRecordSheetPage() {
                             <span className="text-sm font-black font-mono block text-amber-600 dark:text-amber-400">Rs. {Math.round(dynamicTotals.totalAdvance).toLocaleString()}</span>
                             <span className="text-[8.5px] text-slate-400 block">deducted</span>
                         </div>
+                        {/* Salary Advance (v91): advances saved for this salary range, taken off the net */}
+                        <button
+                            type="button"
+                            onClick={openSalaryAdvanceModal}
+                            className="bg-violet-50/70 dark:bg-slate-900 px-2 py-1 rounded-lg border border-violet-200 dark:border-slate-800 text-center leading-tight hover:border-violet-400 transition"
+                            title="Salary advances of this salary range (click to add or view)"
+                        >
+                            <span className="text-[9px] font-bold text-violet-500 uppercase tracking-wider block">Salary Advance</span>
+                            <span className="text-sm font-black font-mono block text-violet-700 dark:text-violet-300">Rs. {Math.round(dynamicTotals.totalSalaryAdvance || 0).toLocaleString()}</span>
+                            <span className="text-[8.5px] text-slate-400 block">
+                                {rangeSalaryAdvances.filter(a => !a.isDeducted).length > 0
+                                    ? `${rangeSalaryAdvances.filter(a => !a.isDeducted).length} taken · deducted`
+                                    : 'none taken'}
+                            </span>
+                        </button>
                         {/* Deductions: sum of the Deduction column (late / early / absent cuts are negative, manual additions positive) */}
                         <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Deductions</span>
@@ -3733,6 +3795,10 @@ export default function EmployeePaymentRecordSheetPage() {
                             <td className="font-bold py-0.5">Total Advances</td>
                             <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
                         </tr>
+                        <tr>
+                            <td className="font-bold py-0.5">Salary Advance</td>
+                            <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalSalaryAdvance || 0)}</td>
+                        </tr>
                         <tr className="border-b border-black">
                             <td className="font-bold py-0.5 pb-1">Deductions</td>
                             <td className="text-right py-0.5 pb-1 font-mono">{formatPrintCurrency(dynamicTotals.totalDeduction)}</td>
@@ -3836,6 +3902,10 @@ export default function EmployeePaymentRecordSheetPage() {
                                         <tr>
                                             <td className="font-bold py-0.5">Total Advances</td>
                                             <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalAdvance)}</td>
+                                        </tr>
+                                        <tr>
+                                            <td className="font-bold py-0.5">Salary Advance</td>
+                                            <td className="text-right py-0.5 font-mono">{formatPrintCurrency(dynamicTotals.totalSalaryAdvance || 0)}</td>
                                         </tr>
                                         <tr className="border-b border-black">
                                             <td className="font-bold py-0.5 pb-1">Deductions</td>
@@ -3983,6 +4053,19 @@ export default function EmployeePaymentRecordSheetPage() {
                 cancelLabel="Cancel"
                 variant="primary"
                 loading={saveMutation.isPending}
+            />
+
+            {/* Salary Advance window (v91) */}
+            <SalaryAdvanceModal
+                isOpen={isSalaryAdvanceModalOpen}
+                onClose={() => setIsSalaryAdvanceModalOpen(false)}
+                employee={currentEmployee}
+                employeeId={selectedEmployeeId}
+                rangeStart={startDate}
+                rangeEnd={endDate}
+                cycleStartDay={savedCycleDay}
+                cycleEndDay={savedCycleEndDay}
+                onChanged={() => refetch()}
             />
 
             {/* Pay Salary & Settle Cycle Modal */}

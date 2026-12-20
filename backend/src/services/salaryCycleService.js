@@ -3,6 +3,7 @@
 import Attendance from '../models/Attendance.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import SalaryPayment from '../models/SalaryPayment.js';
+import EmployeeSalaryAdvance, { salaryAdvanceOverlapFilter } from '../models/EmployeeSalaryAdvance.js';
 import { todayStr, dayStartUtc, dayEndUtc, toDateStr, addDays } from '../utils/localDate.js';
 import { normalizeCycleStartDay, normalizeCycleEndDay, findOpenCycle, describeCycle, nextCycle } from '../utils/salaryCycle.js';
 
@@ -28,7 +29,9 @@ export const hasUnpaidWorkBetween = async (employeeId, from, to) => {
         isDeducted: { $ne: true },
         date: { $gte: dayStartUtc(addDays(from, -1)), $lte: dayEndUtc(to) },
     }).select('date').lean();
-    return advances.some(a => { const d = toDateStr(a.date); return d >= from && d <= to; });
+    if (advances.some(a => { const d = toDateStr(a.date); return d >= from && d <= to; })) return true;
+    // A Salary Advance (v91) of this range that is not taken off a salary yet keeps the range open
+    return Boolean(await EmployeeSalaryAdvance.exists(salaryAdvanceOverlapFilter(employeeId, from, to, { isDeducted: { $ne: true } })));
 };
 
 /** Oldest unpaid day ('YYYY-MM-DD') after the last paid day that has work / a deduction / an advance. */

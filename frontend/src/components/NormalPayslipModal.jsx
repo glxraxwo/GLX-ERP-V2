@@ -93,8 +93,9 @@ export default function NormalPayslipModal({
         ? {
             epfEmployee: dynamicTotals.epfEmployeeDeduction ?? 0,
             advances: dynamicTotals.totalAdvance ?? 0,
+            salaryAdvance: dynamicTotals.totalSalaryAdvance ?? 0,
             otherDeductions: Math.abs(dynamicTotals.totalDeduction < 0 ? dynamicTotals.totalDeduction : 0),
-            totalDeductions: (dynamicTotals.epfEmployeeDeduction || 0) + (dynamicTotals.totalAdvance || 0) + Math.abs(dynamicTotals.totalDeduction < 0 ? dynamicTotals.totalDeduction : 0)
+            totalDeductions: (dynamicTotals.epfEmployeeDeduction || 0) + (dynamicTotals.totalAdvance || 0) + (dynamicTotals.totalSalaryAdvance || 0) + Math.abs(dynamicTotals.totalDeduction < 0 ? dynamicTotals.totalDeduction : 0)
         }
         : (payslip.deductions || {});
 
@@ -112,9 +113,11 @@ export default function NormalPayslipModal({
 
     // Exactly two deduction amounts: Advance and Deduction
     const advanceAmount = Number(ded.advances || 0);
+    // Salary Advance (v91): its own row, always shown (0.00 when none)
+    const salaryAdvanceAmount = Number(ded.salaryAdvance || 0);
     const deductionAmount = Number(
         ded.totalDeductions !== undefined
-            ? Math.max(0, Number((ded.totalDeductions - advanceAmount).toFixed(2)))
+            ? Math.max(0, Number((ded.totalDeductions - advanceAmount - salaryAdvanceAmount).toFixed(2)))
             : Number(((ded.epfEmployee || 0) + (ded.otherDeductions || 0)).toFixed(2))
     );
 
@@ -228,6 +231,11 @@ export default function NormalPayslipModal({
         tableBody.push([
             'Advance',
             advanceAmount > 0 ? `-${advanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'
+        ]);
+
+        tableBody.push([
+            'Salary Advance',
+            salaryAdvanceAmount > 0 ? `-${salaryAdvanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'
         ]);
 
         tableBody.push([
@@ -657,6 +665,16 @@ export default function NormalPayslipModal({
                                         </td>
                                         <td className="py-3.5 px-6 text-center font-bold font-mono text-red-700">
                                             {advanceAmount > 0 ? `-${advanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'}
+                                        </td>
+                                    </tr>
+
+                                    {/* Salary Advance Row (v91) */}
+                                    <tr className={salaryAdvanceAmount > 0 ? "bg-red-50/40" : ""}>
+                                        <td className="py-3.5 px-6 text-center font-medium border-r border-gray-300 text-red-900">
+                                            Salary Advance
+                                        </td>
+                                        <td className="py-3.5 px-6 text-center font-bold font-mono text-red-700">
+                                            {salaryAdvanceAmount > 0 ? `-${salaryAdvanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'}
                                         </td>
                                     </tr>
 

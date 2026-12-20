@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import {
     Plus, Search, Eye, Users, UserCheck, Banknote, Mail, Phone, Receipt, Edit, Trash2,
     Calendar, DollarSign, Clock, ShieldAlert, Award, Building2,
-    Calculator, Plane, FileSpreadsheet, FileText, ChevronRight, Sliders, LayoutGrid
+    Calculator, Plane, FileSpreadsheet, FileText, ChevronRight, Sliders, LayoutGrid, Wallet
 } from 'lucide-react';
 
 import PageHeader from '../components/ui/PageHeader';
@@ -18,7 +18,7 @@ import Pagination from '../components/ui/Pagination';
 import EmptyState from '../components/ui/EmptyState';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useEmployees, useDepartments, useDeleteEmployee } from '../features/hr/useHr';
-import { employeesApi } from '../features/hr/hrApi';
+import { employeesApi, salaryAdvanceRecordsApi } from '../features/hr/hrApi';
 
 const statusVariant = {
     active: 'success', inactive: 'danger', on_leave: 'warning', probation: 'info',
@@ -28,6 +28,21 @@ const statusVariant = {
 // Active HR Modules with compact layout & distinct Rainbow background gradients
 const hrHubModules = [
 
+    {
+        // Salary Advance records (v91): badge shows the amount still to be taken off salaries
+        title: 'Salary Advance',
+        path: '/hr/salary-advance-records',
+        icon: Wallet,
+        badge: 'Salary Advance',
+        summaryKey: 'salaryAdvance',
+        theme: {
+            cardBg: 'bg-gradient-to-br from-violet-50/90 to-fuchsia-100/70 border-violet-200/90 hover:border-violet-400 hover:from-violet-100/90 hover:to-fuchsia-200/70 shadow-xs shadow-violet-500/5',
+            iconBox: 'bg-white text-violet-600 border-violet-200 shadow-2xs group-hover:bg-violet-600 group-hover:text-white',
+            badge: 'bg-violet-600/10 text-violet-900 border border-violet-300/70 font-bold',
+            title: 'text-violet-950 group-hover:text-violet-800',
+            arrow: 'text-violet-400 group-hover:text-violet-800'
+        }
+    },
     {
         title: 'Advance Payment',
         path: '/hr/advance-payment',
@@ -142,6 +157,13 @@ export default function EmployeesPage() {
     const [isHubExpanded, setIsHubExpanded] = useState(true);
 
     const { data, isLoading } = useEmployees(filters);
+    // Salary Advance card (v91): amount still to be taken off salaries
+    const { data: salaryAdvanceSummary } = useQuery({
+        queryKey: ['salary-advance-summary'],
+        queryFn: salaryAdvanceRecordsApi.summary,
+        staleTime: 60000,
+    });
+    const salaryAdvancePending = salaryAdvanceSummary?.data?.pendingAmount || 0;
     const { data: deptsData } = useDepartments();
     const deleteMutation = useDeleteEmployee();
 
@@ -327,7 +349,9 @@ export default function EmployeesPage() {
                                             <IconComponent size={12} />
                                         </div>
                                         <span className={`text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${mod.theme.badge}`}>
-                                            {mod.badge}
+                                            {mod.summaryKey === 'salaryAdvance' && salaryAdvancePending > 0
+                                                ? `Rs. ${Math.round(salaryAdvancePending).toLocaleString()} to deduct`
+                                                : mod.badge}
                                         </span>
                                     </div>
                                     <div className="mt-1.5 flex items-center justify-between">

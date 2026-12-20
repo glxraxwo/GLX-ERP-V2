@@ -118,3 +118,14 @@ export const manualAttendanceApi = {
     getSheetDraft: async (params) => (await api.get('/hr/manual-attendance/sheet-draft', { params })).data,
     saveSheetDraft: async (data) => (await api.put('/hr/manual-attendance/sheet-draft', data)).data,
 };
+
+// Salary Advance records (v91): advance of a salary range, taken off that range's salary
+export const salaryAdvanceRecordsApi = {
+    list: async (params = {}) => (await api.get('/hr/salary-advance-records', { params })).data,
+    summary: async () => (await api.get('/hr/salary-advance-records/summary')).data,
+    forEmployeeRange: async (employeeId, from, to) => (await api.get('/hr/salary-advance-records/employee', { params: { employeeId, from, to } })).data,
+    get: async (id) => (await api.get(`/hr/salary-advance-records/${id}`)).data,
+    create: async (data) => (await api.post('/hr/salary-advance-records', data)).data,
+    update: async (id, data) => (await api.put(`/hr/salary-advance-records/${id}`, data)).data,
+    remove: async (id, reason = '') => (await api.delete(`/hr/salary-advance-records/${id}`, { params: { reason } })).data,
+};

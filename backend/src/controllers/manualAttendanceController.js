@@ -5,6 +5,7 @@ import Attendance from '../models/Attendance.js';
 import SalaryAdvance from '../models/SalaryAdvance.js';
 import Settings from '../models/Settings.js';
 import SalaryPayment from '../models/SalaryPayment.js';
+import EmployeeSalaryAdvance, { salaryAdvanceOverlapFilter } from '../models/EmployeeSalaryAdvance.js';
 import { createAuditLog } from '../utils/auditLogger.js';
 import { getEmployeeSalaryCycleInfo } from '../services/salaryCycleService.js';
 import { normalizeCycleStartDay, normalizeCycleEndDay, isDefaultEndDay, describeCycle } from '../utils/salaryCycle.js';
@@ -613,6 +614,16 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         curr = addDays(curr, 1);
     }
 
+    // Salary Advances (v91) of the salary range(s) shown: taken off the net like advances
+    const salaryAdvanceDocs = await EmployeeSalaryAdvance.find(salaryAdvanceOverlapFilter(employee._id, startStr, endStr))
+        .sort({ dateString: 1, createdAt: 1 }).lean();
+    let totalSalaryAdvance = 0;
+    let unsettledSalaryAdvance = 0;
+    salaryAdvanceDocs.forEach(a => {
+        totalSalaryAdvance += Number(a.amount) || 0;
+        if (!a.isDeducted) unsettledSalaryAdvance += Number(a.amount) || 0;
+    });
+
     const netSalary = Math.max(0, totalSalary - totalAdvance + totalDeduction);
     const activePolicies = (settings?.salaryPolicies && settings.salaryPolicies.length > 0) ? settings.salaryPolicies : defaultSalaryPolicies;
 
@@ -651,7 +662,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         }
     }
 
-    let effectiveNetSalary = Math.max(0, effectiveTotalSalary - totalAdvance + totalDeduction);
+    let effectiveNetSalary = Math.max(0, effectiveTotalSalary - totalAdvance - totalSalaryAdvance + totalDeduction);
 
     // Calculate unsettled totals starting from day after last salary settlement date
     const lastSettledDateStr = employee.lastSalarySettlementDateString || null;
@@ -679,7 +690,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
     if (isMonthly && monthlySalary > 0) {
         effectiveUnsettledSalary = monthlySalary;
     }
-    let unsettledNetSalary = Math.max(0, effectiveUnsettledSalary - unsettledAdvance + (isMonthly ? 0 : unsettledDeduction));
+    let unsettledNetSalary = Math.max(0, effectiveUnsettledSalary - unsettledAdvance - unsettledSalaryAdvance + (isMonthly ? 0 : unsettledDeduction));
 
     // Strictly enforce 0 totals if employee is inactive
     if (!isEmpActive) {
@@ -695,6 +706,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
         unsettledAdvance = 0;
         unsettledDeduction = 0;
         unsettledNetSalary = 0;
+        totalSalaryAdvance = 0;
+        unsettledSalaryAdvance = 0;
         unsettledDays = 0;
         unsettledHours = 0;
     }
@@ -730,9 +743,23 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             otCommission: Number(otCommission.toFixed(2)),
             minimumSalary: minSalary,
             totalAdvance: Number(totalAdvance.toFixed(2)),
+            totalSalaryAdvance: Number(totalSalaryAdvance.toFixed(2)),
             totalDeduction: Number(totalDeduction.toFixed(2)),
             netSalary: Number(effectiveNetSalary.toFixed(2))
         },
+        // Salary Advances of this range (v91). isDeducted = already taken off a paid salary.
+        salaryAdvances: salaryAdvanceDocs.map(a => ({
+            _id: a._id,
+            receiptNumber: a.receiptNumber,
+            amount: a.amount,
+            dateString: a.dateString,
+            salaryPeriodStart: a.salaryPeriodStart,
+            salaryPeriodEnd: a.salaryPeriodEnd,
+            paymentMethod: a.paymentMethod,
+            notes: a.notes,
+            isDeducted: Boolean(a.isDeducted),
+            deductedSalaryPaymentId: a.deductedSalaryPaymentId || null
+        })),
         salaryPolicies: activePolicies,
         lastSalarySettlementDateString: lastSettledDateStr,
         lastSalarySettlementDate: employee.lastSalarySettlementDate || null,
@@ -747,6 +774,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             otCommission: Number(otCommission.toFixed(2)),
             minimumSalary: minSalary,
             totalAdvance: Number(unsettledAdvance.toFixed(2)),
+            totalSalaryAdvance: Number(unsettledSalaryAdvance.toFixed(2)),
             totalDeduction: Number(unsettledDeduction.toFixed(2)),
             netSalary: Number(unsettledNetSalary.toFixed(2))
         },
@@ -985,6 +1013,7 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
             deductions: {
                 epfEmployee: 0,
                 advances: 0,
+                salaryAdvance: 0,
                 otherDeductions: 0,
                 totalDeductions: 0
             },
@@ -1057,8 +1086,9 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
                 deductions: {
                     epfEmployee: payment.epfEmployeeDeduction,
                     advances: payment.totalAdvance,
+                    salaryAdvance: Number(payment.totalSalaryAdvance || 0),
                     otherDeductions: payment.totalDeductions,
-                    totalDeductions: Number((payment.epfEmployeeDeduction + payment.totalAdvance + payment.totalDeductions).toFixed(2))
+                    totalDeductions: Number((payment.epfEmployeeDeduction + payment.totalAdvance + Number(payment.totalSalaryAdvance || 0) + payment.totalDeductions).toFixed(2))
                 },
                 employerContributions: {
                     epfEmployer: payment.epfEmployerContribution,
@@ -1195,8 +1225,12 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
     const otherAllowances = 0;
     const grossEarnings = Number((basicSalary + overtimePayment + commission + otherAllowances).toFixed(2));
 
-    // Net Salary: Gross - Employee EPF (if included) - Advances - Deductions
-    const netSalary = Math.max(0, Number((grossEarnings - epfEmployee - totalAdvance - totalDeductions).toFixed(2)));
+    // Salary Advances (v91) of this range that are not yet taken off a paid salary
+    const slipSalaryAdvances = await EmployeeSalaryAdvance.find(salaryAdvanceOverlapFilter(employee._id, startStr, endStr, { isDeducted: { $ne: true } })).select('amount').lean();
+    const totalSalaryAdvance = Number(slipSalaryAdvances.reduce((s, a) => s + (Number(a.amount) || 0), 0).toFixed(2));
+
+    // Net Salary: Gross - Employee EPF (if included) - Advances - Salary Advance - Deductions
+    const netSalary = Math.max(0, Number((grossEarnings - epfEmployee - totalAdvance - totalSalaryAdvance - totalDeductions).toFixed(2)));
 
     res.json({
         success: true,
@@ -1237,8 +1271,9 @@ export const getNormalEmployeePayslip = asyncHandler(async (req, res) => {
         deductions: {
             epfEmployee,
             advances: Number(totalAdvance.toFixed(2)),
+            salaryAdvance: totalSalaryAdvance,
             otherDeductions: Number(totalDeductions.toFixed(2)),
-            totalDeductions: Number((epfEmployee + totalAdvance + totalDeductions).toFixed(2))
+            totalDeductions: Number((epfEmployee + totalAdvance + totalSalaryAdvance + totalDeductions).toFixed(2))
         },
         employerContributions: {
             epfEmployer,
@@ -1582,7 +1617,13 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
     const epfEmployer = shouldIncludeEpf ? Number(((basicSalary * epfEmployerRate) / 100).toFixed(2)) : 0;
     const etfEmployer = shouldIncludeEpf ? Number(((basicSalary * etfEmployerRate) / 100).toFixed(2)) : 0;
 
-    const calculatedNet = Math.max(0, grossSalary - finalAdvance - (isMonthly ? 0 : totalDeductions) - epfEmployee);
+    // Salary Advances (v91) of this salary range not yet taken off a salary. The asked-for period end is
+    // used (not the last filled day), so an advance of a range paid before its end date is still included.
+    const salaryAdvanceDocs = await EmployeeSalaryAdvance.find(salaryAdvanceOverlapFilter(employee._id, periodStartDate, periodEndDate, { isDeducted: { $ne: true } })).select('amount').lean();
+    const totalSalaryAdvance = Number(salaryAdvanceDocs.reduce((s, a) => s + (Number(a.amount) || 0), 0).toFixed(2));
+    const salaryAdvanceIds = salaryAdvanceDocs.map(a => a._id);
+
+    const calculatedNet = Math.max(0, grossSalary - finalAdvance - totalSalaryAdvance - (isMonthly ? 0 : totalDeductions) - epfEmployee);
     const finalNet = (overrideNetSalary !== undefined && overrideNetSalary !== null)
         ? Number(overrideNetSalary)
         : calculatedNet;
@@ -1604,6 +1645,7 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         otCommission,
         grossSalary,
         totalAdvance: finalAdvance,
+        totalSalaryAdvance,
         totalDeductions: isMonthly ? 0 : totalDeductions,
         epfEmployeeDeduction: epfEmployee,
         epfEmployerContribution: epfEmployer,
@@ -1616,6 +1658,7 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
         notes: notes || '',
         attendanceIds: attendances.map(a => a._id),
         advanceIds,
+        salaryAdvanceIds,
         status: 'paid',
         paidBy: req.user?._id
     });
@@ -1657,6 +1700,14 @@ export const payEmployeeSalary = asyncHandler(async (req, res) => {
                     status: 'approved'
                 }
             }
+        );
+    }
+
+    // 6b. Mark Salary Advances as taken off this salary
+    if (salaryAdvanceIds.length > 0) {
+        await EmployeeSalaryAdvance.updateMany(
+            { _id: { $in: salaryAdvanceIds } },
+            { $set: { isDeducted: true, deductedSalaryPaymentId: salaryPayment._id } }
         );
     }
 
@@ -1710,6 +1761,11 @@ export const undoSalaryPayment = asyncHandler(async (req, res) => {
             { $set: { isDeducted: false, deductedSalaryPaymentId: null } }
         );
     }
+    // Salary Advances taken off this payment count again for that range
+    await EmployeeSalaryAdvance.updateMany(
+        { deductedSalaryPaymentId: payment._id },
+        { $set: { isDeducted: false, deductedSalaryPaymentId: null } }
+    );
     payment.deletedAt = new Date();
     payment.status = 'cancelled';
     if (req.body?.reason || req.query.reason) {
@@ -1860,6 +1916,7 @@ export const listSalaryPayments = asyncHandler(async (req, res) => {
                     basic: { $sum: '$basicSalary' },
                     otCommission: { $sum: '$otCommission' },
                     advance: { $sum: '$totalAdvance' },
+                    salaryAdvance: { $sum: { $ifNull: ['$totalSalaryAdvance', 0] } },
                     deductions: { $sum: '$totalDeductions' },
                     epf: { $sum: '$epfEmployeeDeduction' },
                     net: { $sum: '$netSalary' }
@@ -1871,7 +1928,7 @@ export const listSalaryPayments = asyncHandler(async (req, res) => {
     res.json({
         success: true,
         data: payments,
-        totals: totalsAgg[0] || { count: 0, gross: 0, basic: 0, otCommission: 0, advance: 0, deductions: 0, epf: 0, net: 0 },
+        totals: totalsAgg[0] || { count: 0, gross: 0, basic: 0, otCommission: 0, advance: 0, salaryAdvance: 0, deductions: 0, epf: 0, net: 0 },
         pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) }
     });
 });
@@ -1959,7 +2016,7 @@ export const updateSalaryPayment = asyncHandler(async (req, res) => {
             setField('includeEpfEtf', true);
         }
     }
-    const calculatedNet = round2(Math.max(0, (payment.grossSalary || 0) - (payment.totalAdvance || 0) - (payment.totalDeductions || 0) - (payment.epfEmployeeDeduction || 0)));
+    const calculatedNet = round2(Math.max(0, (payment.grossSalary || 0) - (payment.totalAdvance || 0) - (payment.totalSalaryAdvance || 0) - (payment.totalDeductions || 0) - (payment.epfEmployeeDeduction || 0)));
     if (body.netSalary !== undefined && body.netSalary !== null && body.netSalary !== '') {
         const v = round2(body.netSalary);
         if (v < 0) {

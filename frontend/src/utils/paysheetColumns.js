@@ -154,9 +154,10 @@ export const PAYSHEET_TABLE = Object.freeze({
 });
 
 // Height (mm) the PDF totals block needs below the table.
+// Rows: Total Salary, Total Advances, Salary Advance (v91), Deductions, [EPF], Net Salary.
 export const paysheetPdfSummaryHeight = (withEpf = false) => {
     const t = PAYSHEET_TABLE.pdf;
-    return t.summaryTop + t.summaryLine * (withEpf ? 4 : 3) + 2.5;
+    return t.summaryTop + t.summaryLine * (withEpf ? 5 : 4) + 2.5;
 };
 
 // CSS for the day table and totals in Print / Print Preview (add class psh-table / psh-summary).

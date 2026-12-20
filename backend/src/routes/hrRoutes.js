@@ -32,6 +32,10 @@ import {
     saveEmployeeWorkingTime
 } from '../controllers/manualAttendanceController.js';
 import { getPaysheetDraft, savePaysheetDraft } from '../controllers/paysheetDraftController.js';
+import {
+    listSalaryAdvanceRecords, getSalaryAdvanceSummary, getEmployeeRangeSalaryAdvances, getSalaryAdvanceRecord,
+    createSalaryAdvanceRecord, updateSalaryAdvanceRecord, deleteSalaryAdvanceRecord
+} from '../controllers/salaryAdvanceRecordController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requirePermission, requireAnyPermission } from '../middleware/permissionMiddleware.js';
 import { uploadEmployeeDocument as uploadDoc } from '../middleware/uploadMiddleware.js';
@@ -286,5 +290,16 @@ router.put('/manual-attendance/working-time', requirePermission('hr.attendance.m
 router.route('/manual-attendance/sheet-draft')
     .get(requirePermission('hr.employees.view'), getPaysheetDraft)
     .put(requirePermission('hr.attendance.manage'), savePaysheetDraft);
+
+// Salary Advance records (v91): advance of a salary range, taken off that range's salary
+router.route('/salary-advance-records')
+    .get(requirePermission('hr.employees.view'), listSalaryAdvanceRecords)
+    .post(requireAnyPermission('hr.payroll.manage', 'hr.attendance.manage'), createSalaryAdvanceRecord);
+router.get('/salary-advance-records/summary', requirePermission('hr.employees.view'), getSalaryAdvanceSummary);
+router.get('/salary-advance-records/employee', requirePermission('hr.employees.view'), getEmployeeRangeSalaryAdvances);
+router.route('/salary-advance-records/:id')
+    .get(requirePermission('hr.employees.view'), getSalaryAdvanceRecord)
+    .put(requireAnyPermission('hr.payroll.manage', 'hr.attendance.manage'), updateSalaryAdvanceRecord)
+    .delete(requireAnyPermission('hr.payroll.manage', 'hr.attendance.manage'), deleteSalaryAdvanceRecord);
 
 export default router;

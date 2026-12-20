@@ -100,6 +100,7 @@ import EmployeeAdvanceRequestPage from './pages/EmployeeAdvanceRequestPage';
 import MyAdvancesPage from './pages/MyAdvancesPage';
 import AdminAdvanceApprovalsPage from './pages/AdminAdvanceApprovalsPage';
 import SalaryAdvancesPage from './pages/SalaryAdvancesPage';
+import SalaryAdvanceRecordsPage from './pages/SalaryAdvanceRecordsPage';
 import DepartmentsPage from './pages/DepartmentsPage';
 import DesignationsPage from './pages/DesignationsPage';
 import ShiftsPage from './pages/ShiftsPage';
@@ -277,6 +278,7 @@ function App() {
         {/* Admin - Advance Approvals */}
         <Route path="/admin/advance-approvals" element={<ProtectedRoute requiredPermission="hr.employees.manage" excludeRoles={['employee']}><SalaryAdvancesPage /></ProtectedRoute>} />
         <Route path="/hr/salary-advances" element={<ProtectedRoute requiredPermission="hr.employees.manage" excludeRoles={['employee']}><SalaryAdvancesPage /></ProtectedRoute>} />
+        <Route path="/hr/salary-advance-records" element={<ProtectedRoute requiredPermission="hr.employees.view" excludeRoles={['employee']}><SalaryAdvanceRecordsPage /></ProtectedRoute>} />
         <Route path="/manual-paysheet" element={<ProtectedRoute requiredPermission="hr.employees.view" excludeRoles={['employee']}><EmployeePaymentRecordSheetPage /></ProtectedRoute>} />
         <Route path="/hr/daily-manual-attendance" element={<ProtectedRoute requiredPermission="hr.attendance.view" excludeRoles={['employee']}><ActiveEmployeeDayInOutPage /></ProtectedRoute>} />
         <Route path="/hr/manual-payment-sheet" element={<ProtectedRoute requiredPermission="hr.employees.view" excludeRoles={['employee']}><EmployeePaymentRecordSheetPage /></ProtectedRoute>} />
