@@ -28,8 +28,7 @@ import { fetchWarrantyOptions } from '../utils/warrantyService';
 import WarrantyField from '../components/ui/WarrantyField';
 import { useCreateInvoice } from '../features/invoices/useInvoices';
 import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
-import { askManagerBeforeSave } from '../utils/managerSmsPrompt';
-import { openPdfTab, closePdfTab, downloadAndOpenDocumentPdf } from '../utils/autoDocumentPdf';
+import { offerDocumentPdf } from '../utils/autoDocumentPdf';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ProductFormModal from '../features/products/ProductFormModal';
@@ -1533,15 +1532,6 @@ export default function InvoiceFormPage({ defaultDocType }) {
         }
 
         setIsSubmittingDoc(true);
-        // After a successful save the document's PDF downloads and opens by itself. The tab is opened
-        // right before the save request (still inside the click) and closed again if the save fails.
-        let pdfTab = null;
-        const startAutoPdf = (docId, type, savedDoc) => {
-            const tab = pdfTab;
-            pdfTab = null;
-            if (docId) downloadAndOpenDocumentPdf({ docId, docType: type, savedDoc, queryClient, pdfTab: tab });
-            else closePdfTab(tab);
-        };
         try {
             // Strict Separation:
             // When editing an existing document, enforce the exact document category of the document being edited
@@ -1629,7 +1619,6 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         toast.error('Only administrators are authorized to edit invoices');
                         return;
                     }
-                    pdfTab = openPdfTab('invoice');
                     const { data: res } = await api.put(`/invoices/${editDocId}`, {
                         ...invoicePayload,
                         customerId: customerId || '',
@@ -1651,7 +1640,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     setHasRestoredDraft(false);
                     toast.success(`Invoice ${existingInvoice?.invoiceNumber || ''} updated successfully!`);
                     const updatedInvoice = res?.data || existingInvoice;
-                    startAutoPdf(editDocId, 'invoice', updatedInvoice);
+                    await offerDocumentPdf({ docId: editDocId, docType: 'invoice', savedDoc: updatedInvoice, queryClient });
                     setPostActionSms({
                         isOpen: true,
                         docId: editDocId,
@@ -1663,19 +1652,12 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         onFinish: () => navigate(`/invoices/${editDocId}`)
                     });
                 } else {
-                    // With an advance, the "copy to the manager?" question comes first, so the PDF tab does not cover it
-                    const managerSms = await askManagerBeforeSave(api, { method: 'post', url: '/invoices', data: invoicePayload });
-                    if (managerSms === 'cancel') {
-                        toast.error('Cancelled. Nothing was saved and no SMS was sent.');
-                        return;
-                    }
-                    pdfTab = openPdfTab('invoice');
-                    const result = await createMutation.mutateAsync({ ...invoicePayload, managerSms });
+                    const result = await createMutation.mutateAsync(invoicePayload);
                     clearFormDraft(draftKey);
                     setHasRestoredDraft(false);
                     toast.success('Invoice created successfully!');
                     const createdInvoice = result.data;
-                    startAutoPdf(createdInvoice._id, 'invoice', createdInvoice);
+                    await offerDocumentPdf({ docId: createdInvoice._id, docType: 'invoice', savedDoc: createdInvoice, queryClient });
                     setPostActionSms({
                         isOpen: true,
                         docId: createdInvoice._id,
@@ -1762,7 +1744,6 @@ export default function InvoiceFormPage({ defaultDocType }) {
 
                 const docLabel = effectiveDocType === 'estimate' ? 'Estimate' : 'Quotation';
                 if (editDocId) {
-                    pdfTab = openPdfTab(effectiveDocType);
                     const { data: res } = await api.put(`/crm/quotations/${editDocId}`, {
                         ...quotePayload,
                         customerId: customerId || '',
@@ -1780,7 +1761,7 @@ export default function InvoiceFormPage({ defaultDocType }) {
                     setHasRestoredDraft(false);
                     toast.success(`${docLabel} ${paddedQuoteNumber || existingInvoice?.quoteNumber || ''} updated successfully!`);
                     const updatedQuote = res?.data || { ...existingInvoice, ...quotePayload, _id: editDocId };
-                    startAutoPdf(editDocId, effectiveDocType, updatedQuote);
+                    await offerDocumentPdf({ docId: editDocId, docType: effectiveDocType, savedDoc: updatedQuote, queryClient });
                     setPostActionSms({
                         isOpen: true,
                         docId: editDocId,
@@ -1791,13 +1772,12 @@ export default function InvoiceFormPage({ defaultDocType }) {
                         onFinish: () => navigate(`/invoices?tab=${effectiveDocType === 'estimate' ? 'estimates' : 'quotations'}`)
                     });
                 } else {
-                    pdfTab = openPdfTab(effectiveDocType);
                     const { data: res } = await api.post('/crm/quotations', quotePayload);
                     clearFormDraft(draftKey);
                     setHasRestoredDraft(false);
                     toast.success(`${docLabel} created successfully!`);
                     const createdQuote = res?.data;
-                    startAutoPdf(createdQuote?._id, effectiveDocType, createdQuote);
+                    await offerDocumentPdf({ docId: createdQuote?._id, docType: effectiveDocType, savedDoc: createdQuote, queryClient });
                     setPostActionSms({
                         isOpen: true,
                         docId: createdQuote?._id,
@@ -1811,7 +1791,6 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 }
             }
         } catch (err) {
-            closePdfTab(pdfTab);
             toast.error(err.response?.data?.message || err.message || 'Failed to create document');
         } finally {
             setIsSubmittingDoc(false);

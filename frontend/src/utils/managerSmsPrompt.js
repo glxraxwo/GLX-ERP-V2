@@ -85,16 +85,6 @@ export const getManagerPhone = async (apiInstance) => {
     return cachedPhone;
 };
 
-// Ask the manager question before sending a request, for screens that must do something between
-// the answer and the save (e.g. open the PDF tab, which would cover the question).
-// request: { method, url, data }. Returns undefined when the question does not apply, else 'yes', 'no'
-// or 'cancel'. Pass 'yes' / 'no' on in the X-Manager-Sms header so the user is not asked twice.
-export const askManagerBeforeSave = async (apiInstance, request) => {
-    if (!isManagerSmsRequest(request)) return undefined;
-    const managerPhone = await getManagerPhone(apiInstance);
-    return managerPhone ? askSendToManager(managerPhone) : 'no';
-};
-
 // ── The question dialog (plain DOM so it works from the axios layer) ───────
 // Resolves to 'yes', 'no' or 'cancel'. 'cancel' (X button or Esc)
 // stops the whole request: nothing is saved and no SMS is sent.

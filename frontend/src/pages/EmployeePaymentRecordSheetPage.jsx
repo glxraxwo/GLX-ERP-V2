@@ -21,6 +21,7 @@ import { Plus, Wallet, CheckCircle2, Lock } from 'lucide-react';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, parseDurationToHours } from '../utils/timeFormat';
 import { toDateStr, todayStr, isDateStr, addDays, dateRange, dayNameOf, monthStartStr, monthEndStr, toPrintDate } from '../utils/localDate';
 import { getPayPeriod } from '../utils/payPeriod';
+import { askDownloadPdf } from '../utils/askDownloadPdf';
 import { PAYSHEET_COLUMNS, ALIGN_CLASS, PDF_TABLE_LEFT, PDF_TABLE_WIDTH, paysheetPdfHead, paysheetPdfColumnStyles, paysheetCellsInOrder, paysheetPdfColumnX, PAYSHEET_HEADER, paysheetHeaderCss, PAYSHEET_TABLE, paysheetBodyCss, paysheetPdfSummaryHeight, formatPaysheetTime, PAYSHEET_TIME_FORMATS, PAYSHEET_TIME_FORMAT_DEFAULT, PAYSHEET_TIME_FORMAT_STORAGE_KEY } from '../utils/paysheetColumns';
 import { cycleContaining, cycleStartingInMonth, describeCycle, daysFromDateRange, normalizeCycleStartDay } from '../utils/salaryCycle';
 
@@ -2141,21 +2142,13 @@ export default function EmployeePaymentRecordSheetPage() {
     };
 
     const handleConfirmSave = async () => {
-        // v108 (Dilum): after a successful save the Payment Sheet PDF downloads AND opens by itself.
-        // The tab is opened now, inside the click, so the browser does not block it as a pop-up.
-        let pdfTab = null;
-        try {
-            pdfTab = window.open('', '_blank');
-            if (pdfTab) pdfTab.document.write('<p style="font-family:sans-serif;padding:24px">Saving the payment sheet and preparing the PDF...</p>');
-        } catch { pdfTab = null; }
         const res = await saveSheetNow();
         const savedCount = res && typeof res === 'object' ? Number(res.savedCount ?? res.saved ?? NaN) : NaN;
         const reallySaved = Boolean(res) && !(res && typeof res === 'object' && (res.success === false || savedCount === 0));
         if (res) setSaveConfirm(null);
         if (reallySaved) {
-            handleDownloadOfficialPdf('save-open', pdfTab);
-        } else if (pdfTab) {
-            try { pdfTab.close(); } catch { /* already closed */ }
+            // Dilum: after a successful save ask first, then a normal download (the PDF does not open)
+            if (await askDownloadPdf('payment sheet')) handleDownloadOfficialPdf();
         }
     };
 
@@ -2405,7 +2398,7 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Executive PDF Download Function - Exact 6-Column Layout Matching GLX Physical Paysheet
     // v100 (Dilum): the Print button prints this same PDF, so Print and Download always look the same.
-    const handleDownloadOfficialPdf = async (mode = 'download', openTab = null) => {
+    const handleDownloadOfficialPdf = async (mode = 'download') => {
         try {
             toast.loading(mode === 'print' ? 'Preparing print...' : 'Generating official PDF...', { id: 'pdf-toast' });
             const doc = new jsPDF({
@@ -2575,16 +2568,6 @@ export default function EmployeePaymentRecordSheetPage() {
 
             if (mode === 'print') {
                 printPdfDocument(doc, `Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
-                toast.dismiss('pdf-toast');
-                return;
-            }
-            if (mode === 'save-open') {
-                // After Save Sheet: download the file and open it in a tab
-                doc.save(`Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
-                const url = URL.createObjectURL(doc.output('blob'));
-                if (openTab && !openTab.closed) openTab.location.href = url;
-                else if (!window.open(url, '_blank')) toast('PDF downloaded. Allow pop-ups to open it automatically too.', { icon: 'ℹ️' });
-                setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
                 toast.dismiss('pdf-toast');
                 return;
             }

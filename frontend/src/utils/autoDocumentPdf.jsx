@@ -1,11 +1,5 @@
-// After an invoice, quotation or estimate is saved, its PDF downloads and opens in a new tab
-// by itself (same idea as Save Sheet on the manual paysheet).
-//
-// Use:
-//   const pdfTab = openPdfTab('invoice');            // inside the click, right before the save request
-//   ...save...
-//   downloadAndOpenDocumentPdf({ ... , pdfTab });    // save worked
-//   closePdfTab(pdfTab);                             // save failed
+// After an invoice, quotation or estimate is saved, ask whether to download its PDF.
+// Yes: it downloads like any other file (nothing opens). No: nothing happens.
 import { createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -13,34 +7,20 @@ import toast from 'react-hot-toast';
 
 import api from '../api/axios';
 import DocumentPrintView from '../components/print/DocumentPrintView';
+import { askDownloadPdf } from './askDownloadPdf';
 import { generateElementPDF, buildDocumentFileName, getDocumentPartyName, waitForImages } from './dataExport';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The tab must be opened inside the click, before the save, or the browser blocks it as a pop-up.
-export const openPdfTab = (label = 'document') => {
-    try {
-        const tab = window.open('', '_blank');
-        if (tab) tab.document.write(`<title>Preparing PDF...</title><p style="font-family:sans-serif;padding:24px">Saving the ${label} and preparing the PDF...</p>`);
-        return tab;
-    } catch {
-        return null;
-    }
-};
-
-export const closePdfTab = (tab) => {
-    try { tab?.close(); } catch { /* already closed */ }
-};
-
 const isProformaInvoice = (d) => d?.invoiceType === 'proforma' || /^PI|\/PI\//.test(d?.invoiceNumber || '');
 
 /**
- * Makes the same PDF as the Download PDF button (letterhead included) for a document that was just saved,
- * downloads it and shows it in pdfTab. It draws the document in its own hidden area, not in the page,
- * so it still finishes if the user closes the SMS window and the form goes away meanwhile.
+ * Downloads the same PDF as the Download PDF button (letterhead included) for a document that was just saved.
+ * It draws the document in its own hidden area, not in the page, so it still finishes if the user closes
+ * the SMS window and the form goes away meanwhile.
  * Never throws: the document is already saved, so a PDF problem is only shown as a message.
  */
-export const downloadAndOpenDocumentPdf = async ({ docId, docType, savedDoc, queryClient, pdfTab }) => {
+const downloadDocumentPdf = async ({ docId, docType, savedDoc, queryClient }) => {
     const toastId = `auto-pdf-${docId}`;
     const isInvoice = docType === 'invoice';
     let host = null;
@@ -78,8 +58,8 @@ export const downloadAndOpenDocumentPdf = async ({ docId, docType, savedDoc, que
         draw();
         for (let i = 0; i < 50 && !viewRef.current; i++) await sleep(50);
         if (!viewRef.current) throw new Error('Print view not ready');
-        // While the PDF tab is in front, this page is in the background and the browser does not report
-        // size changes. Draw again once the logo/signature/photos are loaded so the pages split correctly.
+        // If the user switches to another tab, the browser stops reporting size changes here.
+        // Draw again once the logo/signature/photos are loaded so the pages split correctly.
         await waitForImages(host);
         draw();
         await sleep(100);
@@ -90,21 +70,18 @@ export const downloadAndOpenDocumentPdf = async ({ docId, docType, savedDoc, que
         const typeName = isInvoice ? (isProformaInvoice(doc) ? 'proforma_invoice' : 'invoice') : printDoc.documentType;
         const number = isInvoice ? doc.invoiceNumber : (doc.quoteNumber || doc.quotationCode);
         pdf.save(buildDocumentFileName(typeName, number, getDocumentPartyName(doc)));
-
-        const url = URL.createObjectURL(pdf.output('blob'));
-        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
-        if (pdfTab) {
-            if (!pdfTab.closed) pdfTab.location.href = url;
-            toast.success('PDF downloaded', { id: toastId });
-        } else {
-            toast('PDF downloaded. Allow pop-ups for this site to open it automatically too.', { id: toastId, icon: 'ℹ️' });
-        }
+        toast.success('PDF downloaded', { id: toastId });
     } catch (err) {
         console.error('Auto PDF error:', err);
-        closePdfTab(pdfTab);
         toast.error('Saved, but the PDF could not be prepared. Use Download PDF.', { id: toastId });
     } finally {
         root?.unmount();
         host?.remove();
     }
+};
+
+// Resolves once the user has answered, so the SMS window can open next. The download runs on its own.
+export const offerDocumentPdf = async (options) => {
+    if (!options.docId) return;
+    if (await askDownloadPdf(options.docType)) downloadDocumentPdf(options);
 };
