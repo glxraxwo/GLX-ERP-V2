@@ -695,11 +695,12 @@ export default function EmployeePaymentRecordSheetPage() {
     const [sheetReloadTick, setSheetReloadTick] = useState(0);
     const savingRef = useRef(false);
     const [saveConfirm, setSaveConfirm] = useState(null); // { worked, changed } while the confirm box is open
-    // v103 (Dilum): days that are SAVED are fully and always locked (tick, IN/OUT, advance, deduction).
-    // There is no "Edit Saved Days" any more; unsaved days stay editable. The server also refuses changes.
-    const isSheetLocked = true;
-    const setIsSheetLocked = () => {};
+    // Days that are SAVED open fully locked (tick, IN/OUT, advance, deduction); unsaved days stay editable.
+    // v109 (Dilum): the "Edit Sheet" button unlocks them; saving locks them again. The server only changes
+    // saved days when the save says the sheet was unlocked with Edit Sheet. Paid days always stay locked.
+    const [isSheetLocked, setIsSheetLocked] = useState(true);
     const isSheetLockedRef = useRef(true);
+    useEffect(() => { isSheetLockedRef.current = isSheetLocked; }, [isSheetLocked]);
     const lockLoadKeyRef = useRef('');
     // Paid (settled) days are always locked; other saved days are locked until "Edit Saved Days"
     const isRowLocked = (row) => Boolean(row && (row.isSettled || (isSheetLockedRef.current && row.isSaved)));
@@ -707,7 +708,7 @@ export default function EmployeePaymentRecordSheetPage() {
         if (isRowLocked(row)) {
             toast.error(row.isSettled
                 ? 'This day is already paid (settled) and cannot be changed.'
-                : 'This day is already saved and locked. Saved days cannot be changed.');
+                : 'This day is already saved and locked. Click "Edit Sheet" to change it.');
             return true;
         }
         return false;
@@ -1419,6 +1420,8 @@ export default function EmployeePaymentRecordSheetPage() {
             const res = await saveMutation.mutateAsync({
                 employeeId: cur.employeeId,
                 rows: cur.rows,
+                // v109: saved days are only changed when the sheet was unlocked with "Edit Sheet"
+                editSavedDays: !isSheetLockedRef.current,
                 hourlyRate: cur.hourlyRate,
                 onTime: cur.onTime,
                 offTime: cur.offTime
@@ -3137,7 +3140,19 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                 </div>
 
-                                {/* v103 (Dilum): "Edit Saved Days" removed; saved days are locked for good */}
+                                {/* v109 (Dilum): "Edit Sheet" unlocks the saved days (was removed in v103) */}
+                                {isSheetLocked && rows.some(r => r.isSaved && !r.isSettled) && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setIsSheetLocked(false); toast.success('Saved days unlocked for editing. Click "Save Sheet" when done.'); }}
+                                    disabled={!selectedEmployeeId || !isEmployeeActive}
+                                    title="Saved days are locked. Click to edit them."
+                                    className="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider text-white bg-amber-500 hover:bg-amber-600 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    <Lock size={14} />
+                                    Edit Sheet
+                                </button>
+                                )}
                                 <button
                                     type="button"
                                     onClick={handleSave}
@@ -3549,7 +3564,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                                     ? 'opacity-80' 
                                                     : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
                                         }`}
-                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Saved days cannot be changed.' : undefined}
+                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Click "Edit Sheet" to change it.' : undefined}
                                     >
                                         {/* 1. TICK (Checkbox) */}
                                         <td className="border-r border-slate-200 dark:border-slate-800 print:border-black bg-amber-50/40 dark:bg-amber-950/20 print:bg-[#FFF2CC] text-center p-1">

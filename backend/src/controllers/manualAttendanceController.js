@@ -810,7 +810,7 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
  * @access  Private (hr.attendance.manage)
  */
 export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, res) => {
-    const { employeeId, rows, hourlyRate: inputRate, onTime, offTime } = req.body;
+    const { employeeId, rows, hourlyRate: inputRate, onTime, offTime, editSavedDays } = req.body;
 
     if (!employeeId) {
         res.status(400);
@@ -874,9 +874,10 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         : [];
     const paidDateSet = new Set(paidDays.map(a => a.dateString));
 
-    // v103 (Dilum): a day already SAVED on the manual paysheet is fully locked. A sheet save never changes it
-    // (same rule as the sheet's isSaved: saved with a tick, an advance or a deduction).
-    const savedDays = rowDates.length
+    // v103 (Dilum): a day already SAVED on the manual paysheet is locked (same rule as the sheet's isSaved:
+    // saved with a tick, an advance or a deduction). v109: it can be changed only when the sheet was unlocked
+    // with "Edit Sheet" (editSavedDays: true). Paid days are never changed.
+    const savedDays = (rowDates.length && editSavedDays !== true)
         ? await Attendance.find({
             employeeId,
             dateString: { $in: rowDates },
