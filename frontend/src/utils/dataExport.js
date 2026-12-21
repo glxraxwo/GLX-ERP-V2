@@ -665,7 +665,7 @@ export const printDocumentAsPDF = async (docData, documentType = 'invoice') => {
     }
 };
 
-const waitForImages = async (el) => {
+export const waitForImages = async (el) => {
     if (!el) return;
     const images = Array.from(el.querySelectorAll('img'));
     await Promise.all(images.map(img => {

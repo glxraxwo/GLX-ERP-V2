@@ -275,10 +275,25 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
         employeeStatusMap.set(e._id.toString(), isAct);
     });
 
+    // v103 (Dilum): days saved on the manual paysheet (or already paid) are fully locked,
+    // so this daily grid never overwrites them either.
+    const lockedDays = employeeIds.length
+        ? await Attendance.find({
+            employeeId: { $in: employeeIds },
+            dateString: date,
+            $or: [
+                { isSettled: true },
+                { isManualSheetSaved: true, $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }] }
+            ]
+        }).select('employeeId').lean()
+        : [];
+    const lockedEmployeeIds = new Set(lockedDays.map(a => String(a.employeeId)));
+
     for (const row of rows) {
         if (!row.employeeId) continue;
 
         const empIdStr = row.employeeId.toString();
+        if (lockedEmployeeIds.has(empIdStr)) continue; // saved / paid day: locked
         const isEmpActive = employeeStatusMap.get(empIdStr) !== false && (row.employeeStatus !== 'inactive');
 
         // For inactive employees: strictly enforce locked 0 values and do not allow ticking
@@ -404,7 +419,9 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
 
     res.json({
         success: true,
+        skippedLockedCount: lockedEmployeeIds.size,
         message: `Successfully saved attendance records for ${bulkOperations.length} employees on ${date}`
+            + (lockedEmployeeIds.size ? ` (${lockedEmployeeIds.size} not changed: already saved on the manual paysheet or paid)` : '')
     });
 });
 
@@ -857,9 +874,22 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         : [];
     const paidDateSet = new Set(paidDays.map(a => a.dateString));
 
+    // v103 (Dilum): a day already SAVED on the manual paysheet is fully locked. A sheet save never changes it
+    // (same rule as the sheet's isSaved: saved with a tick, an advance or a deduction).
+    const savedDays = rowDates.length
+        ? await Attendance.find({
+            employeeId,
+            dateString: { $in: rowDates },
+            isManualSheetSaved: true,
+            $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }]
+        }).select('dateString').lean()
+        : [];
+    const lockedDateSet = new Set(savedDays.map(a => a.dateString));
+    paidDateSet.forEach(d => lockedDateSet.add(d));
+
     for (const row of rows) {
         if (!row.date) continue;
-        if (paidDateSet.has(row.date)) continue;
+        if (lockedDateSet.has(row.date)) continue;
 
         const isTicked = Boolean(row.isTicked);
         const inTimeStr = row.inTime || '08:00';
@@ -908,7 +938,7 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
     // Sync non-zero advances to SalaryAdvance collection
     for (const row of rows) {
         const advanceAmount = Number(row.advance) || 0;
-        if (advanceAmount > 0 && row.date && !paidDateSet.has(row.date)) {
+        if (advanceAmount > 0 && row.date && !lockedDateSet.has(row.date)) {
             const dayStart = dayStartUtc(row.date);
             // Look one day either side, then keep only the advance whose Sri Lanka day is this row's day
             // (the same rule the sheet uses to show it), so an advance saved at e.g. 00:10 Sri Lanka time
@@ -941,16 +971,18 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
 
     // Read back how many days really carry this save, so the screen never says "saved" when it wasn't
     const savedCount = bulkOperations.length
-        ? await Attendance.countDocuments({ employeeId, dateString: { $in: rowDates.filter(d => !paidDateSet.has(d)) }, isManualSheetSaved: true })
+        ? await Attendance.countDocuments({ employeeId, dateString: { $in: rowDates.filter(d => !lockedDateSet.has(d)) }, isManualSheetSaved: true })
         : 0;
+    const skippedSavedCount = lockedDateSet.size - paidDateSet.size;
 
     res.json({
         success: true,
         savedCount,
         skippedPaidCount: paidDateSet.size,
+        skippedSavedCount,
         message: savedCount > 0
             ? `Successfully saved ${savedCount} payment sheet rows`
-            : (paidDateSet.size > 0 ? 'Nothing saved: every day on this sheet is already paid.' : 'Nothing was saved. Please check the sheet and save again.')
+            : (lockedDateSet.size > 0 ? 'Nothing new to save: the other days are already saved (locked) or paid.' : 'Nothing was saved. Please check the sheet and save again.')
     });
 });
 

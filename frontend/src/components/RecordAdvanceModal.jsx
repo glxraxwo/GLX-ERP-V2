@@ -23,7 +23,10 @@ export default function RecordAdvanceModal({
     defaultEmployeeId = '',
     defaultEmployeeName = '',
     defaultDate = '',
-    onSuccess
+    onSuccess,
+    // v105: optional title, and a check that refuses days that are locked (saved / paid) on the paysheet
+    title = 'Record Salary Advance',
+    isDateLocked = null
 }) {
     const qc = useQueryClient();
     const { data: employeesData } = useEmployees({ status: 'active', limit: 1000 });
@@ -92,6 +95,10 @@ export default function RecordAdvanceModal({
             toast.error('Please select an advance date');
             return;
         }
+        if (typeof isDateLocked === 'function' && isDateLocked(date)) {
+            toast.error('This day is already saved (locked) on the paysheet. Pick a day that is not saved yet.');
+            return;
+        }
 
         setIsSubmitting(true);
         try {
@@ -137,7 +144,7 @@ export default function RecordAdvanceModal({
                             <DollarSign size={20} />
                         </div>
                         <div>
-                            <h2 className="text-base font-bold text-white tracking-tight">Record Salary Advance</h2>
+                            <h2 className="text-base font-bold text-white tracking-tight">{title}</h2>
                             <p className="text-xs text-slate-300">
                                 Issues an advance and automatically applies it to the manual payment sheet
                             </p>
@@ -278,7 +285,7 @@ export default function RecordAdvanceModal({
                             <input
                                 type="number"
                                 min="1"
-                                step="100"
+                                step="0.01"
                                 placeholder="e.g. 5000"
                                 value={amount}
                                 onChange={(e) => setAmount(e.target.value)}

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -25,6 +26,7 @@ import { useSettings } from '../features/settings/useSettings';
 import DocumentPrintView from '../components/print/DocumentPrintView';
 import PaymentReceiptPrintView from '../components/print/PaymentReceiptPrintView';
 import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
+import { openPdfTab, closePdfTab, downloadAndOpenDocumentPdf } from '../utils/autoDocumentPdf';
 import { exportDocumentToPDF, exportElementToPDF, printDocumentAsPDF, printElementAsPDF, buildDocumentFileName } from '../utils/dataExport';
 import { getApiUrl } from '../api/config';
 import { translateText, detectLanguage } from '../utils/translationService';
@@ -59,6 +61,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
     const canCreate = isAdmin || hasPermission('sales.create');
     const canEdit = isAdmin || hasPermission('sales.edit');
     const canDelete = isAdmin || hasPermission('sales.delete');
+    const queryClient = useQueryClient();
     const { data: settingsData } = useSettings();
     const settings = settingsData?.data;
     const [quotations, setQuotations] = useState([]);
@@ -935,6 +938,9 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
         }
 
         setSaving(true);
+        // After a successful save the PDF downloads and opens by itself. The tab is opened inside the
+        // click so the browser does not block it, and closed again if the save fails.
+        let pdfTab = null;
         try {
             const rawQuoteNum = (formData.quoteNumber || '').trim();
             const paddedQuoteNum = rawQuoteNum ? rawQuoteNum.replace(/(\d+)$/, (m) => m.length < 5 ? m.padStart(5, '0') : m) : '';
@@ -967,6 +973,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
             // Default terms are NOT changed here. They change only via the terms card's Save + confirm.
 
             let savedDoc = null;
+            pdfTab = openPdfTab(formData.documentType || 'quotation');
             if (editing) {
                 const res = await api.put(`/crm/quotations/${editing._id}`, { ...payload, sendSms: false });
                 savedDoc = res.data?.data || editing;
@@ -980,6 +987,12 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
             setHasRestoredModalDraft(false);
             setIsFormOpen(false);
             fetchQuotations();
+            if (savedDoc?._id) {
+                downloadAndOpenDocumentPdf({ docId: savedDoc._id, docType: formData.documentType || 'quotation', savedDoc, queryClient, pdfTab });
+            } else {
+                closePdfTab(pdfTab);
+            }
+            pdfTab = null;
 
             // Prompt SMS review & confirmation modal with prefilled phone and message
             if (savedDoc) {
@@ -995,6 +1008,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 });
             }
         } catch (err) {
+            closePdfTab(pdfTab);
             toast.error(err.response?.data?.message || 'Failed to save');
         } finally {
             setSaving(false);

@@ -695,11 +695,11 @@ export default function EmployeePaymentRecordSheetPage() {
     const [sheetReloadTick, setSheetReloadTick] = useState(0);
     const savingRef = useRef(false);
     const [saveConfirm, setSaveConfirm] = useState(null); // { worked, changed } while the confirm box is open
-    // Days that were already SAVED open locked (read-only). Unsaved days stay editable.
-    // The Edit button unlocks the saved days; saving locks them again.
-    const [isSheetLocked, setIsSheetLocked] = useState(false);
-    const isSheetLockedRef = useRef(false);
-    useEffect(() => { isSheetLockedRef.current = isSheetLocked; }, [isSheetLocked]);
+    // v103 (Dilum): days that are SAVED are fully and always locked (tick, IN/OUT, advance, deduction).
+    // There is no "Edit Saved Days" any more; unsaved days stay editable. The server also refuses changes.
+    const isSheetLocked = true;
+    const setIsSheetLocked = () => {};
+    const isSheetLockedRef = useRef(true);
     const lockLoadKeyRef = useRef('');
     // Paid (settled) days are always locked; other saved days are locked until "Edit Saved Days"
     const isRowLocked = (row) => Boolean(row && (row.isSettled || (isSheetLockedRef.current && row.isSaved)));
@@ -707,7 +707,7 @@ export default function EmployeePaymentRecordSheetPage() {
         if (isRowLocked(row)) {
             toast.error(row.isSettled
                 ? 'This day is already paid (settled) and cannot be changed.'
-                : 'This day is already saved and locked. Click "Edit Saved Days" to change it.');
+                : 'This day is already saved and locked. Saved days cannot be changed.');
             return true;
         }
         return false;
@@ -1143,9 +1143,8 @@ export default function EmployeePaymentRecordSheetPage() {
                 ? sheetData.employee.hourlyRate
                 : (customHourlyRate !== null ? customHourlyRate : effectiveHourlyRate);
 
-            // v102 (Dilum): every day that is not saved yet opens TICKED with the shift time.
-            // Saved and paid days keep exactly what was saved. Untick the days not worked.
-            const tickByDefault = !sheetData.employee?.isLocked && !sheetData.employee?.isInactive;
+            // v106 (Dilum): the v102 default tick was removed again; unsaved days open unticked.
+            const tickByDefault = false;
             const freshRows = sheetData.rows.map(r => {
                 // Saved days open showing exactly the deduction & reason that were saved...
                 const row = r.isSaved
@@ -1256,21 +1255,24 @@ export default function EmployeePaymentRecordSheetPage() {
         draftSentRef.current = JSON.stringify(draftResult.days.map(d => ({ date: d.date, local: d.local, base: d.base })));
         if (!byDate.size) return;
         const server = serverRowsRef.current;
-        let restored = 0;
-        let restoredSaved = false;
-        const next = rows.map(r => {
-            const d = byDate.get(r.date);
-            const base = server[r.date];
-            // Only if nobody changed / paid that day since it was typed
-            if (!d || !d.local || !base || r.isSettled || isRowChangedOnScreen(base, d.base || {})) return r;
-            if (!isRowChangedOnScreen(r, d.local)) return r; // already on screen
-            restored += 1;
-            if (r.isSaved) restoredSaved = true;
-            return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
-        });
+        // v107 fix: this runs in the same render as the sheet load, when `rows` here can still be the blank
+        // placeholder rows. Building from those wiped the saved days on screen after a page refresh (and then
+        // wrote them into the draft). So decide from the server rows, and update with the latest rows.
+        const usable = (date) => {
+            const d = byDate.get(date);
+            const base = server[date];
+            // Only if nobody changed / paid / saved that day since it was typed
+            if (!d || !d.local || !base || base.isSettled || base.isSaved || isRowChangedOnScreen(base, d.base || {})) return null;
+            return isRowChangedOnScreen(base, d.local) ? d : null;
+        };
+        const restored = Object.keys(server).filter(date => usable(date)).length;
         if (!restored) return;
-        setRows(next);
-        if (restoredSaved) setIsSheetLocked(false); // typed changes to saved days must stay editable to be saved
+        setRows(prev => prev.map(r => {
+            const d = usable(r.date);
+            if (!d || r.isSaved || r.isSettled) return r;
+            return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+        }));
+        // v103: saved days are locked for good, so draft changes to them are never put back
         toast(`${restored} unsaved day(s) typed earlier were put back. Click Save Sheet to keep them.`, { id: 'sheet-draft-restored', icon: '📝', duration: 6000 });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draftResult, sheetData, sheetReloadTick, sheetKey]);
@@ -1414,14 +1416,14 @@ export default function EmployeePaymentRecordSheetPage() {
         }
         savingRef.current = true;
         try {
-            await saveMutation.mutateAsync({
+            const res = await saveMutation.mutateAsync({
                 employeeId: cur.employeeId,
                 rows: cur.rows,
                 hourlyRate: cur.hourlyRate,
                 onTime: cur.onTime,
                 offTime: cur.offTime
             });
-            return true;
+            return res || true; // truthy = saved (Pay Salary only checks this)
         } catch {
             return false; // the error toast is already shown
         } finally {
@@ -1731,8 +1733,8 @@ export default function EmployeePaymentRecordSheetPage() {
                 handlePrint();
                 return;
             }
-            // Alt+A -> Open Record Advance Modal
-            if (e.altKey && e.key.toLowerCase() === 'a') {
+            // Alt+A used to open Record Advance (removed in v104)
+            if (false && e.altKey && e.key.toLowerCase() === 'a') {
                 e.preventDefault();
                 setIsAdvanceModalOpen(true);
                 return;
@@ -2136,8 +2138,22 @@ export default function EmployeePaymentRecordSheetPage() {
     };
 
     const handleConfirmSave = async () => {
-        const ok = await saveSheetNow();
-        if (ok) setSaveConfirm(null);
+        // v108 (Dilum): after a successful save the Payment Sheet PDF downloads AND opens by itself.
+        // The tab is opened now, inside the click, so the browser does not block it as a pop-up.
+        let pdfTab = null;
+        try {
+            pdfTab = window.open('', '_blank');
+            if (pdfTab) pdfTab.document.write('<p style="font-family:sans-serif;padding:24px">Saving the payment sheet and preparing the PDF...</p>');
+        } catch { pdfTab = null; }
+        const res = await saveSheetNow();
+        const savedCount = res && typeof res === 'object' ? Number(res.savedCount ?? res.saved ?? NaN) : NaN;
+        const reallySaved = Boolean(res) && !(res && typeof res === 'object' && (res.success === false || savedCount === 0));
+        if (res) setSaveConfirm(null);
+        if (reallySaved) {
+            handleDownloadOfficialPdf('save-open', pdfTab);
+        } else if (pdfTab) {
+            try { pdfTab.close(); } catch { /* already closed */ }
+        }
     };
 
     // Dedicated Corporate Print Handler - Prints Official 6-Column Format Matching GLX Physical Paysheet
@@ -2386,7 +2402,7 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Executive PDF Download Function - Exact 6-Column Layout Matching GLX Physical Paysheet
     // v100 (Dilum): the Print button prints this same PDF, so Print and Download always look the same.
-    const handleDownloadOfficialPdf = async (mode = 'download') => {
+    const handleDownloadOfficialPdf = async (mode = 'download', openTab = null) => {
         try {
             toast.loading(mode === 'print' ? 'Preparing print...' : 'Generating official PDF...', { id: 'pdf-toast' });
             const doc = new jsPDF({
@@ -2556,6 +2572,16 @@ export default function EmployeePaymentRecordSheetPage() {
 
             if (mode === 'print') {
                 printPdfDocument(doc, `Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
+                toast.dismiss('pdf-toast');
+                return;
+            }
+            if (mode === 'save-open') {
+                // After Save Sheet: download the file and open it in a tab
+                doc.save(`Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
+                const url = URL.createObjectURL(doc.output('blob'));
+                if (openTab && !openTab.closed) openTab.location.href = url;
+                else if (!window.open(url, '_blank')) toast('PDF downloaded. Allow pop-ups to open it automatically too.', { icon: 'ℹ️' });
+                setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
                 toast.dismiss('pdf-toast');
                 return;
             }
@@ -2745,7 +2771,6 @@ export default function EmployeePaymentRecordSheetPage() {
                         <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Space</kbd> Tick</span>
                         <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Ctrl+S</kbd> Save</span>
                         <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Ctrl+P</kbd> Print</span>
-                        <span><kbd className="bg-white border border-slate-300 px-1 rounded font-mono font-semibold text-[9px]">Alt+A</kbd> Advance</span>
                     </div>
 
                 </div>
@@ -2800,14 +2825,15 @@ export default function EmployeePaymentRecordSheetPage() {
                             Pay Salary (වැටුප් ගෙවීම)
                         </button>
 
+                        {/* v105 (Dilum): the old Record Advance button is back as "Leave Day Advance" (a normal daily advance) */}
                         <button
                             onClick={() => setIsAdvanceModalOpen(true)}
                             disabled={!selectedEmployeeId || !isEmployeeActive}
                             className="px-3 py-[3px] text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                            title={isEmployeeActive ? "Record salary advance for this employee" : "Employee is inactive - Advances locked"}
+                            title={isEmployeeActive ? "Add a normal advance for a day (e.g. a leave day). Saved days are locked." : "Employee is inactive - Advances locked"}
                         >
                             <Plus size={13} className="text-white" />
-                            Record Advance
+                            Leave Day Advance
                         </button>
                     </div>
 
@@ -3111,18 +3137,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     </div>
                                 </div>
 
-                                {isSheetLocked && rows.some(r => r.isSaved) && (
-                                <button
-                                    type="button"
-                                    onClick={() => { setIsSheetLocked(false); toast.success('Saved days unlocked for editing. Click "Save Sheet" when done.'); }}
-                                    disabled={!selectedEmployeeId || !isEmployeeActive}
-                                    title="Saved days are locked. Click to edit them."
-                                    className="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider text-white bg-amber-500 hover:bg-amber-600 active:scale-98 shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                    <Lock size={14} />
-                                    Edit Saved Days
-                                </button>
-                                )}
+                                {/* v103 (Dilum): "Edit Saved Days" removed; saved days are locked for good */}
                                 <button
                                     type="button"
                                     onClick={handleSave}
@@ -3295,6 +3310,30 @@ export default function EmployeePaymentRecordSheetPage() {
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-0.5">
                                 Pay Period Range
                             </span>
+                            {selectedEmployeeId && savedCycleDay ? (
+                                /* v107 (Dilum): employees with a saved Salary Date Range: the pay period is fixed (cannot be
+                                   adjusted here). Pick another month with the Month box beside the employee search. */
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <div className="flex items-center gap-1.5 flex-1 min-w-[200px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-0.5" title="Fixed by this employee's saved Salary Date Range. Use the Month box to see another month.">
+                                        <Lock size={11} className="text-slate-400 shrink-0" />
+                                        <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                                            FROM {startDate} TO {endDate}
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            applyShiftWorkingHours(onTime, offTime);
+                                            toast.success(`Applied ${onTime} - ${offTime} to all rows`);
+                                        }}
+                                        className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
+                                        title="Set all table rows below to these shift hours"
+                                    >
+                                        ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
+                                    </button>
+                                    <span className="w-full text-[8.5px] text-slate-400 leading-tight">Set by the saved Salary Date Range · change month with the Month box</span>
+                                </div>
+                            ) : (
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <div className="flex items-center gap-1 flex-1 min-w-[130px]">
                                     <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">FROM</label>
@@ -3342,6 +3381,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
                                 </button>
                             </div>
+                            )}
                         </div>
 
                         {/* Tile C: Statutory (EPF / ETF). v102: clean layout, shows the EPF amounts */}
@@ -3509,7 +3549,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                                     ? 'opacity-80' 
                                                     : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
                                         }`}
-                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Click "Edit Saved Days" to change it.' : undefined}
+                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Saved days cannot be changed.' : undefined}
                                     >
                                         {/* 1. TICK (Checkbox) */}
                                         <td className="border-r border-slate-200 dark:border-slate-800 print:border-black bg-amber-50/40 dark:bg-amber-950/20 print:bg-[#FFF2CC] text-center p-1">
@@ -4134,6 +4174,8 @@ export default function EmployeePaymentRecordSheetPage() {
                 defaultEmployeeId={selectedEmployeeId}
                 defaultEmployeeName={employeeFullName || ''}
                 defaultDate={startDate}
+                title="Leave Day Advance"
+                isDateLocked={(d) => rows.some(r => r.date === d && (r.isSaved || r.isSettled))}
                 onSuccess={() => {
                     refetch();
                 }}

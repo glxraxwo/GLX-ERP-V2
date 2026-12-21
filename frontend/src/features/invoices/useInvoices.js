@@ -29,7 +29,7 @@ export const useInvoice = (id) => useQuery({
 export const useCreateInvoice = () => {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: invoicesApi.create,
+        mutationFn: ({ managerSms, ...data }) => invoicesApi.create(data, managerSms),
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['invoices'] });
             qc.invalidateQueries({ queryKey: ['customers'] });
