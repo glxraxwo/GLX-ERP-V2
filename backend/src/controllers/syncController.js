@@ -7,6 +7,7 @@ import excelService from '../services/excelService.js';
 import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { toDateStr } from '../utils/localDate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -194,7 +195,7 @@ export const exportWithTemplate = asyncHandler(async (req, res) => {
     const records = await PettyCash.find({ deletedAt: null }).sort({ date: -1 }).limit(1000);
     records.forEach(r => {
       sheet.addRow({
-        date: r.date ? r.date.toISOString().split('T')[0] : '',
+        date: r.date ? toDateStr(r.date) : '',
         refNo: r.refNo || r.voucherCode || '',
         item: r.item || r.description || '',
         supplier: r.supplier || r.paidTo || '',
@@ -248,7 +249,7 @@ export const exportWithTemplate = asyncHandler(async (req, res) => {
     records.forEach((r, idx) => {
       sheet.addRow({
         sn: idx + 1,
-        date: r.date ? r.date.toISOString().split('T')[0] : '',
+        date: r.date ? toDateStr(r.date) : '',
         batchNo: r.batchNo || r.batchNumber || '',
         product: r.product || '',
         staff_day: r.staff_day || 0,
@@ -297,7 +298,7 @@ export const exportWithTemplate = asyncHandler(async (req, res) => {
     const records = await DailyPnL.find({ deletedAt: null }).sort({ date: -1 }).limit(1000);
     records.forEach(r => {
       sheet.addRow({
-        date: r.date ? r.date.toISOString().split('T')[0] : '',
+        date: r.date ? toDateStr(r.date) : '',
         day: r.day || '',
         rawMaterial: r.rawMaterial || 0,
         labourSalary: r.labourSalary || 0,

@@ -29,6 +29,7 @@ import WarrantyField from '../components/ui/WarrantyField';
 import { useCreateInvoice } from '../features/invoices/useInvoices';
 import ShareDocumentSmsModal from '../components/ShareDocumentSmsModal';
 import { offerDocumentPdf } from '../utils/autoDocumentPdf';
+import { todayStr, toDateStr } from '../utils/localDate';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import ProductFormModal from '../features/products/ProductFormModal';
@@ -104,8 +105,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 const loadedType = quote.documentType || routeCategory || 'quotation';
                 setDocType(loadedType);
                 if (quote.quoteNumber) setQuoteNumber(quote.quoteNumber);
-                if (quote.date || quote.createdAt) setInvoiceDate(new Date(quote.date || quote.createdAt).toISOString().split('T')[0]);
-                if (quote.expiryDate) setDueDate(new Date(quote.expiryDate).toISOString().split('T')[0]);
+                if (quote.date || quote.createdAt) setInvoiceDate(toDateStr(quote.date || quote.createdAt));
+                if (quote.expiryDate) setDueDate(toDateStr(quote.expiryDate));
 
                 if (quote.customerId) {
                     setCustomerId(quote.customerId?._id || quote.customerId);
@@ -197,8 +198,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
                 setExistingInvoice(inv);
                 setDocType('invoice');
                     if (inv.invoiceType) setInvoiceType(inv.invoiceType);
-                    if (inv.invoiceDate) setInvoiceDate(new Date(inv.invoiceDate).toISOString().split('T')[0]);
-                    if (inv.dueDate) setDueDate(new Date(inv.dueDate).toISOString().split('T')[0]);
+                    if (inv.invoiceDate) setInvoiceDate(toDateStr(inv.invoiceDate));
+                    if (inv.dueDate) setDueDate(toDateStr(inv.dueDate));
 
                     if (inv.customerId) {
                         setCustomerId(inv.customerId?._id || inv.customerId);
@@ -406,7 +407,8 @@ export default function InvoiceFormPage({ defaultDocType }) {
     const addAnotherBtnRef = useRef(null);
     const addItemBtnRef = useRef(null);
 
-    const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+    // Sri Lanka day, not the UTC day (which is still yesterday until 05:30 AM)
+    const [invoiceDate, setInvoiceDate] = useState(() => todayStr());
     const [dueDate, setDueDate] = useState('');
     const [invoiceType, setInvoiceType] = useState('standard');
     const [notes, setNotes] = useState('');

@@ -16,6 +16,7 @@ import GoodsReceiptNote from '../models/GoodsReceiptNote.js';
 import PettyCash from '../models/PettyCash.js';
 import ProductionBatch from '../models/ProductionBatch.js';
 import MonthlyTarget from '../models/MonthlyTarget.js';
+import { todayStr } from '../utils/localDate.js';
 
 /**
  * GET /api/dashboard/kpis
@@ -439,7 +440,7 @@ export const getDepartmentDashboardMetrics = asyncHandler(async (req, res) => {
     });
 
     const activePayrolls = await Payroll.find({
-        month: new Date().toISOString().slice(0, 7),
+        month: todayStr().slice(0, 7),
         deletedAt: null
     });
     let totalEpfEmployer = 0;

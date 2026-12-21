@@ -10,14 +10,15 @@ import Badge from '../../components/ui/Badge';
 import { useDailyStockStatus } from '../../features/reports/useReports';
 import { useWarehouses } from '../../features/warehouses/useWarehouses';
 import { exportToExcel, exportToPDF } from '../../utils/dataExport';
+import { todayStr, addDays } from '../../utils/localDate';
 
 export default function DailyStockStatusReportPage() {
     const navigate = useNavigate();
     const [startDate, setStartDate] = useState(() => {
-        return new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        return addDays(todayStr(), -30);
     });
     const [endDate, setEndDate] = useState(() => {
-        return new Date().toISOString().split('T')[0];
+        return todayStr();
     });
     const [warehouseId, setWarehouseId] = useState('');
 

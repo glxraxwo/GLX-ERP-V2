@@ -8,12 +8,12 @@ import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Table from '../../components/ui/Table';
 import { useSalesByProduct } from '../../features/reports/useReports';
+import { todayStr } from '../../utils/localDate';
 
 export default function SalesByProductReportPage() {
     const navigate = useNavigate();
-    const now = new Date();
-    const [startDate, setStartDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(`${todayStr().slice(0, 7)}-01`);
+    const [endDate, setEndDate] = useState(todayStr());
 
     const { data, isLoading } = useSalesByProduct({ startDate, endDate, limit: 100 });
     const products = data?.data || [];

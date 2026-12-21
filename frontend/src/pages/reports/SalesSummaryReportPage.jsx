@@ -15,12 +15,12 @@ import Select from '../../components/ui/Select';
 import Badge from '../../components/ui/Badge';
 import { useSalesSummary, useSalesTrend } from '../../features/reports/useReports';
 import { exportToExcel, exportToPDF } from '../../utils/dataExport';
+import { todayStr, addDays } from '../../utils/localDate';
 
 export default function SalesSummaryReportPage() {
     const navigate = useNavigate();
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const today = new Date().toISOString().slice(0, 10);
+    const monthStart = `${todayStr().slice(0, 7)}-01`;
+    const today = todayStr();
 
     const [startDate, setStartDate] = useState(monthStart);
     const [endDate, setEndDate] = useState(today);
@@ -34,11 +34,9 @@ export default function SalesSummaryReportPage() {
     const fmtShort = (n) => n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(0)}k` : n;
 
     const applyPreset = (days) => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(end.getDate() - days);
-        setStartDate(start.toISOString().slice(0, 10));
-        setEndDate(end.toISOString().slice(0, 10));
+        const end = todayStr();
+        setStartDate(addDays(end, -days));
+        setEndDate(end);
     };
 
     const handleExportExcel = () => {

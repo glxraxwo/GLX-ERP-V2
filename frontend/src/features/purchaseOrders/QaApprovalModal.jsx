@@ -6,6 +6,7 @@ import Modal from '../../components/ui/Modal';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { useApproveGrnQA } from './usePurchaseOrders';
+import { todayStr, toDateStr } from '../../utils/localDate';
 
 export default function QaApprovalModal({ isOpen, onClose, grn, supplier = null }) {
     const approveMutation = useApproveGrnQA();
@@ -50,7 +51,7 @@ export default function QaApprovalModal({ isOpen, onClose, grn, supplier = null 
 
     useEffect(() => {
         if (isOpen && grn && !isCustomized) {
-            const formattedDate = grn.receiptDate ? new Date(grn.receiptDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+            const formattedDate = grn.receiptDate ? toDateStr(grn.receiptDate) : todayStr();
             
             // Generate product list from current items state
             const productsList = items.map(item => {

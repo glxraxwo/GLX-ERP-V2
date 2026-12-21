@@ -8,6 +8,8 @@ import SalaryPayment from '../models/SalaryPayment.js';
 import EmployeeSalaryAdvance, { salaryAdvanceOverlapFilter } from '../models/EmployeeSalaryAdvance.js';
 import { createAuditLog } from '../utils/auditLogger.js';
 import { getEmployeeSalaryCycleInfo } from '../services/salaryCycleService.js';
+import { getPaysheetLocks } from '../services/paysheetLockService.js';
+import { linkUndatedAttendance, slTimeOnDay } from '../services/attendanceDayService.js';
 import { normalizeCycleStartDay, normalizeCycleEndDay, isDefaultEndDay, describeCycle } from '../utils/salaryCycle.js';
 import { formatHoursHM, minutesToHours, payForHours, roundHoursToMinute } from '../utils/timeFormat.js';
 import { toDateStr, todayStr, addDays, dayNameOf, dayStartUtc, dayEndUtc } from '../utils/localDate.js';
@@ -130,9 +132,13 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
     const defaultOnTime = settings?.defaultOnTime || '08:00';
     const defaultOffTime = settings?.defaultOffTime || '18:00';
 
+    // Days saved on the manual paysheet (unticked ones too) or paid: shown locked on the grid (v112)
+    const paysheetLocks = await getPaysheetLocks(employees.map(e => e._id), selectedDateStr);
+
     // 5. Construct rows
     const rows = employees.map(emp => {
         const empIdStr = emp._id.toString();
+        const paysheetLock = paysheetLocks.get(empIdStr) || null;
         const existing = attendanceMap.get(empIdStr);
         const hourlyRate = getEmployeeRegisteredRate(emp);
         const recordedAdvance = advanceMap.get(empIdStr) || 0;
@@ -193,12 +199,13 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
                 deduction: deduction,
                 reason: reason,
                 isSaved: true,
-                isLocked: false,
+                isLocked: Boolean(paysheetLock),
+                paysheetLock,
                 isInactive: false
             };
         } else {
             // New record for this date (auto-tick only active employees)
-            const isTicked = isEmpActive;
+            const isTicked = isEmpActive && !paysheetLock;
             const hours = isTicked ? calculateWorkingHours(defaultOnTime, defaultOffTime) : 0;
             const daySalary = isTicked ? payForHours(hours, hourlyRate) : 0;
 
@@ -217,7 +224,8 @@ export const getDailyManualAttendance = asyncHandler(async (req, res) => {
                 deduction: 0,
                 reason: '',
                 isSaved: false,
-                isLocked: false,
+                isLocked: Boolean(paysheetLock),
+                paysheetLock,
                 isInactive: false
             };
         }
@@ -276,18 +284,9 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
     });
 
     // v103 (Dilum): days saved on the manual paysheet (or already paid) are fully locked,
-    // so this daily grid never overwrites them either.
-    const lockedDays = employeeIds.length
-        ? await Attendance.find({
-            employeeId: { $in: employeeIds },
-            dateString: date,
-            $or: [
-                { isSettled: true },
-                { isManualSheetSaved: true, $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }] }
-            ]
-        }).select('employeeId').lean()
-        : [];
-    const lockedEmployeeIds = new Set(lockedDays.map(a => String(a.employeeId)));
+    // so this daily grid never overwrites them either. v112: unticked saved days and every day
+    // inside a paid salary period too.
+    const lockedEmployeeIds = new Set((await getPaysheetLocks(employeeIds, date)).keys());
 
     for (const row of rows) {
         if (!row.employeeId) continue;
@@ -308,15 +307,9 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
         const reason = (isEmpActive && deduction !== 0) ? (row.reason || '') : (isEmpActive ? '' : 'INACTIVE_LOCKED');
 
         // Construct checkInTime & checkOutTime timestamps for integration
-        const [inH, inM] = inTimeStr.split(':').map(Number);
-        const [outH, outM] = outTimeStr.split(':').map(Number);
-        const checkIn = new Date(dateObj);
-        checkIn.setHours(inH || 8, inM || 0, 0, 0);
-        const checkOut = new Date(dateObj);
-        checkOut.setHours(outH || 17, outM || 0, 0, 0);
-        if (outH < inH) {
-            checkOut.setDate(checkOut.getDate() + 1); // overnight
-        }
+        const overnight = Number(outTimeStr.split(':')[0]) < Number(inTimeStr.split(':')[0]);
+        const checkIn = slTimeOnDay(date, inTimeStr);
+        const checkOut = slTimeOnDay(overnight ? addDays(date, 1) : date, outTimeStr);
 
         bulkOperations.push({
             updateOne: {
@@ -361,6 +354,7 @@ export const saveDailyManualAttendance = asyncHandler(async (req, res) => {
     }
 
     if (bulkOperations.length > 0) {
+        await linkUndatedAttendance(employeeIds, [date]);
         await Attendance.bulkWrite(bulkOperations);
     }
 
@@ -594,6 +588,8 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
                 attendanceId: att._id,
                 // Only days that were saved with something filled in count as saved (and get locked on the sheet)
                 isSaved: Boolean(att.isManualSheetSaved) && (isTicked || Number(att.dailyAdvance) > 0 || deduction !== 0),
+                // Part of a saved sheet, also when the day was left unticked (locks the sheet, v112)
+                sheetSaved: Boolean(att.isManualSheetSaved),
                 isSettled: Boolean(att.isSettled),
                 settledDate: att.settledDate || null,
                 settledDateString: att.settledDateString || null,
@@ -873,19 +869,37 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
         ? await Attendance.find({ employeeId, dateString: { $in: rowDates }, isSettled: true }).select('dateString').lean()
         : [];
     const paidDateSet = new Set(paidDays.map(a => a.dateString));
+    // v110 (Dilum): every day inside a paid salary period is locked too, also days that were left unticked
+    // (they have no settled attendance record, so they were open to a late tick before)
+    if (rowDates.length) {
+        const sortedDates = [...rowDates].sort();
+        const payments = await SalaryPayment.find({
+            employeeId,
+            status: { $ne: 'cancelled' },
+            periodStartDate: { $lte: sortedDates[sortedDates.length - 1] },
+            periodEndDate: { $gte: sortedDates[0] }
+        }).select('periodStartDate periodEndDate').lean();
+        for (const d of rowDates) {
+            if (payments.some(pm => toDateStr(pm.periodStartDate) <= d && d <= toDateStr(pm.periodEndDate))) paidDateSet.add(d);
+        }
+    }
 
     // v103 (Dilum): a day already SAVED on the manual paysheet is locked (same rule as the sheet's isSaved:
     // saved with a tick, an advance or a deduction). v109: it can be changed only when the sheet was unlocked
     // with "Edit Sheet" (editSavedDays: true). Paid days are never changed.
+    // v112: a day saved UNTICKED counts too, so moving FROM / TO past the ticked days does not open the sheet.
     const savedDays = (rowDates.length && editSavedDays !== true)
         ? await Attendance.find({
             employeeId,
-            dateString: { $in: rowDates },
-            isManualSheetSaved: true,
-            $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }]
+            // the whole sheet being saved (first to last day sent), not only the days sent
+            dateString: { $gte: [...rowDates].sort()[0], $lte: [...rowDates].sort()[rowDates.length - 1] },
+            isManualSheetSaved: true
         }).select('dateString').lean()
         : [];
     const lockedDateSet = new Set(savedDays.map(a => a.dateString));
+    // v110 (Dilum): once a sheet has saved days, the WHOLE sheet is locked (unticked days too) until
+    // "Edit Sheet" is used (editSavedDays: true)
+    if (savedDays.length > 0) rowDates.forEach(d => lockedDateSet.add(d));
     paidDateSet.forEach(d => lockedDateSet.add(d));
 
     for (const row of rows) {
@@ -933,6 +947,7 @@ export const saveDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, r
     }
 
     if (bulkOperations.length > 0) {
+        await linkUndatedAttendance([employeeId], rowDates.filter(d => !lockedDateSet.has(d)));
         await Attendance.bulkWrite(bulkOperations);
     }
 

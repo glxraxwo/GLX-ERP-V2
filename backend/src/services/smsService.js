@@ -6,6 +6,7 @@ import SmsLog from '../models/SmsLog.js';
 import Supplier from '../models/Supplier.js';
 import { generateDocumentPDF } from './documentPdfService.js';
 import { getManagerSmsPreference } from '../utils/requestContext.js';
+import { todayStr, toDateStr } from '../utils/localDate.js';
 
 /**
  * Decide whether a "[Manager Copy]" SMS should be sent for the current request.
@@ -194,7 +195,7 @@ export const sendGrnConfirmationSms = async (grn, customMessage = null, customPh
             }
         }
 
-        const formattedDate = grn.receiptDate ? new Date(grn.receiptDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+        const formattedDate = grn.receiptDate ? toDateStr(grn.receiptDate) : todayStr();
     
         const productsList = grn.items.map(item => {
             const qty = item.acceptedQuantity || item.receivedQuantity || 0;

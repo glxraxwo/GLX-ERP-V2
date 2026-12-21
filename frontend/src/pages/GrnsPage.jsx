@@ -16,6 +16,7 @@ import { useAuthStore } from '../store/authStore';
 import ProductAutocompleteSelect from '../components/ui/ProductAutocompleteSelect';
 import DateRangeFilter from '../components/ui/DateRangeFilter';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import { todayStr } from '../utils/localDate';
 
 export default function GrnsPage() {
     const { user } = useAuthStore();
@@ -41,7 +42,7 @@ export default function GrnsPage() {
         sourceType: 'supplier',
         supplierId: '',
         farmId: '',
-        receiptDate: new Date().toISOString().split('T')[0],
+        receiptDate: todayStr(),
         supplierDeliveryNoteNumber: '',
         supplierInvoiceNumber: '',
         vehicleNumber: '',
@@ -120,7 +121,7 @@ export default function GrnsPage() {
             sourceType: 'supplier',
             supplierId: suppliers[0]?._id || '',
             farmId: farms[0]?._id || '',
-            receiptDate: new Date().toISOString().split('T')[0],
+            receiptDate: todayStr(),
             supplierDeliveryNoteNumber: '',
             supplierInvoiceNumber: '',
             vehicleNumber: '',

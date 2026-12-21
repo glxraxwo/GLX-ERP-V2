@@ -22,6 +22,7 @@ import { useAuthStore } from '../store/authStore';
 import { usePermission } from '../hooks/usePermission';
 
 import InternalConsumptionModal from '../features/stock/InternalConsumptionModal';
+import { toDateStr } from '../utils/localDate';
 
 export default function StockPage() {
     const navigate = useNavigate();
@@ -80,7 +81,7 @@ export default function StockPage() {
             openStock: item.quantities.openStock || 0,
             balanceStock: item.quantities.balanceStock || 0,
             costPerUnit: item.costPerUnit || 0,
-            expiryDate: item.expiryDate ? new Date(item.expiryDate).toISOString().split('T')[0] : '',
+            expiryDate: item.expiryDate ? toDateStr(item.expiryDate) : '',
         });
         setIsEditModalOpen(true);
     };

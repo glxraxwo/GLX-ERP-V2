@@ -14,6 +14,7 @@ import Badge from '../../components/ui/Badge';
 import { useLowStockReport } from '../../features/reports/useReports';
 import ProductFormModal from '../../features/products/ProductFormModal';
 import { useProduct } from '../../features/products/useProducts';
+import { todayStr } from '../../utils/localDate';
 
 export default function LowStockReportPage() {
     const navigate = useNavigate();
@@ -104,7 +105,7 @@ export default function LowStockReportPage() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.setAttribute('href', url);
-        link.setAttribute('download', `low_stock_report_${new Date().toISOString().split('T')[0]}.csv`);
+        link.setAttribute('download', `low_stock_report_${todayStr()}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

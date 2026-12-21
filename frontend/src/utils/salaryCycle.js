@@ -130,7 +130,7 @@ export const findOpenCycle = async (startDay, today, lastPaidEnd, hasUnpaidWork,
     const todayCycle = cycleContaining(sd, today, endDay);
     let floor = previousCycle(sd, todayCycle, endDay);
     const oldestAllowed = addDays(today, -400); // never reach back more than ~13 months
-    const { earliestUnpaid = null, joinedOn = null } = options || {};
+    const { earliestUnpaid = null, joinedOn = null, isSavedSheet = null, keepUnfilledAfterPaid = false } = options || {};
     if (earliestUnpaid && earliestUnpaid >= oldestAllowed && (!lastPaidEnd || earliestUnpaid > lastPaidEnd)) {
         const c = cycleContaining(sd, earliestUnpaid, endDay);
         if (c.start < floor.start) floor = c;
@@ -141,9 +141,19 @@ export const findOpenCycle = async (startDay, today, lastPaidEnd, hasUnpaidWork,
         keepFrom = c.start;
         if (c.start < floor.start) floor = c;
     }
+    // v112 (Dilum: open the month that still has to be filled): cycles after the last paid one are not
+    // passed over for being empty, e.g. October paid, November never filled -> November, not December.
+    if (keepUnfilledAfterPaid && lastPaidEnd && lastPaidEnd >= oldestAllowed) {
+        const c = cycleContaining(sd, addDays(lastPaidEnd, 1), endDay);
+        keepFrom = c.start > lastPaidEnd ? c.start : nextCycle(sd, c, endDay).start; // c itself may be the paid one
+        if (c.start < floor.start) floor = c;
+    }
     let cand = lastPaidEnd ? cycleContaining(sd, addDays(lastPaidEnd, 1), endDay) : floor;
     if (cand.start < floor.start) cand = floor;
     for (let guard = 0; guard < 40 && cand.end < today; guard++) {
+        // v111 (Dilum): an ended range whose sheet was already saved is passed over (even if not paid yet),
+        // so the paysheet opens the range that still has to be filled. It stays reachable with the Month box.
+        if (isSavedSheet && await isSavedSheet(cand.start, cand.end)) { cand = nextCycle(sd, cand, endDay); continue; }
         if (keepFrom && cand.start >= keepFrom) break;
         const from = lastPaidEnd && lastPaidEnd >= cand.start ? addDays(lastPaidEnd, 1) : cand.start;
         const unpaid = from <= cand.end ? await hasUnpaidWork(from, cand.end) : false;

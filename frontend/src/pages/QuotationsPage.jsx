@@ -18,6 +18,7 @@ import PageHeader from '../components/ui/PageHeader';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import CreatableCombobox from '../components/ui/CreatableCombobox';
 import { masterDataApi } from '../features/masterData/masterDataApi';
+import { todayStr, toDateStr, addDays } from '../utils/localDate';
 import { getSalesRepOptions, saveSalesRep } from '../utils/salesRepService';
 import { getSavedTerms, saveDefaultTerms, fetchDefaultTerms } from '../utils/termsService';
 import { fetchWarrantyOptions } from '../utils/warrantyService';
@@ -788,7 +789,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 tax: quote.tax || 0,
                 grandTotal: quote.grandTotal || quote.totalAmount || 0,
                 sendSms: false,
-                expiryDate: quote.expiryDate ? new Date(quote.expiryDate).toISOString().split('T')[0] : '',
+                expiryDate: quote.expiryDate ? toDateStr(quote.expiryDate) : '',
                 notes: quote.notes || ''
             });
 
@@ -865,7 +866,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                     discount: 0,
                     tax: 0,
                     grandTotal: 0,
-                    expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                    expiryDate: addDays(todayStr(), 30),
                     notes: ''
                 });
             }
@@ -1181,7 +1182,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 amount: pVal,
                 method: payMethod,
                 bankAccountId: (payMethod === 'cheque' || payMethod === 'bank_transfer') ? (payBankAccountId || undefined) : undefined,
-                paymentDate: new Date().toISOString().split('T')[0],
+                paymentDate: todayStr(),
                 sendSms: sendPaySms,
                 allocations: [{
                     documentType: selectedPayQuote.documentType || 'quotation',

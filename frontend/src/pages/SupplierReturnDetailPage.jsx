@@ -11,6 +11,7 @@ import Input from '../components/ui/Input';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useSupplierReturn, useSendSupplierReturn, useRecordSupplierCredit } from '../features/returns/useReturns';
 import { useQueryClient } from '@tanstack/react-query';
+import { todayStr } from '../utils/localDate';
 
 export default function SupplierReturnDetailPage() {
     const { id } = useParams();
@@ -24,7 +25,7 @@ export default function SupplierReturnDetailPage() {
     const [isCreditOpen, setIsCreditOpen] = useState(false);
     const [actualCreditReceived, setActualCreditReceived] = useState(0);
     const [creditReferenceNumber, setCreditReferenceNumber] = useState('');
-    const [creditReceivedDate, setCreditReceivedDate] = useState(new Date().toISOString().slice(0, 10));
+    const [creditReceivedDate, setCreditReceivedDate] = useState(todayStr());
 
     const sr = data?.data;
     const fmt = (n) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2 }).format(n || 0);

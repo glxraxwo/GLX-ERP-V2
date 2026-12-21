@@ -4,6 +4,7 @@ import DailyPnL from '../models/DailyPnL.js';
 import { createAuditLog } from '../utils/auditLogger.js';
 import excelService from '../services/excelService.js';
 import { getIO } from '../services/socketService.js';
+import { toDateStr } from '../utils/localDate.js';
 
 const broadcastPettyCashBalance = async () => {
     try {
@@ -128,7 +129,7 @@ export const syncPettyCashToPnL = async (dateInput) => {
         
         // Sync to Excel
         await excelService.updateExcelRow('pnl', pnlRecord.toObject());
-        console.log(`[PettyCash Sync] Synced P&L for date ${startOfDay.toISOString().split('T')[0]}`);
+        console.log(`[PettyCash Sync] Synced P&L for date ${toDateStr(startOfDay)}`);
     } catch (error) {
         console.error(`[PettyCash Sync] Failed to sync to P&L:`, error.message);
     }
@@ -244,7 +245,7 @@ export const updatePettyCashEntry = asyncHandler(async (req, res) => {
 
     if (oldEntry.transactionType === 'expense' || entry.transactionType === 'expense') {
         syncPettyCashToPnL(oldEntry.date).catch(console.error);
-        if (oldEntry.date && entry.date && new Date(oldEntry.date).toISOString().split('T')[0] !== new Date(entry.date).toISOString().split('T')[0]) {
+        if (oldEntry.date && entry.date && toDateStr(oldEntry.date) !== toDateStr(entry.date)) {
             syncPettyCashToPnL(entry.date).catch(console.error);
         }
     }

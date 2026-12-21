@@ -12,6 +12,7 @@ import Badge from '../../components/ui/Badge';
 import { useStockValuation } from '../../features/reports/useReports';
 import { useWarehouses } from '../../features/warehouses/useWarehouses';
 import { exportToExcel, exportToPDF } from '../../utils/dataExport';
+import { todayStr } from '../../utils/localDate';
 
 const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899'];
 
@@ -30,7 +31,7 @@ export default function StockValuationReportPage() {
 
     const handleExportExcel = () => {
         if (!report?.items) return;
-        exportToExcel(report.items, `Stock_Valuation_${new Date().toISOString().slice(0, 10)}`, 'Stock');
+        exportToExcel(report.items, `Stock_Valuation_${todayStr()}`, 'Stock');
     };
 
     const handleExportPDF = () => {
@@ -44,7 +45,7 @@ export default function StockValuationReportPage() {
             { header: 'Cost/Unit', dataKey: 'costPerUnit' },
             { header: 'Total Value', dataKey: 'totalValue' },
         ];
-        exportToPDF('Stock Valuation Report', exportColumns, report.items, `Stock_Valuation_${new Date().toISOString().slice(0, 10)}`);
+        exportToPDF('Stock Valuation Report', exportColumns, report.items, `Stock_Valuation_${todayStr()}`);
     };
 
     const columns = [

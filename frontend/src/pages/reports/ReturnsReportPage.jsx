@@ -10,14 +10,14 @@ import Table from '../../components/ui/Table';
 import KpiCard from '../../components/ui/KpiCard';
 import Badge from '../../components/ui/Badge';
 import { useReturnsSummary, useDamagesReport } from '../../features/reports/useReports';
+import { todayStr } from '../../utils/localDate';
 
 const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#8b5cf6'];
 
 export default function ReturnsReportPage() {
     const navigate = useNavigate();
-    const now = new Date();
-    const [startDate, setStartDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(`${todayStr().slice(0, 7)}-01`);
+    const [endDate, setEndDate] = useState(todayStr());
 
     const { data: returnsData } = useReturnsSummary({ startDate, endDate });
     const { data: damagesData } = useDamagesReport({ startDate, endDate });

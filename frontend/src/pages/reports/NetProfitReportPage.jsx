@@ -11,14 +11,14 @@ import { useDynamicPnLReport } from '../../features/reports/useReports';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useSettings } from '../../features/settings/useSettings';
+import { todayStr } from '../../utils/localDate';
 
 export default function NetProfitReportPage() {
     const navigate = useNavigate();
     const { data: settingsData } = useSettings();
     const settings = settingsData?.data;
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const today = new Date().toISOString().slice(0, 10);
+    const monthStart = `${todayStr().slice(0, 7)}-01`;
+    const today = todayStr();
 
     const [startDate, setStartDate] = useState(monthStart);
     const [endDate, setEndDate] = useState(today);

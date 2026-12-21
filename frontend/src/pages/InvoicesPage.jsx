@@ -36,6 +36,7 @@ const paymentStatusVariant = {
 };
 
 import { usePermission } from '../hooks/usePermission';
+import { todayStr } from '../utils/localDate';
 
 export default function InvoicesPage() {
     const navigate = useNavigate();
@@ -233,7 +234,7 @@ export default function InvoicesPage() {
                 amount: pVal,
                 method: payMethod,
                 bankAccountId: payMethod !== 'cash' ? (payBankAccountId || undefined) : undefined,
-                paymentDate: new Date().toISOString().split('T')[0],
+                paymentDate: todayStr(),
                 sendSms: sendPaySms,
                 allocations: [{
                     documentType: 'invoice',

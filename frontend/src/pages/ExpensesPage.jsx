@@ -6,6 +6,7 @@ import {
 import api from '../api/axios';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
 import DateRangeFilter from '../components/ui/DateRangeFilter';
+import { todayStr, toDateStr } from '../utils/localDate';
 
 const EXPENSE_CATEGORIES = [
   'Raw Materials',
@@ -48,7 +49,7 @@ export default function ExpensesPage() {
     chequeNumber: '',
     chequeDate: '',
     payeeName: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayStr(),
     referenceNo: '',
     notes: '',
     bankAccountId: '',
@@ -153,9 +154,9 @@ export default function ExpensesPage() {
         paymentMethod: expense.paymentMethod || 'Cash',
         paymentStatus: expense.paymentStatus || 'Paid',
         chequeNumber: expense.chequeNumber || '',
-        chequeDate: expense.chequeDate ? new Date(expense.chequeDate).toISOString().split('T')[0] : '',
+        chequeDate: expense.chequeDate ? toDateStr(expense.chequeDate) : '',
         payeeName: expense.payeeName || '',
-        date: expense.date ? new Date(expense.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        date: expense.date ? toDateStr(expense.date) : todayStr(),
         referenceNo: expense.referenceNo || '',
         notes: expense.notes || '',
         isStockConsumption: expense.isStockConsumption || false,
@@ -173,7 +174,7 @@ export default function ExpensesPage() {
         chequeNumber: '',
         chequeDate: '',
         payeeName: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayStr(),
         referenceNo: '',
         notes: '',
         isStockConsumption: false,

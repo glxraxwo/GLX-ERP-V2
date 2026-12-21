@@ -34,6 +34,14 @@ export const hasUnpaidWorkBetween = async (employeeId, from, to) => {
     return Boolean(await EmployeeSalaryAdvance.exists(salaryAdvanceOverlapFilter(employeeId, from, to, { isDeducted: { $ne: true } })));
 };
 
+/** Was the manual paysheet saved for this range (a saved day with a tick, an advance or a deduction)? (v111) */
+export const hasSavedSheetBetween = async (employeeId, from, to) => Boolean(await Attendance.exists({
+    employeeId,
+    dateString: { $gte: from, $lte: to },
+    isManualSheetSaved: true,
+    $or: [{ isTicked: true }, { dailyAdvance: { $gt: 0 } }, { dailyDeduction: { $ne: 0 } }],
+}));
+
 /** Oldest unpaid day ('YYYY-MM-DD') after the last paid day that has work / a deduction / an advance. */
 export const getEarliestUnpaidDay = async (employeeId, afterDay = null) => {
     const att = await Attendance.findOne({
@@ -69,6 +77,8 @@ export const getEmployeeSalaryCycleInfo = async (employee, today = todayStr(), o
         ? {
             earliestUnpaid: await getEarliestUnpaidDay(employee._id, lastPaidDay),
             joinedOn: employee?.dateOfJoining ? toDateStr(employee.dateOfJoining) : null,
+            keepUnfilledAfterPaid: true,
+            isSavedSheet: (from, to) => hasSavedSheetBetween(employee._id, from, to),
         }
         : {};
     const open = await findOpenCycle(startDay, today, lastPaidDay,

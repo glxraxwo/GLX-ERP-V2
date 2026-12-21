@@ -8,6 +8,7 @@ import Product from '../models/Product.js';
 import Customer from '../models/Customer.js';
 import StockItem from '../models/StockItem.js';
 import { reportService } from '../services/reportService.js';
+import { todayStr, toDateStr } from '../utils/localDate.js';
 
 export const exportPettyCash = asyncHandler(async (req, res) => {
     const { startDate, endDate, category, search, status } = req.query;
@@ -45,7 +46,7 @@ export const exportPettyCash = asyncHandler(async (req, res) => {
     data.forEach(item => {
         sheet.addRow({
             ...item.toObject(),
-            date: item.date ? item.date.toISOString().split('T')[0] : ''
+            date: item.date ? toDateStr(item.date) : ''
         });
     });
 
@@ -93,7 +94,7 @@ export const exportProduction = asyncHandler(async (req, res) => {
             totalInputWeight: item.totalInputWeight,
             totalOutputWeight: item.totalOutputWeight,
             totalWastage: item.totalWastage,
-            actualCompletionDate: item.actualCompletionDate ? item.actualCompletionDate.toISOString().split('T')[0] : 'N/A',
+            actualCompletionDate: item.actualCompletionDate ? toDateStr(item.actualCompletionDate) : 'N/A',
         });
     });
 
@@ -130,7 +131,7 @@ export const exportPnL = asyncHandler(async (req, res) => {
     data.forEach(item => {
         sheet.addRow({
             ...item.toObject(),
-            date: item.date ? item.date.toISOString().split('T')[0] : ''
+            date: item.date ? toDateStr(item.date) : ''
         });
     });
 
@@ -146,7 +147,7 @@ export const exportMonthlyPerformance = asyncHandler(async (req, res) => {
         month = req.query.startDate.slice(0, 7);
     }
     if (!month) {
-        month = new Date().toISOString().slice(0, 7);
+        month = todayStr().slice(0, 7);
     }
 
     const [year, monthIndex] = month.split('-').map(Number);
@@ -241,7 +242,7 @@ export const exportMonthlyPerformance = asyncHandler(async (req, res) => {
     ]);
     invoices.forEach(inv => {
         const row = salesSheet.addRow({
-            invoiceDate: inv.invoiceDate ? inv.invoiceDate.toISOString().split('T')[0] : 'N/A',
+            invoiceDate: inv.invoiceDate ? toDateStr(inv.invoiceDate) : 'N/A',
             invoiceNumber: inv.invoiceNumber,
             customerName: inv.customerName || (inv.customerId ? inv.customerId.displayName : 'N/A'),
             paymentStatus: inv.paymentStatus,
@@ -262,7 +263,7 @@ export const exportMonthlyPerformance = asyncHandler(async (req, res) => {
     ]);
     batches.forEach(b => {
         const row = prodSheet.addRow({
-            date: b.date ? b.date.toISOString().split('T')[0] : 'N/A',
+            date: b.date ? toDateStr(b.date) : 'N/A',
             batchNo: b.batchNo,
             product: b.product,
             inputWeight_total: b.inputWeight_total || 0,
@@ -285,7 +286,7 @@ export const exportMonthlyPerformance = asyncHandler(async (req, res) => {
     ]);
     pettyCash.forEach(pc => {
         const row = cashSheet.addRow({
-            date: pc.date ? pc.date.toISOString().split('T')[0] : 'N/A',
+            date: pc.date ? toDateStr(pc.date) : 'N/A',
             refNo: pc.refNo || '—',
             item: pc.item || pc.description || '—',
             category: pc.category,
@@ -313,7 +314,7 @@ export const exportMonthlyPerformance = asyncHandler(async (req, res) => {
     ]);
     pnls.forEach(p => {
         const row = pnlLedgerSheet.addRow({
-            date: p.date ? p.date.toISOString().split('T')[0] : 'N/A',
+            date: p.date ? toDateStr(p.date) : 'N/A',
             rawMaterial: p.rawMaterial || 0,
             labourSalary: p.labourSalary || 0,
             supervisorQC: p.supervisorQC || 0,
@@ -424,7 +425,7 @@ export const exportModuleData = asyncHandler(async (req, res) => {
         const data = await Invoice.find(filter).populate('customerId').sort({ invoiceDate: -1 });
         rows = data.map(inv => ({
             invoiceNumber: inv.invoiceNumber || '—',
-            invoiceDate: inv.invoiceDate ? inv.invoiceDate.toISOString().split('T')[0] : '—',
+            invoiceDate: inv.invoiceDate ? toDateStr(inv.invoiceDate) : '—',
             customerName: inv.customerName || inv.customerId?.displayName || '—',
             invoiceType: inv.invoiceType || 'commercial',
             paymentStatus: inv.paymentStatus || 'pending',

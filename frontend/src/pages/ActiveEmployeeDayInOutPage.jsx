@@ -206,6 +206,8 @@ const isPolicyEmployeeSpecific = (policy, employeeId) => {
 
 // Pure Helper: Evaluate policy for a single row
 const evaluateRowPolicy = (row, shiftOnTime, shiftOffTime, hourlyRate, activePolicies = [], currentEmployeeId = null) => {
+    // Saved on the manual paysheet or paid: locked here, shown exactly as saved (v112)
+    if (row.paysheetLock) return row;
     // Unticking day -> NO automatic 1000 cut if deductionAmount is 0!
     if (!row.isTicked) {
         const absentPol = activePolicies.find(p => p.isActive && p.type === 'ABSENT_DEDUCTION' && doesPolicyApplyToEmployee(p, currentEmployeeId));
@@ -457,7 +459,7 @@ export default function ActiveEmployeeDayInOutPage() {
 
             const isEmpActive = (row.employeeStatus || 'active') === 'active' && !row.isInactive;
             // Strict Inactive Policy: Inactive employees cannot be edited or modified
-            if (!isEmpActive) {
+            if (!isEmpActive || row.paysheetLock) {
                 return prevRows;
             }
 
@@ -521,7 +523,7 @@ export default function ActiveEmployeeDayInOutPage() {
 
         setRows(prevRows => prevRows.map(row => {
             const isEmpActive = (row.employeeStatus || 'active') === 'active' && !row.isInactive;
-            if (!row.isTicked || !isEmpActive) return row;
+            if (!row.isTicked || !isEmpActive || row.paysheetLock) return row;
             const updated = {
                 ...row,
                 inTime: normIn,
@@ -630,7 +632,7 @@ export default function ActiveEmployeeDayInOutPage() {
 
         const isTargetActive = (targetRow.employeeStatus || 'active') === 'active' && !targetRow.isInactive;
         // Inactive employee rows cannot be focused or auto-ticked
-        if (!isTargetActive) return;
+        if (!isTargetActive || targetRow.paysheetLock) return;
 
         // If target row is unticked / absent and user navigates into it, auto-tick it
         if (!targetRow.isTicked && (colType === 'in' || colType === 'out')) {
@@ -1207,7 +1209,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                                 <label className={`inline-flex items-center justify-center ${isEmpActive ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
                                                     <input
                                                         type="checkbox"
-                                                        disabled={!isEmpActive}
+                                                        disabled={!isEmpActive || Boolean(row.paysheetLock)}
                                                         checked={isPresent}
                                                         onChange={(e) => isEmpActive && handleRowChange(realIdx, 'isTicked', e.target.checked)}
                                                         onKeyDown={(e) => {
@@ -1251,6 +1253,14 @@ export default function ActiveEmployeeDayInOutPage() {
                                                                     🔒 LOCKED - INACTIVE
                                                                 </span>
                                                             )}
+                                                            {isEmpActive && row.paysheetLock && (
+                                                                <span
+                                                                    title={row.paysheetLock === 'paid' ? 'This day is already paid' : 'Saved on the manual paysheet. Change it there with Edit Sheet.'}
+                                                                    className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60"
+                                                                >
+                                                                    🔒 {row.paysheetLock === 'paid' ? 'Paid' : 'Saved on paysheet'}
+                                                                </span>
+                                                            )}
                                                             {isEmpActive && !isPresent && (
                                                                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 shrink-0">
                                                                     Absent
@@ -1284,7 +1294,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                                     <input
                                                         type="text"
                                                         inputMode="numeric"
-                                                        disabled={!isEmpActive || !isPresent}
+                                                        disabled={!isEmpActive || Boolean(row.paysheetLock) || !isPresent}
                                                         value={isEmpActive && isPresent ? (row.inTime || shiftOnTime) : ''}
                                                         placeholder={isEmpActive ? (shiftOnTime || '08:00') : '—'}
                                                         maxLength={5}
@@ -1319,7 +1329,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                                     <input
                                                         type="text"
                                                         inputMode="numeric"
-                                                        disabled={!isEmpActive || !isPresent}
+                                                        disabled={!isEmpActive || Boolean(row.paysheetLock) || !isPresent}
                                                         value={isEmpActive && isPresent ? (row.outTime || shiftOffTime) : ''}
                                                         placeholder={isEmpActive ? (shiftOffTime || '18:00') : '—'}
                                                         maxLength={5}
@@ -1376,7 +1386,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                                     <input
                                                         type="text"
                                                         inputMode="numeric"
-                                                        disabled={!isEmpActive}
+                                                        disabled={!isEmpActive || Boolean(row.paysheetLock)}
                                                         value={isEmpActive && row.advance !== 0 ? row.advance : ''}
                                                         placeholder="0"
                                                         onChange={(e) => isEmpActive && handleRowChange(realIdx, 'advance', e.target.value)}
@@ -1399,7 +1409,7 @@ export default function ActiveEmployeeDayInOutPage() {
                                                     <input
                                                         type="text"
                                                         inputMode="text"
-                                                        disabled={!isEmpActive}
+                                                        disabled={!isEmpActive || Boolean(row.paysheetLock)}
                                                         value={isEmpActive && row.deduction !== undefined && row.deduction !== null && row.deduction !== 0 ? row.deduction : ''}
                                                         placeholder="0"
                                                         onChange={(e) => isEmpActive && handleRowChange(realIdx, 'deduction', e.target.value)}

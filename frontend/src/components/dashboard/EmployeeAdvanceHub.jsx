@@ -8,6 +8,7 @@ import Input from '../ui/Input';
 import api from '../../api/axios';
 import { useEmployees } from '../../features/hr/useHr';
 import toast from 'react-hot-toast';
+import { todayStr } from '../../utils/localDate';
 
 const fmtCurrency = (val) => `Rs. ${Number(val || 0).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -33,7 +34,7 @@ export default function EmployeeAdvanceHub({ initialSearch = '' }) {
     const [percentage, setPercentage] = useState('');
     const [numberOfInstallments, setNumberOfInstallments] = useState(1);
     const [reason, setReason] = useState('');
-    const [advanceDate, setAdvanceDate] = useState(new Date().toISOString().slice(0, 10));
+    const [advanceDate, setAdvanceDate] = useState(todayStr());
     const [saving, setSaving] = useState(false);
 
     // Modal state for recording repayment
@@ -41,7 +42,7 @@ export default function EmployeeAdvanceHub({ initialSearch = '' }) {
     const [activeAdvanceToRepay, setActiveAdvanceToRepay] = useState(null);
     const [repayAmount, setRepayAmount] = useState('');
     const [repayNotes, setRepayNotes] = useState('');
-    const [repayDate, setRepayDate] = useState(new Date().toISOString().slice(0, 10));
+    const [repayDate, setRepayDate] = useState(todayStr());
     const [repaying, setRepaying] = useState(false);
 
     // Filter employees based on search term
@@ -196,7 +197,7 @@ export default function EmployeeAdvanceHub({ initialSearch = '' }) {
             : adv.remainingBalance;
         setRepayAmount(suggestedAmount ? suggestedAmount.toString() : '');
         setRepayNotes(`Installment ${(adv.installmentsPaid || 0) + 1} payment`);
-        setRepayDate(new Date().toISOString().slice(0, 10));
+        setRepayDate(todayStr());
         setIsRepayOpen(true);
     };
 

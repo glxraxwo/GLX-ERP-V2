@@ -1,4 +1,5 @@
 import api from '../../api/axios';
+import { getApiUrl } from '../../api/config';
 
 export const departmentsApi = {
     list: async (params = {}) => (await api.get('/hr/departments', { params })).data,
@@ -117,6 +118,13 @@ export const manualAttendanceApi = {
     // Unsaved typed paysheet days kept in the database (v79). days = [{ date, local, base }]; [] clears.
     getSheetDraft: async (params) => (await api.get('/hr/manual-attendance/sheet-draft', { params })).data,
     saveSheetDraft: async (data) => (await api.put('/hr/manual-attendance/sheet-draft', data)).data,
+    // Same save while the page is closing / refreshing (v112): keepalive lets the browser finish it afterwards
+    saveSheetDraftOnLeave: (data) => fetch(`${getApiUrl()}/hr/manual-attendance/sheet-draft`, {
+        method: 'PUT',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+        body: JSON.stringify(data),
+    }),
 };
 
 // Salary Advance records (v91): advance of a salary range, taken off that range's salary

@@ -25,6 +25,7 @@ import { paymentsApi } from '../features/payments/paymentsApi';
 import DocumentPaymentAudit from '../components/finance/DocumentPaymentAudit';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
 import { useSettings } from '../features/settings/useSettings';
+import { todayStr } from '../utils/localDate';
 
 const paymentStatusVariant = {
     unpaid: 'warning', partially_paid: 'info', paid: 'success',
@@ -162,7 +163,7 @@ export default function InvoiceDetailPage() {
                 amount: payVal,
                 method: quickPayMethod,
                 bankAccountId: (quickPayMethod === 'cheque' || quickPayMethod === 'bank_transfer') ? quickPayBankAccountId : undefined,
-                paymentDate: new Date().toISOString().split('T')[0],
+                paymentDate: todayStr(),
                 sendSms: sendQuickPaySms,
                 allocations: [{
                     documentType: 'invoice',

@@ -15,7 +15,8 @@ import SalaryAdvance from '../models/SalaryAdvance.js';
 import { sendPaymentSheetSms } from '../services/smsService.js';
 import { getEmployeeSalaryCycleInfo } from '../services/salaryCycleService.js';
 import { normalizeCycleStartDay, normalizeCycleEndDay, cycleStartingInMonth, describeCycle } from '../utils/salaryCycle.js';
-import { todayStr as slTodayStr, toDateStr as slDateStr, dateRange as slDateRange } from '../utils/localDate.js';
+import { todayStr as slTodayStr, toDateStr as slDateStr, dateRange as slDateRange, dayStartUtc } from '../utils/localDate.js';
+import { attendanceDayFilter, parseClockTime, slTimeOnDay } from '../services/attendanceDayService.js';
 import { formatHoursHM, formatMinutesHM, hoursToMinutes, minutesToHours, payForHours, payForMinutes } from '../utils/timeFormat.js';
 
 // ============================================================
@@ -447,21 +448,19 @@ export const markAttendance = asyncHandler(async (req, res) => {
     const emp = await Employee.findById(employeeId);
     if (!emp) { res.status(404); throw new Error('Employee not found'); }
 
-    const attendanceDate = new Date(date);
-    attendanceDate.setHours(0, 0, 0, 0);
+    const dayStr = slDateStr(date);
+    if (!dayStr) { res.status(400); throw new Error('A valid date is required'); }
 
     // Try to find existing record
-    let att = await Attendance.findOne({ employeeId, date: attendanceDate });
+    let att = await Attendance.findOne(attendanceDayFilter(employeeId, dayStr));
 
     if (att) {
         // Update
         if (checkInTime !== undefined) {
-            const checkIn = (checkInTime && checkInTime !== "") ? new Date(checkInTime) : null;
-            att.checkInTime = (checkIn && !isNaN(checkIn.getTime())) ? checkIn : null;
+            att.checkInTime = parseClockTime(checkInTime);
         }
         if (checkOutTime !== undefined) {
-            const checkOut = (checkOutTime && checkOutTime !== "") ? new Date(checkOutTime) : null;
-            att.checkOutTime = (checkOut && !isNaN(checkOut.getTime())) ? checkOut : null;
+            att.checkOutTime = parseClockTime(checkOutTime);
         }
         if (status) att.status = status;
         if (shiftId) att.shiftId = shiftId;
@@ -469,15 +468,14 @@ export const markAttendance = asyncHandler(async (req, res) => {
         if (lateMinutes !== undefined) att.lateMinutes = lateMinutes;
         if (overtimeMinutes !== undefined) att.overtimeMinutes = overtimeMinutes;
     } else {
-        const checkIn = (checkInTime && checkInTime !== "") ? new Date(checkInTime) : null;
-        const checkOut = (checkOutTime && checkOutTime !== "") ? new Date(checkOutTime) : null;
         att = new Attendance({
             employeeId: emp._id,
             employeeCode: emp.employeeCode,
             employeeName: emp.fullName,
-            date: attendanceDate,
-            checkInTime: (checkIn && !isNaN(checkIn.getTime())) ? checkIn : null,
-            checkOutTime: (checkOut && !isNaN(checkOut.getTime())) ? checkOut : null,
+            date: dayStartUtc(dayStr),
+            dateString: dayStr,
+            checkInTime: parseClockTime(checkInTime),
+            checkOutTime: parseClockTime(checkOutTime),
             status: status || 'present',
             shiftId,
             lateMinutes: lateMinutes || 0,
@@ -494,9 +492,8 @@ export const markAttendance = asyncHandler(async (req, res) => {
         const rate = emp.hourlyRate || emp.basicWageRate || 260;
         att.earnedSalary = payForMinutes(att.totalWorkedMinutes, rate);
 
-        // Shift start timestamp (default 08:00 AM)
-        const shiftStart = new Date(att.date);
-        shiftStart.setHours(8, 0, 0, 0);
+        // Shift start timestamp (default 08:00 AM, Sri Lanka time)
+        const shiftStart = slTimeOnDay(dayStr, '08:00');
         const expectedShiftMins = 480; // 8 hours
 
         const checkInMs = new Date(att.checkInTime).getTime();
@@ -611,9 +608,9 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
         res.status(400); throw new Error('date and records array required');
     }
 
-    const dateStr = typeof date === 'string' ? date.slice(0, 10) : new Date(date).toISOString().slice(0, 10);
-    const attendanceDate = new Date(dateStr);
-    attendanceDate.setHours(0, 0, 0, 0);
+    const dateStr = typeof date === 'string' ? date.slice(0, 10) : slDateStr(date);
+    const attendanceDate = dayStartUtc(dateStr);
+    if (!attendanceDate) { res.status(400); throw new Error('A valid date is required'); }
 
     const results = [];
     for (const r of records) {
@@ -621,13 +618,14 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
         const emp = await Employee.findById(r.employeeId);
         if (!emp) continue;
 
-        let att = await Attendance.findOne({ employeeId: r.employeeId, date: attendanceDate });
+        let att = await Attendance.findOne(attendanceDayFilter(r.employeeId, dateStr));
         if (!att) {
             att = new Attendance({
                 employeeId: emp._id,
                 employeeCode: emp.employeeCode,
                 employeeName: emp.fullName || `${emp.firstName} ${emp.lastName}`,
                 date: attendanceDate,
+                dateString: dateStr,
                 markedBy: req.user._id,
             });
         }
@@ -647,12 +645,8 @@ export const bulkMarkAttendance = asyncHandler(async (req, res) => {
         } else {
             // Helper to parse time whether given as "HH:mm" or full ISO/Date
             const parseTime = (val) => {
-                if (!val || val === '') return null;
-                if (typeof val === 'string' && val.length === 5 && val.includes(':')) {
-                    return new Date(`${dateStr}T${val}:00`);
-                }
-                const d = new Date(val);
-                return !isNaN(d.getTime()) ? d : null;
+                if (typeof val === 'string' && val.length === 5 && val.includes(':')) return slTimeOnDay(dateStr, val);
+                return parseClockTime(val);
             };
 
             const checkIn = parseTime(r.checkInTime);
@@ -1160,12 +1154,12 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
             }
 
             // Parse Date
-            const attDate = new Date(rawDate);
-            if (isNaN(attDate.getTime())) {
+            const attDay = slDateStr(rawDate);
+            const attDate = dayStartUtc(attDay);
+            if (!attDate) {
                 errors.push(`Row ${i + 1}: Invalid date '${rawDate}'`);
                 continue;
             }
-            attDate.setHours(0, 0, 0, 0);
 
             // Parse CheckIn / CheckOut
             let checkIn = null;
@@ -1173,9 +1167,7 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
 
             if (row.checkIn) {
                 if (typeof row.checkIn === 'string' && row.checkIn.includes(':')) {
-                    const [h, m] = row.checkIn.split(':').map(Number);
-                    checkIn = new Date(attDate);
-                    checkIn.setHours(h, m, 0, 0);
+                    checkIn = slTimeOnDay(attDay, row.checkIn);
                 } else {
                     checkIn = new Date(row.checkIn);
                 }
@@ -1183,9 +1175,7 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
 
             if (row.checkOut) {
                 if (typeof row.checkOut === 'string' && row.checkOut.includes(':')) {
-                    const [h, m] = row.checkOut.split(':').map(Number);
-                    checkOut = new Date(attDate);
-                    checkOut.setHours(h, m, 0, 0);
+                    checkOut = slTimeOnDay(attDay, row.checkOut);
                 } else {
                     checkOut = new Date(row.checkOut);
                 }
@@ -1195,11 +1185,8 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
             const policy = await resolveEmployeePolicy(emp._id, emp.employeeCategory);
 
             // Calculate shift timestamps
-            const [sh, sm] = (policy.shiftStartTime || '09:00').split(':').map(Number);
-            const [eh, em] = (policy.shiftEndTime || '17:00').split(':').map(Number);
-
-            const shiftStart = new Date(attDate); shiftStart.setHours(sh, sm, 0, 0);
-            const shiftEnd = new Date(attDate); shiftEnd.setHours(eh, em, 0, 0);
+            const shiftStart = slTimeOnDay(attDay, policy.shiftStartTime || '09:00');
+            const shiftEnd = slTimeOnDay(attDay, policy.shiftEndTime || '17:00');
 
             let totalWorkedMinutes = 0;
             let overtimeMinutes = 0;
@@ -1238,16 +1225,14 @@ export const importFingerprintAttendance = asyncHandler(async (req, res) => {
             let status = row.status || 'present';
             if (!checkIn && !checkOut) status = 'absent';
 
-            // Next day date threshold for lookup
-            const nextDay = new Date(attDate); nextDay.setDate(nextDay.getDate() + 1);
-
             await Attendance.findOneAndUpdate(
-                { employeeId: emp._id, date: { $gte: attDate, $lt: nextDay } },
+                attendanceDayFilter(emp._id, attDay),
                 {
                     employeeId: emp._id,
                     employeeCode: emp.employeeCode,
                     employeeName: emp.fullName,
                     date: attDate,
+                    dateString: attDay,
                     checkInTime: checkIn,
                     checkOutTime: checkOut,
                     totalWorkedMinutes,
@@ -1356,7 +1341,7 @@ export const createSalaryAdvance = asyncHandler(async (req, res) => {
     // Also sync to Attendance record for the given date so it displays on that exact day\'s attendance sheet
     try {
         const dObj = date ? new Date(date) : new Date();
-        const dStr = dObj.toISOString().slice(0, 10);
+        const dStr = slDateStr(dObj);
         const existingAtt = await Attendance.findOne({ employeeId, dateString: dStr });
         if (existingAtt) {
             existingAtt.dailyAdvance = (Number(existingAtt.dailyAdvance) || 0) + finalAmount;

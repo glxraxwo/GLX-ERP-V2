@@ -16,6 +16,7 @@ import { calculatePayslip } from '../services/payrollCalculator.js';
 import PdfPrinter from 'pdfkit-table';
 import { sendPayslipSms } from '../services/smsService.js';
 import { formatHoursHM, minutesToHours, payForHours, payForMinutes } from '../utils/timeFormat.js';
+import { todayStr, toDateStr } from '../utils/localDate.js';
 
 /**
  * Helper: calculate scheduled salary payment date based on settings
@@ -759,7 +760,7 @@ export const downloadPayrollSheet = asyncHandler(async (req, res) => {
  * @access  Private (hr.payroll.view)
  */
 export const getDailyPayrollSummary = asyncHandler(async (req, res) => {
-    const targetDateStr = req.query.date || new Date().toISOString().split('T')[0];
+    const targetDateStr = req.query.date || todayStr();
     const targetDate = new Date(targetDateStr);
     const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
     const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
@@ -1098,8 +1099,8 @@ export const getPeriodPayrollSummary = asyncHandler(async (req, res) => {
     const earliestAtt = await Attendance.findOne().sort({ date: 1 });
     const latestAtt = await Attendance.findOne().sort({ date: -1 });
 
-    const minDateStr = earliestAtt?.date ? new Date(earliestAtt.date).toISOString().split('T')[0] : '2024-01-01';
-    const maxDateStr = latestAtt?.date ? new Date(latestAtt.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+    const minDateStr = earliestAtt?.date ? toDateStr(earliestAtt.date) : '2024-01-01';
+    const maxDateStr = latestAtt?.date ? toDateStr(latestAtt.date) : todayStr();
 
     if (!startDate) {
         startDate = minDateStr;

@@ -8,6 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import { usePermission } from '../hooks/usePermission';
 import Card from '../components/ui/Card';
+import { todayStr } from '../utils/localDate';
 
 const CATEGORIES = ['Machinery', 'Vehicle', 'Land & Buildings', 'Equipment', 'Office Furniture', 'Others'];
 
@@ -23,14 +24,14 @@ export default function FixedAssetsPage() {
     // Asset modal
     const [isAssetModalOpen, setIsAssetModalOpen] = useState(false);
     const [newAsset, setNewAsset] = useState({
-        name: '', category: 'Machinery', purchaseCost: '', purchaseDate: new Date().toISOString().split('T')[0]
+        name: '', category: 'Machinery', purchaseCost: '', purchaseDate: todayStr()
     });
 
     // Payment modal
     const [selectedAsset, setSelectedAsset] = useState(null);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [newPayment, setNewPayment] = useState({
-        amount: '', date: new Date().toISOString().split('T')[0], reference: '', notes: ''
+        amount: '', date: todayStr(), reference: '', notes: ''
     });
 
     const [saving, setSaving] = useState(false);
@@ -61,7 +62,7 @@ export default function FixedAssetsPage() {
             });
             toast.success('Asset registered successfully');
             setIsAssetModalOpen(false);
-            setNewAsset({ name: '', category: 'Machinery', purchaseCost: '', purchaseDate: new Date().toISOString().split('T')[0] });
+            setNewAsset({ name: '', category: 'Machinery', purchaseCost: '', purchaseDate: todayStr() });
             fetchAssets();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to register asset');
@@ -81,7 +82,7 @@ export default function FixedAssetsPage() {
             });
             toast.success('Payment recorded successfully');
             setIsPaymentModalOpen(false);
-            setNewPayment({ amount: '', date: new Date().toISOString().split('T')[0], reference: '', notes: '' });
+            setNewPayment({ amount: '', date: todayStr(), reference: '', notes: '' });
             setSelectedAsset(null);
             fetchAssets();
         } catch (err) {

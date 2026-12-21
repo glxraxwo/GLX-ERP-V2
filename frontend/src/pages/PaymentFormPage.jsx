@@ -19,6 +19,7 @@ import { invoicesApi } from '../features/invoices/invoicesApi';
 import { billsApi } from '../features/bills/billsApi';
 import { useCreatePayment } from '../features/payments/usePayments';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
+import { todayStr } from '../utils/localDate';
 
 const fmt = (n) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2 }).format(n || 0);
 
@@ -31,7 +32,7 @@ export default function PaymentFormPage() {
     const [direction, setDirection] = useState(preBillId ? 'paid' : 'received');
     const [customerId, setCustomerId] = useState('');
     const [supplierId, setSupplierId] = useState('');
-    const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+    const [paymentDate, setPaymentDate] = useState(todayStr());
     const [amount, setAmount] = useState(0);
     const [method, setMethod] = useState('bank_transfer');
     const [chequeNumber, setChequeNumber] = useState('');

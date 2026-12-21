@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
 import ImportPreviewModal from '../components/ImportPreviewModal';
 import EditableDataGrid from '../components/EditableDataGrid';
+import { todayStr } from '../utils/localDate';
 
 const IMPORT_MODULES = [
     { value: 'petty-cash', label: 'Petty Cash Expenses (DHY)' },
@@ -152,7 +153,7 @@ export default function ImportDataPage() {
             const url = window.URL.createObjectURL(new Blob([response.data]));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', `${selectedModule}_synced_${new Date().toISOString().split('T')[0]}.xlsx`);
+            link.setAttribute('download', `${selectedModule}_synced_${todayStr()}.xlsx`);
             document.body.appendChild(link);
             link.click();
             link.remove();

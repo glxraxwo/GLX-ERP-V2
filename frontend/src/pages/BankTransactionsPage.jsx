@@ -6,6 +6,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import DateRangeFilter from '../components/ui/DateRangeFilter';
+import { todayStr } from '../utils/localDate';
 
 export default function BankTransactionsPage() {
     const [accounts, setAccounts] = useState([]);
@@ -24,7 +25,7 @@ export default function BankTransactionsPage() {
         amount: '',
         referenceNo: '',
         description: '',
-        date: new Date().toISOString().split('T')[0]
+        date: todayStr()
     });
 
     const fetchData = async () => {
@@ -155,7 +156,7 @@ export default function BankTransactionsPage() {
                             amount: '',
                             referenceNo: '',
                             description: '',
-                            date: new Date().toISOString().split('T')[0]
+                            date: todayStr()
                         });
                         setShowModal(true);
                     }}

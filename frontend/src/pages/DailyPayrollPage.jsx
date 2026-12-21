@@ -15,13 +15,14 @@ import Badge from '../components/ui/Badge';
 import { usePermission } from '../hooks/usePermission';
 import AddBankAccountButton from '../components/finance/AddBankAccountButton';
 import { formatHoursHM } from '../utils/timeFormat';
+import { todayStr, addDays } from '../utils/localDate';
 
 export default function DailyPayrollPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { hasPermission, isAdmin } = usePermission();
     const canManagePayroll = isAdmin || hasPermission('hr.payroll.manage');
-    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+    const [selectedDate, setSelectedDate] = useState(todayStr());
     const [activeTab, setActiveTab] = useState('daily'); // 'daily' | 'history'
 
     // Bulk selection state
@@ -223,9 +224,7 @@ export default function DailyPayrollPage() {
 
     // Quick date changes
     const changeDate = (days) => {
-        const d = new Date(selectedDate);
-        d.setDate(d.getDate() + days);
-        setSelectedDate(d.toISOString().split('T')[0]);
+        setSelectedDate(addDays(selectedDate, days));
     };
 
     return (
@@ -255,7 +254,7 @@ export default function DailyPayrollPage() {
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
+                                onClick={() => setSelectedDate(todayStr())}
                                 className="text-xs font-bold"
                             >
                                 Today
@@ -669,10 +668,10 @@ export default function DailyPayrollPage() {
                                 onClick={() => {
                                     if (periodSummaryData?.systemAttendanceRange?.minDate) {
                                         setPeriodStartDate(periodSummaryData.systemAttendanceRange.minDate);
-                                        setPeriodEndDate(periodSummaryData.systemAttendanceRange.maxDate || new Date().toISOString().split('T')[0]);
+                                        setPeriodEndDate(periodSummaryData.systemAttendanceRange.maxDate || todayStr());
                                     } else {
                                         setPeriodStartDate('2024-01-01');
-                                        setPeriodEndDate(new Date().toISOString().split('T')[0]);
+                                        setPeriodEndDate(todayStr());
                                     }
                                 }}
                                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1"
@@ -734,7 +733,7 @@ export default function DailyPayrollPage() {
                                         setPeriodEndDate(periodSummaryData.systemAttendanceRange.maxDate);
                                     } else {
                                         setPeriodStartDate('2024-01-01');
-                                        setPeriodEndDate(new Date().toISOString().split('T')[0]);
+                                        setPeriodEndDate(todayStr());
                                     }
                                 }}
                             >

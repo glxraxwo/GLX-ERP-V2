@@ -12,6 +12,7 @@ import Textarea from '../components/ui/Textarea';
 import EmptyState from '../components/ui/EmptyState';
 import { grnsApi } from '../features/purchaseOrders/purchaseOrdersApi';
 import { useCreateBillFromGrn } from '../features/bills/useBills';
+import { todayStr } from '../utils/localDate';
 
 export default function BillFromGrnPage() {
     const navigate = useNavigate();
@@ -20,7 +21,7 @@ export default function BillFromGrnPage() {
 
     const [selectedIds, setSelectedIds] = useState([]);
     const [supplierInvoice, setSupplierInvoice] = useState('');
-    const [billDate, setBillDate] = useState(new Date().toISOString().split('T')[0]);
+    const [billDate, setBillDate] = useState(todayStr());
     const [notes, setNotes] = useState('');
 
     const { data } = useQuery({

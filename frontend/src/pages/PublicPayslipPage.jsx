@@ -4,6 +4,7 @@ import { Printer, RefreshCw } from 'lucide-react';
 import api from '../api/axios';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import { todayStr, addDays } from '../utils/localDate';
 
 export default function PublicPayslipPage() {
     const { id } = useParams();
@@ -13,8 +14,8 @@ export default function PublicPayslipPage() {
 
     // Get date range from URL params or default to last 30 days
     const searchParams = new URLSearchParams(window.location.search);
-    const startDate = searchParams.get('startDate') || new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split('T')[0];
-    const endDate = searchParams.get('endDate') || new Date().toISOString().split('T')[0];
+    const startDate = searchParams.get('startDate') || addDays(todayStr(), -30);
+    const endDate = searchParams.get('endDate') || todayStr();
 
     const loadPayslip = async () => {
         setLoading(true);

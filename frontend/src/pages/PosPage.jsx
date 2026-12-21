@@ -948,6 +948,7 @@ function CartPanel({
     activeProjectsList,
     activeEmployeesList,
 }) {
+    const navigate = useNavigate();
     return (
         <>
             {/* Cart items */}

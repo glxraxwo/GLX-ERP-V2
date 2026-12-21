@@ -12,14 +12,14 @@ import Select from '../../components/ui/Select';
 import Badge from '../../components/ui/Badge';
 import { useShiftWiseReport } from '../../features/reports/useReports';
 import { formatHoursHM } from '../../utils/timeFormat';
+import { todayStr, addDays } from '../../utils/localDate';
 
 export default function ShiftReportingPage() {
     const navigate = useNavigate();
 
     // Date filters - default to current month
-    const now = new Date();
-    const [startDate, setStartDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(`${todayStr().slice(0, 7)}-01`);
+    const [endDate, setEndDate] = useState(todayStr());
     const [shiftFilter, setShiftFilter] = useState(''); // '' (All), 'day', 'night'
 
     const { data: reportRes, isLoading } = useShiftWiseReport({
@@ -32,19 +32,16 @@ export default function ShiftReportingPage() {
 
     // Range pre-sets
     const setRangePreset = (type) => {
-        const today = new Date();
+        const today = todayStr();
         if (type === 'daily') {
-            setStartDate(today.toISOString().slice(0, 10));
-            setEndDate(today.toISOString().slice(0, 10));
+            setStartDate(today);
+            setEndDate(today);
         } else if (type === 'weekly') {
-            const lastWeek = new Date();
-            lastWeek.setDate(today.getDate() - 7);
-            setStartDate(lastWeek.toISOString().slice(0, 10));
-            setEndDate(today.toISOString().slice(0, 10));
+            setStartDate(addDays(today, -7));
+            setEndDate(today);
         } else if (type === 'monthly') {
-            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-            setStartDate(firstDay.toISOString().slice(0, 10));
-            setEndDate(today.toISOString().slice(0, 10));
+            setStartDate(`${today.slice(0, 7)}-01`);
+            setEndDate(today);
         }
     };
 

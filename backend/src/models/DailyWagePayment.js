@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { getNextSequence } from './Counter.js';
+import { toDateStr } from '../utils/localDate.js';
 
 const dailyWagePaymentSchema = new mongoose.Schema({
     voucherNumber: { type: String, unique: true, uppercase: true, trim: true },
@@ -40,7 +41,7 @@ dailyWagePaymentSchema.index({ projectId: 1 });
 dailyWagePaymentSchema.pre('save', async function () {
     if (this.isNew && !this.voucherNumber) {
         const seq = await getNextSequence('daily_wage_payment');
-        const dateStr = new Date(this.date).toISOString().split('T')[0].replace(/-/g, '');
+        const dateStr = toDateStr(this.date).replace(/-/g, '');
         this.voucherNumber = `DWP-${dateStr}-${seq}`;
     }
 });

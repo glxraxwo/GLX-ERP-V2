@@ -7,12 +7,13 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Button from '../../components/ui/Button';
 import AddBankAccountButton from '../../components/finance/AddBankAccountButton';
+import { toDateStr } from '../../utils/localDate';
 
 const toDateInput = (d) => {
     if (!d) return '';
     const dt = new Date(d);
     if (Number.isNaN(dt.getTime())) return '';
-    return dt.toISOString().split('T')[0];
+    return toDateStr(dt);
 };
 
 const METHOD_OPTIONS = [

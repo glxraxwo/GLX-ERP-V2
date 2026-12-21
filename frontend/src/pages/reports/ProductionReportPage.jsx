@@ -11,12 +11,12 @@ import Badge from '../../components/ui/Badge';
 import {
     useProductionSummary, useProductionByProduct, useProductionWastage,
 } from '../../features/reports/useReports';
+import { todayStr } from '../../utils/localDate';
 
 export default function ProductionReportPage() {
     const navigate = useNavigate();
-    const now = new Date();
-    const [startDate, setStartDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(`${todayStr().slice(0, 7)}-01`);
+    const [endDate, setEndDate] = useState(todayStr());
 
     const { data: summaryData } = useProductionSummary({ startDate, endDate });
     const { data: byProductData } = useProductionByProduct({ startDate, endDate });

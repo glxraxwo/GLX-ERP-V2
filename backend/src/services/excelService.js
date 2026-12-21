@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import PettyCash from '../models/PettyCash.js';
 import ProductionBatch from '../models/ProductionBatch.js';
 import DailyPnL from '../models/DailyPnL.js';
+import { toDateStr } from '../utils/localDate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -367,7 +368,7 @@ class ExcelService {
         if (!v) return '';
         const d = new Date(v);
         if (isNaN(d.getTime())) return '';
-        return d.toISOString().split('T')[0];
+        return toDateStr(d);
     }
 }
 

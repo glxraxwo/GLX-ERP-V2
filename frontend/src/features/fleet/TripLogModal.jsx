@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import { useCreateTrip } from './useFleet';
 import { Plus, Trash2 } from 'lucide-react';
+import { todayStr } from '../../utils/localDate';
 
 const TripLogModal = ({ isOpen, onClose, vehicle }) => {
     const createTrip = useCreateTrip();
@@ -18,7 +19,7 @@ const TripLogModal = ({ isOpen, onClose, vehicle }) => {
             destination: '',
             purpose: 'delivery',
             startOdometer: '',
-            startDate: new Date().toISOString().split('T')[0],
+            startDate: todayStr(),
             shift: 'day',
             quantityWeightTransported: ''
         }
@@ -29,7 +30,7 @@ const TripLogModal = ({ isOpen, onClose, vehicle }) => {
             reset({
                 vehicleId: vehicle._id,
                 startOdometer: vehicle.currentOdometer,
-                startDate: new Date().toISOString().split('T')[0],
+                startDate: todayStr(),
                 origin: '',
                 destination: '',
                 purpose: 'delivery',

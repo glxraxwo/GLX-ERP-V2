@@ -4,6 +4,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import QRCode from 'qrcode';
 import { enrichPaymentWithDocumentDetails } from '../utils/paymentEnrichment.js';
+import { toDateStr, APP_TIME_ZONE } from '../utils/localDate.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,9 +19,12 @@ const fmtNum = (num, min = 2, max = 2) => {
 const fmtDate = (dateStr) => {
     if (!dateStr) return '—';
     try {
-        const d = new Date(dateStr);
+        // Sri Lanka day, whatever time zone the server runs in
+        const day = toDateStr(dateStr);
+        if (!day) return String(dateStr);
         const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        return `${String(d.getDate()).padStart(2,'0')}/${months[d.getMonth()]}/${d.getFullYear()}`;
+        const [y, m, dd] = day.split('-');
+        return `${dd}/${months[Number(m) - 1]}/${y}`;
     } catch { return String(dateStr); }
 };
 
@@ -42,16 +46,10 @@ const fmtTime = (dateStr) => {
 
 const fmtPrintTs = (d = new Date()) => {
     try {
-        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        const day   = String(d.getDate()).padStart(2,'0');
-        const mon   = months[d.getMonth()];
-        const yr    = d.getFullYear();
-        let h       = d.getHours();
-        const mi    = String(d.getMinutes()).padStart(2,'0');
-        const se    = String(d.getSeconds()).padStart(2,'0');
-        const ampm  = h >= 12 ? 'PM' : 'AM';
-        h = h % 12 || 12;
-        return `${day}/${mon}/${yr}    ${h}:${mi}:${se}${ampm}`;
+        const time = d.toLocaleTimeString('en-US', {
+            hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZone: APP_TIME_ZONE
+        });
+        return `${fmtDate(d)}    ${time.replace(/\s/g, '')}`;
     } catch { return new Date().toLocaleString(); }
 };
 

@@ -7,6 +7,7 @@ import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { todayStr } from '../utils/localDate';
 
 const reportGroups = [
     {
@@ -68,7 +69,7 @@ const reportGroups = [
 export default function ReportsPage() {
     const navigate = useNavigate();
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+    const [selectedMonth, setSelectedMonth] = useState(todayStr().slice(0, 7));
     const [exporting, setExporting] = useState(false);
 
     const handleExport = async () => {

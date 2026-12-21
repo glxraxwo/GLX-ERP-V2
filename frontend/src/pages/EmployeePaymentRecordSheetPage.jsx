@@ -704,12 +704,21 @@ export default function EmployeePaymentRecordSheetPage() {
     useEffect(() => { isSheetLockedRef.current = isSheetLocked; }, [isSheetLocked]);
     const lockLoadKeyRef = useRef('');
     // Paid (settled) days are always locked; other saved days are locked until "Edit Saved Days"
-    const isRowLocked = (row) => Boolean(row && (row.isSettled || (isSheetLockedRef.current && row.isSaved)));
+    // v110 (Dilum: "edit sheet dunnoth witarai edit karanna puluwan"): once a sheet has been SAVED, every day
+    // on it is locked, unticked days included, in every month. Only "Edit Sheet" opens it. A sheet never
+    // saved stays editable. Paid days, and every day up to the last paid date on a paid sheet, stay locked
+    // even after Edit Sheet (the server refuses them too).
+    const closedSheetRef = useRef({ closed: false, paidUpTo: null }); // filled in after the sheet query below
+    const isPaidLocked = (row, cs = closedSheetRef.current) => Boolean(row && (row.isSettled || (cs.paidUpTo && row.date <= cs.paidUpTo)));
+    const lockedFor = (row, sheetLocked, cs = closedSheetRef.current) => Boolean(row && (
+        isPaidLocked(row, cs) || (sheetLocked && cs.closed)
+    ));
+    const isRowLocked = (row) => lockedFor(row, isSheetLockedRef.current);
     const blockIfRowLocked = (row) => {
         if (isRowLocked(row)) {
-            toast.error(row.isSettled
-                ? 'This day is already paid (settled) and cannot be changed.'
-                : 'This day is already saved and locked. Click "Edit Sheet" to change it.');
+            toast.error(isPaidLocked(row)
+                ? 'This day is already paid and cannot be changed.'
+                : 'This sheet is saved and locked. Click "Edit Sheet" to change it.');
             return true;
         }
         return false;
@@ -1130,6 +1139,12 @@ export default function EmployeePaymentRecordSheetPage() {
         }),
         enabled: Boolean(selectedEmployeeId),
     });
+    // v110: is this sheet saved (whole sheet locked until Edit Sheet) and up to which day is it paid
+    const closedSheet = useMemo(() => ({
+        closed: rows.some(r => r.isSaved || r.sheetSaved || r.isSettled), // sheetSaved: saved days left unticked (v112)
+        paidUpTo: rows.some(r => r.isSettled) ? (sheetData?.lastSalarySettlementDateString || null) : null
+    }), [rows, sheetData]);
+    closedSheetRef.current = closedSheet;
     // Salary Advances (v91) saved for the salary range shown (from the sheet response)
     const rangeSalaryAdvances = useMemo(() => (Array.isArray(sheetData?.salaryAdvances) ? sheetData.salaryAdvances : []), [sheetData]);
 
@@ -1176,7 +1191,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         const local = prevByDate.get(r.date);
                         const old = prevServer[r.date];
                         if (!local || !old || r.isSettled || !isRowChangedOnScreen(local, old)) return r;
-                        const merged = { ...local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+                        const merged = { ...local, isSaved: r.isSaved, sheetSaved: r.sheetSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
                         // An advance recorded elsewhere still shows, unless the advance box itself was typed in
                         if (String(local.advance ?? '') === String(old.advance ?? '')) merged.advance = r.advance;
                         return merged;
@@ -1189,7 +1204,7 @@ export default function EmployeePaymentRecordSheetPage() {
             const loadKey = `${selectedEmployeeId}|${sheetData.startDate || ''}|${sheetData.endDate || ''}`;
             if (lockLoadKeyRef.current !== loadKey) {
                 lockLoadKeyRef.current = loadKey;
-                setIsSheetLocked(sheetData.rows.some(r => r.isSaved));
+                setIsSheetLocked(true); // only matters on a saved sheet (closedSheet); a new sheet stays editable
             }
             if (sheetData.defaultOnTime) setOnTime(sheetData.defaultOnTime);
             if (sheetData.defaultOffTime) setOffTime(sheetData.defaultOffTime);
@@ -1264,17 +1279,21 @@ export default function EmployeePaymentRecordSheetPage() {
             const d = byDate.get(date);
             const base = server[date];
             // Only if nobody changed / paid / saved that day since it was typed
-            if (!d || !d.local || !base || base.isSettled || base.isSaved || isRowChangedOnScreen(base, d.base || {})) return null;
+            if (!d || !d.local || !base || base.isSettled || isRowChangedOnScreen(base, d.base || {})) return null;
+            // A saved sheet only takes back what was typed after "Edit Sheet" (v112)
+            if ((base.isSaved || base.sheetSaved) && !d.local.typedInEditSheet) return null;
             return isRowChangedOnScreen(base, d.local) ? d : null;
         };
         const restored = Object.keys(server).filter(date => usable(date)).length;
         if (!restored) return;
         setRows(prev => prev.map(r => {
             const d = usable(r.date);
-            if (!d || r.isSaved || r.isSettled) return r;
-            return { ...d.local, isSaved: r.isSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
+            if (!d || r.isSettled) return r;
+            const { typedInEditSheet: _flag, ...typed } = d.local;
+            return { ...typed, isSaved: r.isSaved, sheetSaved: r.sheetSaved, isSettled: r.isSettled, settledPaymentId: r.settledPaymentId };
         }));
-        // v103: saved days are locked for good, so draft changes to them are never put back
+        // v112: they were typed after "Edit Sheet", so the sheet is still being edited: keep it unlocked to save them
+        if (Object.keys(server).some(date => usable(date)?.local.typedInEditSheet)) setIsSheetLocked(false);
         toast(`${restored} unsaved day(s) typed earlier were put back. Click Save Sheet to keep them.`, { id: 'sheet-draft-restored', icon: '📝', duration: 6000 });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draftResult, sheetData, sheetReloadTick, sheetKey]);
@@ -1283,11 +1302,12 @@ export default function EmployeePaymentRecordSheetPage() {
     useEffect(() => {
         if (!selectedEmployeeId || loadedSheetKeyRef.current !== sheetKey || draftReadyKeyRef.current !== sheetKey) return;
         const server = serverRowsRef.current;
+        const editingSaved = closedSheetRef.current.closed && !isSheetLockedRef.current; // "Edit Sheet" is on
         const days = [];
         for (const r of rows) {
             const base = server[r.date];
             if (!base || r.isSettled || !isRowChangedOnScreen(r, base)) continue;
-            days.push({ date: r.date, local: r, base });
+            days.push({ date: r.date, local: editingSaved ? { ...r, typedInEditSheet: true } : r, base });
         }
         const json = JSON.stringify(days);
         if (json === draftSentRef.current) return; // the server already has exactly this
@@ -1300,6 +1320,18 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Leaving the page: send a waiting change straight away
     useEffect(() => () => sendDraftNow(), []); // eslint-disable-line react-hooks/exhaustive-deps
+    // Refreshing / closing the browser within that second: the waiting change still reaches the server (v112)
+    useEffect(() => {
+        const flush = () => {
+            const payload = draftPendingRef.current;
+            if (!payload) return;
+            if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null; }
+            draftPendingRef.current = null;
+            manualAttendanceApi.saveSheetDraftOnLeave(payload).catch(() => { /* page is closing */ });
+        };
+        window.addEventListener('pagehide', flush);
+        return () => window.removeEventListener('pagehide', flush);
+    }, []);
 
     // Current employee
     const currentEmployee = useMemo(() => {
@@ -1375,6 +1407,16 @@ export default function EmployeePaymentRecordSheetPage() {
                 toast.success(`Payment sheet saved${Number.isFinite(saved) ? `: ${saved} day(s)` : ''}${paidNote}. Saved days are now locked.`, { id: 'sheet-save' });
             }
             setIsSheetLocked(true);
+            // v111 (Dilum): next time this employee is opened, go to the salary range that still has to be filled
+            // (a saved ended range is passed over by the server). Remembered for a page refresh too.
+            if (saved !== 0) {
+                autoRangeRef.current = true;
+                try {
+                    const last = JSON.parse(localStorage.getItem(LAST_SHEET_KEY) || 'null');
+                    if (last && String(last.employeeId) === String(vars?.employeeId)) localStorage.setItem(LAST_SHEET_KEY, JSON.stringify({ ...last, autoRange: true }));
+                } catch { /* storage blocked */ }
+                queryClient.invalidateQueries({ queryKey: ['employee-salary-cycle'] });
+            }
             // Load the saved sheet back from the server straight away (no manual refresh needed)
             forceFreshLoadRef.current = true;
             queryClient.invalidateQueries({ queryKey: ['manual-attendance-daily'] });
@@ -2115,7 +2157,12 @@ export default function EmployeePaymentRecordSheetPage() {
             toast.error('There are no unpaid days to pay yet.');
             return;
         }
-        if (!(await saveSheetNow())) return; // not saved: the reason is already shown
+        await commitFocusedCell();
+        // Already saved, locked and nothing changed: there is nothing to save, so go straight to paying (v115)
+        const cur = latestSaveRef.current;
+        const nothingToSave = loadedSheetKeyRef.current === cur.sheetKey && closedSheetRef.current.closed && isSheetLockedRef.current
+            && !cur.rows.some(r => isRowChangedOnScreen(r, serverRowsRef.current[r.date]));
+        if (!nothingToSave && !(await saveSheetNow())) return; // not saved: the reason is already shown
         setIsPaySalaryModalOpen(true);
     };
 
@@ -3124,7 +3171,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                 </div>
 
                                 {/* v109 (Dilum): "Edit Sheet" unlocks the saved days (was removed in v103) */}
-                                {isSheetLocked && rows.some(r => r.isSaved && !r.isSettled) && (
+                                {isSheetLocked && closedSheet.closed && rows.some(r => !isPaidLocked(r, closedSheet)) && (
                                 <button
                                     type="button"
                                     onClick={() => { setIsSheetLocked(false); toast.success('Saved days unlocked for editing. Click "Save Sheet" when done.'); }}
@@ -3322,12 +3369,12 @@ export default function EmployeePaymentRecordSheetPage() {
                                         type="button"
                                         onClick={() => {
                                             applyShiftWorkingHours(onTime, offTime);
-                                            toast.success(`Applied ${onTime} - ${offTime} to all rows`);
+                                            toast.success(`Applied ${onTime} - ${offTime} to ${startDate} – ${endDate}`);
                                         }}
                                         className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
                                         title="Set all table rows below to these shift hours"
                                     >
-                                        ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
+                                        ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to {startDate} – {endDate}
                                     </button>
                                     <span className="w-full text-[8.5px] text-slate-400 leading-tight">Set by the saved Salary Date Range · change month with the Month box</span>
                                 </div>
@@ -3371,12 +3418,12 @@ export default function EmployeePaymentRecordSheetPage() {
                                     type="button"
                                     onClick={() => {
                                         applyShiftWorkingHours(onTime, offTime);
-                                        toast.success(`Applied ${onTime} - ${offTime} to all rows`);
+                                        toast.success(`Applied ${onTime} - ${offTime} to ${startDate} – ${endDate}`);
                                     }}
                                     className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
                                     title="Set all table rows below to these shift hours"
                                 >
-                                    ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
+                                    ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to {startDate} – {endDate}
                                 </button>
                             </div>
                             )}
@@ -3541,19 +3588,19 @@ export default function EmployeePaymentRecordSheetPage() {
                                         className={`border-b border-slate-100 dark:border-slate-800/80 print:border-black transition-colors ${
                                             !isEmployeeActive 
                                                 ? 'bg-slate-100/60 dark:bg-slate-900/60 opacity-60 cursor-not-allowed select-none' 
-                                                : (row.isSettled || (isSheetLocked && row.isSaved))
+                                                : lockedFor(row, isSheetLocked, closedSheet)
                                                     ? 'bg-amber-50/50 dark:bg-amber-950/20'
                                                 : !row.isTicked 
                                                     ? 'opacity-80' 
                                                     : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
                                         }`}
-                                        title={(row.isSettled || (isSheetLocked && row.isSaved)) ? 'Saved day - locked. Click "Edit Sheet" to change it.' : undefined}
+                                        title={lockedFor(row, isSheetLocked, closedSheet) ? 'Saved day - locked. Click "Edit Sheet" to change it.' : undefined}
                                     >
                                         {/* 1. TICK (Checkbox) */}
                                         <td className="border-r border-slate-200 dark:border-slate-800 print:border-black bg-amber-50/40 dark:bg-amber-950/20 print:bg-[#FFF2CC] text-center p-1">
                                             <input
                                                 type="checkbox"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive}
                                                 checked={isEmployeeActive && Boolean(row.isTicked)}
                                                 onChange={(e) => {
                                                     if (!isEmployeeActive) return;
@@ -3601,7 +3648,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive || !row.isTicked}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive || !row.isTicked}
                                                 value={isEmployeeActive && row.isTicked ? (row.inTime || onTime) : ''}
                                                 placeholder={isEmployeeActive ? (onTime || '08:00') : '—'}
                                                 maxLength={5}
@@ -3641,7 +3688,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive || !row.isTicked}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive || !row.isTicked}
                                                 value={isEmployeeActive && row.isTicked ? (row.outTime || offTime) : ''}
                                                 placeholder={isEmployeeActive ? (offTime || '18:00') : '—'}
                                                 maxLength={5}
@@ -3695,7 +3742,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive}
                                                 value={isEmployeeActive && row.advance > 0 ? row.advance : ''}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'advance', e.target.value)}
@@ -3723,7 +3770,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                             <input
                                                 type="text"
                                                 inputMode="text"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive}
                                                 value={isEmployeeActive && row.deduction !== undefined && row.deduction !== null && row.deduction !== 0 ? row.deduction : ''}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'deduction', e.target.value)}
@@ -3766,7 +3813,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         <td className="bg-white dark:bg-slate-900 print:bg-[#E2EFDA] p-1">
                                             <input
                                                 type="text"
-                                                disabled={(row.isSettled || (isSheetLocked && row.isSaved)) || !isEmployeeActive}
+                                                disabled={lockedFor(row, isSheetLocked, closedSheet) || !isEmployeeActive}
                                                 value={isEmployeeActive ? (row.reason || '') : 'LOCKED'}
                                                 placeholder=""
                                                 onChange={(e) => isEmployeeActive && handleRowChange(idx, 'reason', e.target.value)}
@@ -4173,6 +4220,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 defaultEmployeeName={employeeFullName || ''}
                 defaultDate={startDate}
                 title="Leave Day Advance"
+                // Dilum: an unticked day of a saved sheet must still take a Leave Day Advance (a leave day is unticked)
                 isDateLocked={(d) => rows.some(r => r.date === d && (r.isSaved || r.isSettled))}
                 onSuccess={() => {
                     refetch();

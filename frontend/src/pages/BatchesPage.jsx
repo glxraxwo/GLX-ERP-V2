@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import DynamicForm from '../components/ui/DynamicForm';
+import { todayStr } from '../utils/localDate';
 
 const BatchesPage = () => {
     const [batches, setBatches] = useState([]);
@@ -31,7 +32,7 @@ const BatchesPage = () => {
         batchNo: '',
         product: '',
         inputWeight_total: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayStr(),
         staff_total: '',
         remark: ''
     });
@@ -96,7 +97,7 @@ const BatchesPage = () => {
             batchNo: '',
             product: '',
             inputWeight_total: '',
-            date: new Date().toISOString().split('T')[0],
+            date: todayStr(),
             staff_total: '',
             remark: ''
         });
@@ -374,7 +375,7 @@ const BatchesPage = () => {
                 )}
             </div>
 
-            <Modal isOpen={isModalOpen} onClose={() => setIsOpen(false)} title="Create New Production Batch" size="lg">
+            <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Create New Production Batch" size="lg">
                 <div className="p-6 space-y-4 overflow-y-auto max-h-[85vh]">
                     <DynamicForm
                         schema={productionSchema}

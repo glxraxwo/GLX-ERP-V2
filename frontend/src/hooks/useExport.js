@@ -3,6 +3,7 @@ import api from '../api/axios';
 import { exportToExcel, exportToPDF, exportToCSV } from '../utils/dataExport';
 import { useAuthStore } from '../store/authStore';
 import { useSettings } from '../features/settings/useSettings';
+import { todayStr } from '../utils/localDate';
 
 /**
  * useExport hook
@@ -14,7 +15,7 @@ export const useExport = ({ title, columns, fileName, module }) => {
     const settings = settingsData?.data;
 
     const generateFileName = useCallback((ext) => {
-        const date = new Date().toISOString().slice(0, 10);
+        const date = todayStr();
         return `${fileName || title.replace(/\s+/g, '_')}_${date}.${ext}`;
     }, [fileName, title]);
 

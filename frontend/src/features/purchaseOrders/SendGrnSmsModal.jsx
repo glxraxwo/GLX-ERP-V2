@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button';
 import { useSendGrnSms } from './usePurchaseOrders';
 import { Mail, Phone, User, MessageSquare, AlertCircle, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { todayStr, toDateStr } from '../../utils/localDate';
 
 export default function SendGrnSmsModal({ isOpen, onClose, grn, supplier = null }) {
     const sendSmsMutation = useSendGrnSms();
@@ -43,7 +44,7 @@ export default function SendGrnSmsModal({ isOpen, onClose, grn, supplier = null 
 
     useEffect(() => {
         if (isOpen && grn && !isCustomized) {
-            const formattedDate = grn.receiptDate ? new Date(grn.receiptDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+            const formattedDate = grn.receiptDate ? toDateStr(grn.receiptDate) : todayStr();
             
             const productsList = (grn.items || []).map(item => {
                 const qty = Number(item.acceptedQuantity || item.receivedQuantity || 0);

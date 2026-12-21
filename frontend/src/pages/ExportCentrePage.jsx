@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { todayStr, addDays } from '../utils/localDate';
 
 const EXPORT_MODULES = [
     {
@@ -53,12 +54,8 @@ const EXPORT_MODULES = [
 
 export default function ExportCentrePage() {
     const [downloadingId, setDownloadingId] = useState(null);
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date();
-        d.setDate(d.getDate() - 30);
-        return d.toISOString().split('T')[0];
-    });
-    const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(() => addDays(todayStr(), -30));
+    const [endDate, setEndDate] = useState(todayStr());
 
     const handleDownload = async (mod) => {
         setDownloadingId(mod.id);
@@ -67,7 +64,7 @@ export default function ExportCentrePage() {
                 params: { 
                     startDate, 
                     endDate, 
-                    month: startDate ? startDate.slice(0, 7) : new Date().toISOString().slice(0, 7) 
+                    month: startDate ? startDate.slice(0, 7) : todayStr().slice(0, 7) 
                 },
                 responseType: 'blob'
             });

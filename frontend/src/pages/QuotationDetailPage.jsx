@@ -14,6 +14,7 @@ import DocumentPaymentAudit from '../components/finance/DocumentPaymentAudit';
 import { useSettings } from '../features/settings/useSettings';
 import { usePermission } from '../hooks/usePermission';
 import { exportElementToPDF, printElementAsPDF, buildDocumentFileName } from '../utils/dataExport';
+import { todayStr } from '../utils/localDate';
 
 const statusVariant = {
     draft: 'default', sent: 'info', accepted: 'success', rejected: 'danger',
@@ -125,7 +126,7 @@ export default function QuotationDetailPage() {
                 amount: pVal,
                 method: payMethod,
                 bankAccountId: (payMethod === 'cheque' || payMethod === 'bank_transfer') ? payBankAccountId : undefined,
-                paymentDate: new Date().toISOString().split('T')[0],
+                paymentDate: todayStr(),
                 sendSms: sendPaySms,
                 allocations: [{
                     documentType: q.documentType || 'quotation',

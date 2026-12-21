@@ -13,6 +13,7 @@ import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import DynamicForm from '../components/ui/DynamicForm';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { todayStr, toDateStr } from '../utils/localDate';
 
 const DailyPnLPage = () => {
     const queryClient = useQueryClient();
@@ -23,7 +24,7 @@ const DailyPnLPage = () => {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(null);
     const [formData, setFormData] = useState({
-        date: new Date().toISOString().split('T')[0],
+        date: todayStr(),
         rawMaterial: 0, labourSalary: 0, supervisorQC: 0,
         electricity: 0, firewood: 0, packing: 0,
         transport: 0, communication: 0, other: 0,
@@ -74,7 +75,7 @@ const DailyPnLPage = () => {
         if (record) {
             setSelectedRecord(record);
             setFormData({
-                date: record.date ? new Date(record.date).toISOString().split('T')[0] : '',
+                date: record.date ? toDateStr(record.date) : '',
                 rawMaterial: record.rawMaterial || 0,
                 labourSalary: record.labourSalary || 0,
                 supervisorQC: record.supervisorQC || 0,
@@ -90,7 +91,7 @@ const DailyPnLPage = () => {
         } else {
             setSelectedRecord(null);
             setFormData({
-                date: new Date().toISOString().split('T')[0],
+                date: todayStr(),
                 rawMaterial: 0, labourSalary: 0, supervisorQC: 0,
                 electricity: 0, firewood: 0, packing: 0,
                 transport: 0, communication: 0, other: 0,

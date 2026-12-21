@@ -17,6 +17,7 @@ import EmptyState from '../components/ui/EmptyState';
 import api from '../api/axios';
 import { useAttendance, useBulkMarkAttendance, useEmployees, useDepartments } from '../features/hr/useHr';
 import { formatHoursHM, formatMinutesHM, minutesToHours, payForMinutes } from '../utils/timeFormat';
+import { todayStr } from '../utils/localDate';
 
 const statusVariant = {
     present: 'success', absent: 'danger', half_day: 'warning',
@@ -25,7 +26,7 @@ const statusVariant = {
 
 export default function AttendancePage() {
     const navigate = useNavigate();
-    const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
+    const [selectedDate, setSelectedDate] = useState(todayStr());
     const [departmentId, setDepartmentId] = useState('');
     const [isBulkOpen, setIsBulkOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
@@ -39,7 +40,7 @@ export default function AttendancePage() {
     const [bulkSearchQuery, setBulkSearchQuery] = useState('');
 
     // Bulk Modal Controls
-    const [bulkDate, setBulkDate] = useState(new Date().toISOString().slice(0, 10));
+    const [bulkDate, setBulkDate] = useState(todayStr());
     const [bulkDefaultIn, setBulkDefaultIn] = useState('08:00');
     const [bulkDefaultOut, setBulkDefaultOut] = useState('17:00');
 
@@ -302,6 +303,12 @@ export default function AttendancePage() {
         const hours = minutesToHours(diffM); // exact real time
         const salary = payForMinutes(diffM, r.hourlyRate);
         return { hours, salary, isAbsent: false };
+    };
+
+    // Enter in a time box jumps to the next one (Clock In -> Clock Out -> next employee's Clock In)
+    const focusBulkCell = (rowIdx, col) => {
+        const next = document.querySelector(`[data-bulk-row="${rowIdx}"][data-bulk-col="${col}"]`);
+        if (next && !next.disabled) next.focus();
     };
 
     const submitBulk = async () => {
@@ -809,7 +816,7 @@ export default function AttendancePage() {
                                         const q = bulkSearchQuery.toLowerCase();
                                         return r.employeeName.toLowerCase().includes(q) || (r.employeeCode && r.employeeCode.toLowerCase().includes(q));
                                     })
-                                    .map((r) => {
+                                    .map((r, idx) => {
                                         const realIdx = bulkRecords.findIndex(item => item.employeeId === r.employeeId);
                                         const wageStats = calcBulkRowWage(r);
                                         const isAbsentOrLeave = ['absent', 'leave'].includes(r.status);

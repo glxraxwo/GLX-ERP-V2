@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { Save, Edit2, X, Check, Loader2, Trash2, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { toDateStr } from '../utils/localDate';
 
 // Fields to hide from the table
 const HIDDEN_FIELDS = ['_id', '__v', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'deletedAt'];
@@ -102,7 +103,7 @@ export default function EditableDataGrid({ data, type, onUpdate }) {
             <input
                 type={isDate ? 'date' : isNum ? 'number' : 'text'}
                 value={isDate
-                    ? (formState[key] ? new Date(formState[key]).toISOString().split('T')[0] : '')
+                    ? (formState[key] ? toDateStr(formState[key]) : '')
                     : (formState[key] ?? '')}
                 onChange={(e) => handleFieldChange(setForm, formState, key, e.target.value, isNum)}
                 className="w-full min-w-[90px] px-2 py-1.5 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-400/30 outline-none text-[11px] font-medium bg-white"

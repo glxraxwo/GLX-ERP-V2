@@ -12,6 +12,7 @@ import {
     useHeadcountReport, useAttendanceReport, useLeavePatternsReport, usePayrollSummaryReport,
 } from '../../features/reports/useReports';
 import { formatMinutesHM } from '../../utils/timeFormat';
+import { todayStr } from '../../utils/localDate';
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -19,8 +20,8 @@ export default function HrReportsPage() {
     const navigate = useNavigate();
     const now = new Date();
     const [year, setYear] = useState(now.getFullYear());
-    const [startDate, setStartDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(`${todayStr().slice(0, 7)}-01`);
+    const [endDate, setEndDate] = useState(todayStr());
 
     const { data: headData } = useHeadcountReport();
     const { data: attData } = useAttendanceReport({ startDate, endDate });

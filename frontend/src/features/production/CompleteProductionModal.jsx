@@ -8,6 +8,7 @@ import Input from '../../components/ui/Input';
 import Textarea from '../../components/ui/Textarea';
 import Select from '../../components/ui/Select';
 import { useProductionAction } from './useProduction';
+import { todayStr } from '../../utils/localDate';
 
 export default function CompleteProductionModal({ isOpen, onClose, productionOrder }) {
     const { complete } = useProductionAction();
@@ -45,8 +46,8 @@ export default function CompleteProductionModal({ isOpen, onClose, productionOrd
                 damagedQuantity: 0,
                 rejectedQuantity: 0,
                 qcStatus: 'passed',
-                batchNumber: `B-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${productionOrder.productionNumber.split('-').pop()}`,
-                manufactureDate: new Date().toISOString().slice(0, 10),
+                batchNumber: `B-${todayStr().replace(/-/g, '')}-${productionOrder.productionNumber.split('-').pop()}`,
+                manufactureDate: todayStr(),
                 expiryDate: '',
             })));
             setOverheadCost(0);

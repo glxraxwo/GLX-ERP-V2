@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DateRangeFilter from '../components/ui/DateRangeFilter';
+import { todayStr } from '../utils/localDate';
 
 const CATEGORIES = [
     { key: 'rawMaterials', label: 'Row materials', color: 'bg-green-500' },
@@ -24,7 +25,7 @@ const CATEGORIES = [
 const fmtRs = (n) => `Rs. ${(n || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`;
 
 const emptyExpense = () => ({
-    date: new Date().toISOString().split('T')[0],
+    date: todayStr(),
     refNo: '', item: '', supplier: '', amount: '',
     transactionType: 'expense',
     category: '',

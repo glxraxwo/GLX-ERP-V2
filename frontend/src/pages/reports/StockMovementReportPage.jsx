@@ -9,12 +9,13 @@ import Input from '../../components/ui/Input';
 import Table from '../../components/ui/Table';
 import Badge from '../../components/ui/Badge';
 import { useStockMovement } from '../../features/reports/useReports';
+import { todayStr, addDays } from '../../utils/localDate';
 
 export default function StockMovementReportPage() {
     const navigate = useNavigate();
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const weekAgo = addDays(todayStr(), -7);
     const [startDate, setStartDate] = useState(weekAgo);
-    const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
+    const [endDate, setEndDate] = useState(todayStr());
 
     const { data, isLoading } = useStockMovement({ startDate, endDate, limit: 500 });
     const movements = data?.data || [];
