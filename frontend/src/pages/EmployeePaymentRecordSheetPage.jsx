@@ -1143,9 +1143,16 @@ export default function EmployeePaymentRecordSheetPage() {
                 ? sheetData.employee.hourlyRate
                 : (customHourlyRate !== null ? customHourlyRate : effectiveHourlyRate);
 
+            // v102 (Dilum): every day that is not saved yet opens TICKED with the shift time.
+            // Saved and paid days keep exactly what was saved. Untick the days not worked.
+            const tickByDefault = !sheetData.employee?.isLocked && !sheetData.employee?.isInactive;
             const freshRows = sheetData.rows.map(r => {
                 // Saved days open showing exactly the deduction & reason that were saved...
-                const row = r.isSaved ? { ...r, deductionEdited: true } : r;
+                const row = r.isSaved
+                    ? { ...r, deductionEdited: true }
+                    : (tickByDefault && !r.isSettled && !r.isTicked
+                        ? { ...r, isTicked: true, inTime: r.inTime || defaultOn, outTime: r.outTime || defaultOff, deductionEdited: false }
+                        : r);
                 const shown = row.isTicked
                     ? evaluateRowPolicy(row, defaultOn, defaultOff, rate, pols, selectedEmployeeId, sheetData.employee?.paymentType === 'monthly')
                     : row;
@@ -1296,6 +1303,10 @@ export default function EmployeePaymentRecordSheetPage() {
         if (sheetData?.employee) return sheetData.employee;
         return employees.find(e => e._id === selectedEmployeeId) || {};
     }, [sheetData, employees, selectedEmployeeId]);
+
+    // EPF % for this employee: the employee's own rate (Employee.epfRate), else the company rate.
+    // Same rule as the payslip and Pay Salary on the server, so all of them give the same EPF.
+    const epfRateForEmployee = Number(currentEmployee?.epfRate) > 0 ? Number(currentEmployee.epfRate) : Number(epfEmployeeRate || 8);
 
     const isMonthlyEmployee = useMemo(() => {
         return currentEmployee?.paymentType === 'monthly';
@@ -2047,10 +2058,13 @@ export default function EmployeePaymentRecordSheetPage() {
             }
         }
 
-        // EPF / ETF calculations
-        const epfEmployeeDeduction = includeEpfEtf ? Number((finalTotalSalary * (epfEmployeeRate / 100)).toFixed(2)) : 0;
-        const epfEmployerContribution = includeEpfEtf ? Number((finalTotalSalary * (epfEmployerRate / 100)).toFixed(2)) : 0;
-        const etfEmployerContribution = includeEpfEtf ? Number((finalTotalSalary * (etfEmployerRate / 100)).toFixed(2)) : 0;
+        // EPF / ETF calculations (v101): on the Basic Salary (not OT / commission), employee's own EPF %.
+        // This is the same rule the payslip and Pay Salary use on the server, so the sheet, PDF, payslip
+        // and the saved payment all show the same EPF and Net.
+        const epfBase = Number(basicSalary.toFixed(2));
+        const epfEmployeeDeduction = includeEpfEtf ? Number((epfBase * (epfRateForEmployee / 100)).toFixed(2)) : 0;
+        const epfEmployerContribution = includeEpfEtf ? Number((epfBase * (epfEmployerRate / 100)).toFixed(2)) : 0;
+        const etfEmployerContribution = includeEpfEtf ? Number((epfBase * (etfEmployerRate / 100)).toFixed(2)) : 0;
 
         // Net Salary calculation (no penalty policy deductions for monthly staff)
         const netSalary = Math.max(0, finalTotalSalary - effectiveTotalAdvance - totalSalaryAdvance + (isMonthlyEmployee ? 0 : totalDeduction) - epfEmployeeDeduction);
@@ -2069,11 +2083,12 @@ export default function EmployeePaymentRecordSheetPage() {
             totalSalaryAdvance: Number(totalSalaryAdvance.toFixed(2)),
             totalDeduction: isMonthlyEmployee ? 0 : Number(totalDeduction.toFixed(2)),
             epfEmployeeDeduction,
+            epfRate: includeEpfEtf ? epfRateForEmployee : 0,
             epfEmployerContribution,
             etfEmployerContribution,
             netSalary: Number(netSalary.toFixed(2))
         };
-    }, [rows, customTotalAdvance, rangeSalaryAdvances, includeEpfEtf, epfEmployeeRate, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
+    }, [rows, customTotalAdvance, rangeSalaryAdvances, includeEpfEtf, epfRateForEmployee, epfEmployerRate, etfEmployerRate, currentEmployee, isMonthlyEmployee]);
 
     // Pay period for the Pay Salary box: starts on the chosen "Date From" day (not the first worked day).
     // The rule lives in utils/payPeriod.js so it can't drift back to the old "first ticked day" bug.
@@ -2303,7 +2318,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         </tr>
                         ${includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 ? `
                             <tr class="line-single">
-                                <td class="font-bold text-left" style="padding-bottom: 3px;">EPF (${epfEmployeeRate}%)</td>
+                                <td class="font-bold text-left" style="padding-bottom: 3px;">EPF (${epfRateForEmployee}%)</td>
                                 <td class="text-right" style="padding-bottom: 3px;">-${formatPrintCurrency(dynamicTotals.epfEmployeeDeduction)}</td>
                             </tr>
                         ` : ''}
@@ -2523,7 +2538,7 @@ export default function EmployeePaymentRecordSheetPage() {
             if (includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0) {
                 sumY += SL;
                 doc.setFont('helvetica', 'bold');
-                doc.text(`EPF (${epfEmployeeRate}%)`, labelX, sumY);
+                doc.text(`EPF (${epfRateForEmployee}%)`, labelX, sumY);
                 doc.setFont('helvetica', 'normal');
                 doc.text(`-${formatPrintCurrency(dynamicTotals.epfEmployeeDeduction)}`, valX, sumY, { align: 'right' });
                 doc.line(labelX, sumY + 1.2, valX, sumY + 1.2);
@@ -3329,45 +3344,45 @@ export default function EmployeePaymentRecordSheetPage() {
                             </div>
                         </div>
 
-                        {/* Tile C: Statutory & Advance Control */}
-                        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5 flex flex-col justify-between">
-                            <div className="flex items-center justify-between">
+                        {/* Tile C: Statutory (EPF / ETF). v102: clean layout, shows the EPF amounts */}
+                        <div className={`border rounded-lg px-2 py-1.5 flex flex-col gap-1 transition ${includeEpfEtf ? 'bg-indigo-50/50 border-indigo-200 dark:bg-indigo-950/20 dark:border-indigo-900' : 'bg-slate-50 border-slate-200 dark:bg-slate-900/60 dark:border-slate-800'}`}>
+                            <div className="flex items-center justify-between gap-2">
                                 <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                                    Statutory & Advance
+                                    Statutory · EPF / ETF
                                 </span>
-                                <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+                                <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Deduct the employee's EPF from this salary">
+                                    <span className={`text-[10px] font-bold ${includeEpfEtf ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-500'}`}>
+                                        {includeEpfEtf ? 'EPF deducted' : 'EPF not deducted'}
+                                    </span>
                                     <input
                                         type="checkbox"
                                         checked={includeEpfEtf}
                                         onChange={(e) => setIncludeEpfEtf(e.target.checked)}
-                                        className="w-3 h-3 accent-indigo-600 rounded cursor-pointer"
+                                        className="sr-only peer"
+                                        aria-label={`EPF / ETF (${epfRateForEmployee}%)`}
                                     />
-                                    <span>EPF / ETF ({epfEmployeeRate}%)</span>
+                                    <span className="relative w-7 h-4 rounded-full bg-slate-300 dark:bg-slate-700 peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-3 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400" />
                                 </label>
                             </div>
-
-                            <div className="flex items-center justify-between gap-1.5 mt-0.5">
-                                <div className="flex-1 flex items-center gap-1 min-w-0">
-                                    <span className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Month Advance</span>
-                                    <div className="relative flex-1 min-w-0">
-                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">Rs.</span>
-                                        <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            value={dynamicTotals.totalAdvance === 0 ? '' : dynamicTotals.totalAdvance}
-                                            placeholder="0"
-                                            readOnly
-                                            disabled
-                                            tabIndex={-1}
-                                            aria-readonly="true"
-                                            title="Locked: total of the advances in the table (cannot be edited here)"
-                                            className="w-full pl-6 pr-7 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-mono font-bold text-slate-700 dark:text-slate-200 outline-none text-right cursor-not-allowed select-none pointer-events-none"
-                                        />
-                                        <Lock size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-label="Locked" />
+                            <div className="grid grid-cols-3 gap-1">
+                                {[
+                                    { label: `Employee EPF ${epfRateForEmployee}%`, value: dynamicTotals.epfEmployeeDeduction, cut: true },
+                                    { label: `Employer EPF ${epfEmployerRate}%`, value: dynamicTotals.epfEmployerContribution },
+                                    { label: `ETF ${etfEmployerRate}%`, value: dynamicTotals.etfEmployerContribution }
+                                ].map(item => (
+                                    <div key={item.label} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-1.5 py-0.5 leading-tight min-w-0">
+                                        <span className="block text-[8.5px] font-bold uppercase tracking-wide text-slate-400 truncate">{item.label}</span>
+                                        <span className={`block text-[11px] font-black font-mono truncate ${!includeEpfEtf ? 'text-slate-300 dark:text-slate-600' : item.cut ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                                            {includeEpfEtf ? `${item.cut ? '-' : ''}Rs. ${Number(item.value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-'}
+                                        </span>
                                     </div>
-                                </div>
-                                {/* v97 (Dilum): the + add-advance button here was removed and Month Advance is read-only */}
+                                ))}
                             </div>
+                            <span className="text-[8.5px] text-slate-400 leading-tight">
+                                {includeEpfEtf
+                                    ? `On Basic Salary Rs. ${Number(dynamicTotals.basicSalary || 0).toLocaleString()} · only Employee EPF is taken off the salary`
+                                    : 'Turn on to take EPF off this salary'}
+                            </span>
                         </div>
                     </div>
 
@@ -3426,7 +3441,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         </div>
                         {includeEpfEtf && (
                             <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
-                                <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block">EPF ({epfEmployeeRate}%)</span>
+                                <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block">EPF ({epfRateForEmployee}%)</span>
                                 <span className="text-sm font-black font-mono block text-rose-600">-Rs. {Math.round(dynamicTotals.epfEmployeeDeduction).toLocaleString()}</span>
                                 <span className="text-[8.5px] text-slate-400 block">statutory</span>
                             </div>
@@ -3831,7 +3846,7 @@ export default function EmployeePaymentRecordSheetPage() {
                         </tr>
                         {includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 && (
                             <tr className="border-b border-black">
-                                <td className="font-bold py-0.5 pb-1">EPF ({epfEmployeeRate}%)</td>
+                                <td className="font-bold py-0.5 pb-1">EPF ({epfRateForEmployee}%)</td>
                                 <td className="text-right py-0.5 pb-1 font-mono">-{formatPrintCurrency(dynamicTotals.epfEmployeeDeduction)}</td>
                             </tr>
                         )}
@@ -3939,7 +3954,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                         </tr>
                                         {includeEpfEtf && dynamicTotals.epfEmployeeDeduction > 0 && (
                                             <tr className="border-b border-black">
-                                                <td className="font-bold py-0.5 pb-1">EPF (${epfEmployeeRate}%)</td>
+                                                <td className="font-bold py-0.5 pb-1">EPF (${epfRateForEmployee}%)</td>
                                                 <td className="text-right py-0.5 pb-1 font-mono">-{formatPrintCurrency(dynamicTotals.epfEmployeeDeduction)}</td>
                                             </tr>
                                         )}

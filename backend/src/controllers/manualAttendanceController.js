@@ -726,7 +726,9 @@ export const getDetailedEmployeePaymentRecordSheet = asyncHandler(async (req, re
             hourlyRate: isEmpActive ? hourlyRate : 0,
             department: employee.departmentId?.name || '',
             designation: employee.designationId?.title || '',
-            minimumSalary: isEmpActive ? minSalary : 0
+            minimumSalary: isEmpActive ? minSalary : 0,
+            // Employee's own EPF % (same one the payslip and Pay Salary use)
+            epfRate: Number(employee.epfRate) > 0 ? Number(employee.epfRate) : null
         },
         startDate: startStr,
         endDate: endStr,

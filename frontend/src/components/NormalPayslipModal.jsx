@@ -115,10 +115,12 @@ export default function NormalPayslipModal({
     const advanceAmount = Number(ded.advances || 0);
     // Salary Advance (v91): its own row, always shown (0.00 when none)
     const salaryAdvanceAmount = Number(ded.salaryAdvance || 0);
+    // EPF (v101): its own row, shown only when EPF / ETF was ticked (amount > 0); not inside Deduction
+    const epfAmount = Number(ded.epfEmployee || 0);
     const deductionAmount = Number(
         ded.totalDeductions !== undefined
-            ? Math.max(0, Number((ded.totalDeductions - advanceAmount - salaryAdvanceAmount).toFixed(2)))
-            : Number(((ded.epfEmployee || 0) + (ded.otherDeductions || 0)).toFixed(2))
+            ? Math.max(0, Number((ded.totalDeductions - advanceAmount - salaryAdvanceAmount - epfAmount).toFixed(2)))
+            : Number((ded.otherDeductions || 0).toFixed(2))
     );
 
     // Build the Exact Pixel-Perfect Salary Slip jsPDF Document
@@ -237,6 +239,10 @@ export default function NormalPayslipModal({
             'Salary Advance',
             salaryAdvanceAmount > 0 ? `-${salaryAdvanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'
         ]);
+
+        if (epfAmount > 0) {
+            tableBody.push(['EPF', `-${epfAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`]);
+        }
 
         tableBody.push([
             'Deduction',
@@ -677,6 +683,18 @@ export default function NormalPayslipModal({
                                             {salaryAdvanceAmount > 0 ? `-${salaryAdvanceAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '0.00'}
                                         </td>
                                     </tr>
+
+                                    {/* EPF Row (v101): only when EPF / ETF is ticked */}
+                                    {epfAmount > 0 && (
+                                        <tr className="bg-red-50/40">
+                                            <td className="py-3.5 px-6 text-center font-medium border-r border-gray-300 text-red-900">
+                                                EPF
+                                            </td>
+                                            <td className="py-3.5 px-6 text-center font-bold font-mono text-red-700">
+                                                {`-${epfAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                                            </td>
+                                        </tr>
+                                    )}
 
                                     {/* Deduction Row */}
                                     <tr className={deductionAmount > 0 ? "bg-red-50/40" : ""}>

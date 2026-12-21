@@ -226,7 +226,7 @@ export default function PaySalaryModal({
 
                         {includeEpfEtf && totals.epfEmployeeDeduction > 0 && (
                             <div className="flex justify-between items-center text-slate-600 dark:text-slate-400 pb-1.5 border-b border-indigo-100/80 dark:border-slate-800 text-xs">
-                                <span>Less: EPF Employee (8%):</span>
+                                <span>Less: EPF Employee{totals.epfRate ? ` (${totals.epfRate}%)` : ''}:</span>
                                 <span className="font-mono font-bold">
                                     -Rs. {Math.round(totals.epfEmployeeDeduction).toLocaleString()}
                                 </span>
