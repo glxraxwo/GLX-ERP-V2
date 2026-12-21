@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     Save, Printer, ArrowLeft, RefreshCw, FileText, Check,
-    Calendar, Users, Download, Sparkles, Building2, Eye, EyeOff,
+    Calendar, Users, Download, Sparkles, Building2, Eye,
     ShieldAlert, Sliders, Keyboard, Percent, Search, Clock, CheckCheck, Briefcase
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -2127,6 +2127,13 @@ export default function EmployeePaymentRecordSheetPage() {
 
     // Dedicated Corporate Print Handler - Prints Official 6-Column Format Matching GLX Physical Paysheet
     const handlePrint = () => {
+        // v100 (Dilum): Print uses exactly the same layout as the downloaded PDF
+        handleDownloadOfficialPdf('print');
+    };
+
+    // Old HTML print (kept for reference, no longer used by the Print button)
+    // eslint-disable-next-line no-unused-vars
+    const handlePrintHtmlLegacy = () => {
         toast.dismiss();
         const empName = employeeFullName || 'Employee';
 
@@ -2328,10 +2335,45 @@ export default function EmployeePaymentRecordSheetPage() {
         }, 300);
     };
 
+    // Prints a jsPDF document through a hidden iframe (the browser's print window shows the exact PDF).
+    // If the browser blocks printing a PDF in a frame, the PDF opens in a new tab to print from there.
+    const printPdfDocument = (doc, fileName) => {
+        const old = document.getElementById('employee-sheet-pdf-print-frame');
+        if (old) old.remove();
+        const url = URL.createObjectURL(doc.output('blob'));
+        const frame = document.createElement('iframe');
+        frame.id = 'employee-sheet-pdf-print-frame';
+        frame.title = fileName;
+        Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0', visibility: 'hidden' });
+        const openInTab = () => {
+            const w = window.open(url, '_blank');
+            if (!w) toast.error('Allow pop-ups for this site to print, or use PDF download.');
+        };
+        frame.onload = () => {
+            setTimeout(() => {
+                try {
+                    frame.contentWindow.focus();
+                    frame.contentWindow.print();
+                } catch (err) {
+                    console.error('PDF print frame error:', err);
+                    openInTab();
+                }
+            }, 250);
+        };
+        frame.src = url;
+        document.body.appendChild(frame);
+        // Clean up long after the print window has closed
+        setTimeout(() => {
+            if (document.body.contains(frame)) frame.remove();
+            URL.revokeObjectURL(url);
+        }, 10 * 60 * 1000);
+    };
+
     // Executive PDF Download Function - Exact 6-Column Layout Matching GLX Physical Paysheet
-    const handleDownloadOfficialPdf = async () => {
+    // v100 (Dilum): the Print button prints this same PDF, so Print and Download always look the same.
+    const handleDownloadOfficialPdf = async (mode = 'download') => {
         try {
-            toast.loading('Generating official PDF...', { id: 'pdf-toast' });
+            toast.loading(mode === 'print' ? 'Preparing print...' : 'Generating official PDF...', { id: 'pdf-toast' });
             const doc = new jsPDF({
                 orientation: 'portrait',
                 unit: 'mm',
@@ -2497,6 +2539,11 @@ export default function EmployeePaymentRecordSheetPage() {
             doc.line(labelX, sumY + 1.2, valX, sumY + 1.2);
             doc.line(labelX, sumY + 1.8, valX, sumY + 1.8);
 
+            if (mode === 'print') {
+                printPdfDocument(doc, `Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
+                toast.dismiss('pdf-toast');
+                return;
+            }
             doc.save(`Payment_Sheet_${empName.replace(/\s+/g, '_')}_${startDate}.pdf`);
             toast.dismiss('pdf-toast');
             toast.success('Official Payment Sheet PDF downloaded!');
@@ -2752,19 +2799,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     {/* Right Output & Print Controls */}
                     <div className="flex flex-wrap items-center gap-1.5">
                         {renderTimeFormatToggle()}
-                        <button
-                            type="button"
-                            onClick={() => setHideHeaderForLetterhead(!hideHeaderForLetterhead)}
-                            className={`px-2.5 py-[3px] text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition cursor-pointer ${
-                                hideHeaderForLetterhead
-                                    ? 'bg-amber-50 border-amber-300 text-amber-900 font-bold'
-                                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                            }`}
-                            title={hideHeaderForLetterhead ? 'For printing on pre-printed letterhead paper' : 'Print with company header'}
-                        >
-                            {hideHeaderForLetterhead ? <EyeOff size={12} className="text-amber-700" /> : <Eye size={12} className="text-slate-500" />}
-                            {hideHeaderForLetterhead ? 'Letterhead' : 'Header'}
-                        </button>
+                        {/* v99 (Dilum): Header / Letterhead toggle button removed; print always has the company header */}
 
                         <button
                             type="button"
@@ -3156,15 +3191,11 @@ export default function EmployeePaymentRecordSheetPage() {
                                                     </button>
                                                 )}
                                             </>
-                                        ) : (
-                                            <span className="px-1.5 py-px rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Change IN / OUT to save a different working time for this employee">
-                                                Default 08:00 - 18:00
-                                            </span>
-                                        )}
+                                        ) : null /* v99 (Dilum): "Default 08:00 - 18:00" chip removed; the time is on the Apply button */}
                                     </span>
                                 )}
                             </div>
-                            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                                 <div className="flex items-center gap-1 flex-1 min-w-[110px]">
                                     <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">IN</label>
                                     <input
@@ -3239,7 +3270,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
                                     title="Set all table rows below to these shift hours"
                                 >
-                                    ⚡ Apply Shift to All Rows
+                                    ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
                                 </button>
                             </div>
                         </div>
@@ -3249,7 +3280,7 @@ export default function EmployeePaymentRecordSheetPage() {
                             <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-0.5">
                                 Pay Period Range
                             </span>
-                            <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                                 <div className="flex items-center gap-1 flex-1 min-w-[130px]">
                                     <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">FROM</label>
                                     <input
@@ -3293,7 +3324,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     className="w-full xl:w-auto shrink-0 whitespace-nowrap py-1 px-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-[10px] rounded-md transition-all flex items-center justify-center gap-1 shadow-sm"
                                     title="Set all table rows below to these shift hours"
                                 >
-                                    ⚡ Apply Shift to All Rows
+                                    ⚡ Apply {onTime || '08:00'} - {offTime || '18:00'} to All Rows
                                 </button>
                             </div>
                         </div>
@@ -3325,20 +3356,17 @@ export default function EmployeePaymentRecordSheetPage() {
                                             inputMode="numeric"
                                             value={dynamicTotals.totalAdvance === 0 ? '' : dynamicTotals.totalAdvance}
                                             placeholder="0"
-                                            onChange={(e) => handleHeaderAdvanceChange(e.target.value)}
-                                            onFocus={handleCellSelectAll}
-                                            className="w-full pl-6 pr-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500 text-right"
+                                            readOnly
+                                            disabled
+                                            tabIndex={-1}
+                                            aria-readonly="true"
+                                            title="Locked: total of the advances in the table (cannot be edited here)"
+                                            className="w-full pl-6 pr-7 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs font-mono font-bold text-slate-700 dark:text-slate-200 outline-none text-right cursor-not-allowed select-none pointer-events-none"
                                         />
+                                        <Lock size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-label="Locked" />
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsAdvanceModalOpen(true)}
-                                    className="p-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 transition cursor-pointer"
-                                    title="Record advance payment"
-                                >
-                                    <Plus size={14} />
-                                </button>
+                                {/* v97 (Dilum): the + add-advance button here was removed and Month Advance is read-only */}
                             </div>
                         </div>
                     </div>
@@ -3368,11 +3396,9 @@ export default function EmployeePaymentRecordSheetPage() {
                             <span className="text-[8.5px] text-slate-400 block">deducted</span>
                         </div>
                         {/* Salary Advance (v91): advances saved for this salary range, taken off the net */}
-                        <button
-                            type="button"
-                            onClick={openSalaryAdvanceModal}
-                            className="bg-violet-50/70 dark:bg-slate-900 px-2 py-1 rounded-lg border border-violet-200 dark:border-slate-800 text-center leading-tight hover:border-violet-400 transition"
-                            title="Salary advances of this salary range (click to add or view)"
+                        <div
+                            className="bg-violet-50/70 dark:bg-slate-900 px-2 py-1 rounded-lg border border-violet-200 dark:border-slate-800 text-center leading-tight"
+                            title="Salary advances of this salary range (add or view them with the Salary Advance button)"
                         >
                             <span className="text-[9px] font-bold text-violet-500 uppercase tracking-wider block">Salary Advance</span>
                             <span className="text-sm font-black font-mono block text-violet-700 dark:text-violet-300">Rs. {Math.round(dynamicTotals.totalSalaryAdvance || 0).toLocaleString()}</span>
@@ -3381,7 +3407,7 @@ export default function EmployeePaymentRecordSheetPage() {
                                     ? `${rangeSalaryAdvances.filter(a => !a.isDeducted).length} taken · deducted`
                                     : 'none taken'}
                             </span>
-                        </button>
+                        </div>
                         {/* Deductions: sum of the Deduction column (late / early / absent cuts are negative, manual additions positive) */}
                         <div className="bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 text-center leading-tight">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Deductions</span>
