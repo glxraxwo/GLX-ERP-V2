@@ -1846,7 +1846,7 @@ export default function EmployeePaymentRecordSheetPage() {
                     row.out = '';
                     row.hours = 0;
                     row.daySalary = 0;
-                    row.advance = 0;
+                    // v116 (Dilum): an advance given on this day stays when the tick changes (leave days too)
                     row.deduction = 0;
                     row.reason = '';
                 }
@@ -1872,7 +1872,7 @@ export default function EmployeePaymentRecordSheetPage() {
                 const num = val === '' ? 0 : Number(val);
                 row.daySalary = isNaN(num) ? row.daySalary : num;
             } else if (field === 'advance') {
-                if (!row.isTicked) return prevRows; // Locked row: cannot edit
+                // v116: an advance can be typed on a leave (unticked) day too
                 const val = String(value).trim();
                 const num = val === '' ? 0 : Number(val);
                 row.advance = isNaN(num) ? row.advance : num;
