@@ -304,7 +304,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
     const [payBankAccountId, setPayBankAccountId] = useState('');
     const [payReference, setPayReference] = useState('');
     const [payCustomerPhone, setPayCustomerPhone] = useState('');
-    const [sendPaySms, setSendPaySms] = useState(true);
     const [isSubmittingPay, setIsSubmittingPay] = useState(false);
 
     // Payment Receipt Printing State (Exact Invoice Receipt Format)
@@ -1031,6 +1030,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                     docId: newInvoice._id,
                     docType: 'invoice',
                     doc: newInvoice,
+                    advanceReceipt: data.advanceReceipt || null, // receipt link goes in the same SMS
                     actionTitle: `Converted to ${convertingType === 'proforma' ? 'Proforma' : 'Commercial'} Invoice`,
                     onFinish: () => navigate(`/invoices/${newInvoice._id}`)
                 });
@@ -1152,7 +1152,6 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
         setPayBankAccountId(bankAccounts[0]?._id || '');
         setPayReference('');
         setPayCustomerPhone(quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || quote.customerId?.primaryContact?.mobile || quote.customerId?.primaryContact?.phone || quote.whatsappNum || '');
-        setSendPaySms(true);
     };
 
     const handleQuickPaySubmit = async (e) => {
@@ -1183,7 +1182,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                 method: payMethod,
                 bankAccountId: (payMethod === 'cheque' || payMethod === 'bank_transfer') ? (payBankAccountId || undefined) : undefined,
                 paymentDate: todayStr(),
-                sendSms: sendPaySms,
+                sendSms: false, // the SMS window after saving asks and sends
                 allocations: [{
                     documentType: selectedPayQuote.documentType || 'quotation',
                     documentId: selectedPayQuote._id,
@@ -1199,7 +1198,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
             const res = await api.post('/payments', payload);
             const savedPayment = res.data?.data;
 
-            toast.success(`Advance payment of LKR ${pVal.toLocaleString()} recorded for ${selectedPayQuote.quoteNumber || selectedPayQuote.quotationCode}!${sendPaySms ? ' (SMS receipt sent)' : ''}`);
+            toast.success(`Advance payment of LKR ${pVal.toLocaleString()} recorded for ${selectedPayQuote.quoteNumber || selectedPayQuote.quotationCode}!`);
 
             // Prepare receipt object with proper balance info for PaymentReceiptPrintView
             const receiptData = {
@@ -2917,6 +2916,7 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
                     initialCustomMessage={postActionSms.initialCustomMessage}
                     isPostAction={true}
                     actionTitle={postActionSms.actionTitle}
+                    advanceReceipt={postActionSms.advanceReceipt}
                 />
             )}
             {/* A4 Print & QR Preview Modal */}
@@ -3572,29 +3572,18 @@ const QuotationsPage = ({ embedded = false, initialTab = null }) => {
 
                             {/* SMS Notification Option */}
                             <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800/50 space-y-2">
-                                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-blue-900 dark:text-blue-300">
+                                <div className="space-y-1">
+                                    <label className="text-[11px] font-semibold text-blue-800 dark:text-blue-300">
+                                        Recipient Mobile Number
+                                    </label>
                                     <input
-                                        type="checkbox"
-                                        checked={sendPaySms}
-                                        onChange={(e) => setSendPaySms(e.target.checked)}
-                                        className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                                        type="tel"
+                                        value={payCustomerPhone}
+                                        onChange={(e) => setPayCustomerPhone(e.target.value)}
+                                        placeholder="e.g. 0771234567 / +94771234567"
+                                        className="w-full px-2.5 py-1.5 border border-blue-300 dark:border-blue-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
                                     />
-                                    <span>Send Payment Receipt SMS to Customer</span>
-                                </label>
-                                {sendPaySms && (
-                                    <div className="space-y-1">
-                                        <label className="text-[11px] font-semibold text-blue-800 dark:text-blue-300">
-                                            Recipient Mobile Number
-                                        </label>
-                                        <input
-                                            type="tel"
-                                            value={payCustomerPhone}
-                                            onChange={(e) => setPayCustomerPhone(e.target.value)}
-                                            placeholder="e.g. 0771234567 / +94771234567"
-                                            className="w-full px-2.5 py-1.5 border border-blue-300 dark:border-blue-700 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 text-gray-900 dark:text-white"
-                                        />
-                                    </div>
-                                )}
+                                </div>
                             </div>
 
                             <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-slate-700">

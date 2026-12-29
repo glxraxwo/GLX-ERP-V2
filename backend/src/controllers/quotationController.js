@@ -115,7 +115,7 @@ export const createQuotation = asyncHandler(async (req, res) => {
 
         // Separate receipt SMS only when the form is not putting the receipt link in its own SMS
         const combineReceiptSms = req.body.combineReceiptSms === true || req.body.combineReceiptSms === 'true';
-        if (!combineReceiptSms && req.body.sendSms !== false && req.body.sendSms !== 'false') {
+        if (!combineReceiptSms && (req.body.sendSms === true || req.body.sendSms === 'true')) { // only when the user said yes
             let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
             if (!hostOrigin || hostOrigin.includes(':5000')) {
                 hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
@@ -679,6 +679,7 @@ export const convertQuotationToInvoice = asyncHandler(async (req, res) => {
 
     // If additional advance was paid during conversion
     const additionalAdvance = +(advancePaid - totalPaymentsOnQuote).toFixed(2);
+    let advanceReceipt = null;
     if (additionalAdvance > 0) {
         const { default: BankAccount } = await import('../models/BankAccount.js');
         const payment = new Payment({
@@ -712,15 +713,8 @@ export const convertQuotationToInvoice = asyncHandler(async (req, res) => {
             }
         }
 
-        // Dispatch Advance Payment Receipt SMS
-        let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
-        if (!hostOrigin || hostOrigin.includes('localhost:5000') || hostOrigin.includes(':5000')) {
-            hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
-        }
-        if (hostOrigin.includes(',')) hostOrigin = hostOrigin.split(',')[0].trim();
-        import('../services/smsService.js').then(({ sendPaymentReceiptSms }) => {
-            sendPaymentReceiptSms(payment, hostOrigin).catch(() => {});
-        }).catch(() => {});
+        // No SMS from here: the receipt link goes in the invoice SMS, which the user confirms after converting
+        advanceReceipt = { _id: payment._id, paymentNumber: payment.paymentNumber, publicToken: payment.publicToken, amount: payment.amount };
     }
 
     if (invoice.invoiceType !== 'proforma') {
@@ -742,7 +736,7 @@ export const convertQuotationToInvoice = asyncHandler(async (req, res) => {
         req
     });
 
-    res.status(201).json({ success: true, message: 'Converted to Invoice successfully', data: invoice });
+    res.status(201).json({ success: true, message: 'Converted to Invoice successfully', data: invoice, advanceReceipt });
 });
 
 /**
@@ -798,6 +792,7 @@ export const convertQuotationToProject = asyncHandler(async (req, res) => {
     await project.save();
 
     // Handle advance payment if provided
+    let advanceReceipt = null;
     if (req.body.advancePaymentAmount && Number(req.body.advancePaymentAmount) > 0) {
         const advanceAmount = Number(req.body.advancePaymentAmount);
         const Invoice = mongoose.model('Invoice');
@@ -865,15 +860,8 @@ export const convertQuotationToProject = asyncHandler(async (req, res) => {
             }
         }
 
-        // Dispatch Advance Payment Receipt SMS
-        let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
-        if (!hostOrigin || hostOrigin.includes('localhost:5000') || hostOrigin.includes(':5000')) {
-            hostOrigin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
-        }
-        if (hostOrigin.includes(',')) hostOrigin = hostOrigin.split(',')[0].trim();
-        import('../services/smsService.js').then(({ sendPaymentReceiptSms }) => {
-            sendPaymentReceiptSms(payment, hostOrigin).catch(() => {});
-        }).catch(() => {});
+        // No SMS from here: the user is asked in the SMS window after converting
+        advanceReceipt = { _id: payment._id, paymentNumber: payment.paymentNumber, publicToken: payment.publicToken, amount: payment.amount };
     }
 
     await Quotation.updateOne(
@@ -890,7 +878,7 @@ export const convertQuotationToProject = asyncHandler(async (req, res) => {
         req
     });
 
-    res.status(201).json({ success: true, message: 'Converted to Project successfully', data: project });
+    res.status(201).json({ success: true, message: 'Converted to Project successfully', data: project, advanceReceipt });
 });
 
 /**

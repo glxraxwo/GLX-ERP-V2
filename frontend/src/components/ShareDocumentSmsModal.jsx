@@ -19,6 +19,8 @@ export default function ShareDocumentSmsModal({
     isPostAction = false,
     actionTitle = '',
     initialCustomMessage = '',
+    paymentSms = null, // payment receipt/cancel SMS from /payments/:id/sms-preview (documentType 'payment')
+    zIndex,
     advanceReceipt = null // { paymentNumber, publicToken, amount }: advance receipt link added to the same SMS
 }) {
     const [fetchedDoc, setFetchedDoc] = useState(null);
@@ -41,7 +43,7 @@ export default function ShareDocumentSmsModal({
 
     // Fetch document if not provided directly or if missing token
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || paymentSms) return;
 
         if (document && document.publicToken) {
             setFetchedDoc(document);
@@ -61,19 +63,20 @@ export default function ShareDocumentSmsModal({
                     setLoadingDoc(false);
                 });
         }
-    }, [isOpen, documentId, documentType, document]);
+    }, [isOpen, documentId, documentType, document, paymentSms]);
 
     const activeDoc = fetchedDoc || document;
 
     // Extract customer and phone numbers
     const clientName = useMemo(() => {
+        if (paymentSms) return paymentSms.name;
         if (!activeDoc) return 'Valued Customer';
         return activeDoc.customerName ||
             activeDoc.customerId?.displayName ||
             activeDoc.customerId?.companyName ||
             activeDoc.vehicleOwner ||
             'Valued Customer';
-    }, [activeDoc]);
+    }, [activeDoc, paymentSms]);
 
     const availablePhones = useMemo(() => {
         const phones = [];
@@ -89,6 +92,7 @@ export default function ShareDocumentSmsModal({
         };
 
         if (defaultPhone) addPhone('Provided Contact', defaultPhone);
+        if (paymentSms?.savedPhone) addPhone('Customer Phone', paymentSms.savedPhone);
         if (activeDoc?.customerPhone) addPhone('Customer Phone', activeDoc.customerPhone);
         if (activeDoc?.customerId?.primaryContact?.phone) addPhone('Primary Contact', activeDoc.customerId.primaryContact.phone);
         if (activeDoc?.customerId?.primaryContact?.mobile) addPhone('Mobile Contact', activeDoc.customerId.primaryContact.mobile);
@@ -103,14 +107,16 @@ export default function ShareDocumentSmsModal({
         if (activeDoc?.whatsappNum) addPhone('WhatsApp Number', activeDoc.whatsappNum);
 
         return phones;
-    }, [activeDoc, defaultPhone]);
+    }, [activeDoc, defaultPhone, paymentSms]);
 
     const docCode = useMemo(() => {
+        if (paymentSms) return paymentSms.paymentNumber || '';
         if (!activeDoc) return documentId?.slice(-6) || 'Document';
         return activeDoc.quoteNumber || activeDoc.quotationCode || activeDoc.invoiceNumber || activeDoc._id?.toString()?.slice(-6) || 'Document';
-    }, [activeDoc, documentId]);
+    }, [activeDoc, documentId, paymentSms]);
 
     const docTypeTitle = useMemo(() => {
+        if (documentType === 'payment') return 'Payment';
         if (documentType === 'estimate') return 'Estimate';
         if (documentType === 'invoice') return 'Invoice';
         return 'Quotation';
@@ -125,12 +131,13 @@ export default function ShareDocumentSmsModal({
 
     // Build default SMS template message
     const defaultMessage = useMemo(() => {
+        if (paymentSms) return paymentSms.message;
         const base = `Dear ${clientName}, here is the link to view your GLX Industries ${docTypeTitle} (${docCode}): ${publicLink}`;
         if (!advanceReceipt?.publicToken) return base;
         const amt = Number(advanceReceipt.amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 });
         const receiptLink = `${window.location.origin}/public/documents/${advanceReceipt.publicToken}`;
         return `${base} Advance Payment of Rs. ${amt} received. Receipt ${advanceReceipt.paymentNumber || ''}: ${receiptLink}`;
-    }, [clientName, docTypeTitle, docCode, publicLink, advanceReceipt]);
+    }, [clientName, docTypeTitle, docCode, publicLink, advanceReceipt, paymentSms]);
 
     // Reset / initialize state on open
     useEffect(() => {
@@ -231,7 +238,7 @@ export default function ShareDocumentSmsModal({
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={() => onClose(false)} title={modalTitle} size="lg">
+        <Modal isOpen={isOpen} onClose={() => onClose(false)} title={modalTitle} size="lg" zIndex={zIndex}>
             <form onSubmit={handleSend} className="p-4 sm:p-5 space-y-4 font-calibri">
                 {/* 1. Post Action / Status Notification Banner */}
                 {isPostAction ? (
@@ -240,7 +247,7 @@ export default function ShareDocumentSmsModal({
                         <div className="flex-1">
                             <div className="flex items-center justify-between flex-wrap gap-2">
                                 <strong className="font-bold text-sm text-emerald-950">
-                                    {docTypeTitle} {docCode} successfully saved!
+                                    {docTypeTitle} {docCode} successfully {paymentSms?.kind === 'cancelled' ? 'cancelled' : 'saved'}!
                                 </strong>
                                 <span className="bg-emerald-200/70 text-emerald-900 font-bold px-2 py-0.5 rounded text-[10px]">
                                     SMS Prompt

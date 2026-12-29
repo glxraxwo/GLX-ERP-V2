@@ -191,7 +191,7 @@ const recordInvoiceAdvancePayment = async (invoice, advAmount, req) => {
     // Dispatch Payment Receipt SMS. When the invoice form asks (combineReceiptSms), the receipt link
     // goes in the same SMS as the invoice link (sent from the form's SMS window), so no separate SMS here.
     const combineReceiptSms = req.body.combineReceiptSms === true || req.body.combineReceiptSms === 'true';
-    const shouldSendPaySms = !combineReceiptSms && req.body.sendSms !== false && req.body.sendSms !== 'false';
+    const shouldSendPaySms = !combineReceiptSms && (req.body.sendSms === true || req.body.sendSms === 'true'); // only when the user said yes
     if (shouldSendPaySms) {
         let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
         if (!hostOrigin || hostOrigin.includes('localhost:5000') || hostOrigin.includes(':5000')) {

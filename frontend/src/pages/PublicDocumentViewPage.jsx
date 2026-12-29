@@ -121,6 +121,7 @@ export default function PublicDocumentViewPage() {
     }
 
     const isPaymentReceipt = docType === 'payment_receipt';
+    const isCancelled = isPaymentReceipt && doc.status === 'cancelled';
     const isVoucher = isPaymentReceipt && (doc.direction === 'paid' || !!doc.voucherType);
 
     const printDoc = {
@@ -192,9 +193,11 @@ export default function PublicDocumentViewPage() {
                                 <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wide truncate">
                                     GLX Document
                                 </span>
-                                <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full border border-emerald-200 shrink-0">
-                                    <CheckCircle2 size={9} /> Verified
-                                </span>
+                                {!isCancelled && (
+                                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full border border-emerald-200 shrink-0">
+                                        <CheckCircle2 size={9} /> Verified
+                                    </span>
+                                )}
                             </div>
                             <p className="text-[11px] text-slate-500 font-mono truncate">
                                 {docDisplayTitle}: {docNumber}
@@ -249,6 +252,13 @@ export default function PublicDocumentViewPage() {
                 ══════════════════════════════════════════════════════ */}
                 {viewMode === 'mobile' && isPaymentReceipt && (
                     <div className="space-y-3 no-print md:hidden">
+                        {isCancelled && (
+                            <div className="rounded-2xl border-2 border-red-600 bg-red-50 p-4 text-center text-red-700">
+                                <p className="text-xl font-black tracking-widest">CANCELLED</p>
+                                <p className="text-xs font-semibold mt-1">This {docDisplayTitle.toLowerCase()} has been cancelled and is no longer valid.</p>
+                                <p className="text-xs font-semibold mt-0.5">මෙය අවලංගු කර ඇත. තවදුරටත් වලංගු නැත.</p>
+                            </div>
+                        )}
                         {/* Company Card */}
                         <div className="bg-white rounded-2xl p-4 shadow-2xs border border-slate-200">
                             <div className="flex items-start gap-3 pb-3 border-b border-slate-100">
@@ -289,7 +299,7 @@ export default function PublicDocumentViewPage() {
                                     <div className="flex items-center gap-1 justify-end font-medium">
                                         <Calendar size={11} className="text-slate-400" /> {fmtDate(doc.paymentDate || doc.createdAt)}
                                     </div>
-                                    <span className="inline-block mt-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                    <span className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border ${isCancelled ? 'text-red-700 bg-red-50 border-red-300' : 'text-emerald-700 bg-emerald-50 border-emerald-200'}`}>
                                         {(doc.status || 'confirmed').toUpperCase()}
                                     </span>
                                 </div>

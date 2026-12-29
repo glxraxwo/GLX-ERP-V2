@@ -426,6 +426,7 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
 
             const isVoucher = payment.direction === 'paid' || !!payment.voucherType;
             const docTitle = isVoucher ? 'PAYMENT VOUCHER' : 'PAYMENT RECEIPT';
+            const isCancelled = payment.status === 'cancelled';
             const docCode = payment.paymentNumber || (isVoucher ? 'VOU-001' : 'REC-001');
 
             const partyName = payment.partyName || 
@@ -520,8 +521,8 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
             const titleBoxH = 22;
             pdfDoc.roundedRect(36, titleY, pdfDoc.page.width - 72, titleBoxH, 4).fillAndStroke('#F8FAFC', '#CBD5E1');
             // Center text vertically: titleY + 7 (perfect 50/50 optical centering for uppercase in 22pt box)
-            pdfDoc.font('Helvetica-Bold').fontSize(11).fillColor('#0F172A')
-                .text(docTitle, 36, titleY + 7, { align: 'center', width: pdfDoc.page.width - 72, characterSpacing: 1.5, lineBreak: false });
+            pdfDoc.font('Helvetica-Bold').fontSize(11).fillColor(isCancelled ? '#DC2626' : '#0F172A')
+                .text(isCancelled ? `${docTitle} - CANCELLED` : docTitle, 36, titleY + 7, { align: 'center', width: pdfDoc.page.width - 72, characterSpacing: 1.5, lineBreak: false });
 
             // ── 2. Meta Info (Customer Left vs Document Details Right) ────────
             // title box ends at 138; meta starts at 152 (14pt clean margin below banner)
@@ -569,7 +570,7 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
 
             // Method line
             pdfDoc.font('Helvetica-Bold').fontSize(8).fillColor('#0F172A')
-                .text(`Method: ${methodLabel} (CONFIRMED)`, rightX, metaRightY + 2);
+                .text(`Method: ${methodLabel} (${isCancelled ? 'CANCELLED' : 'CONFIRMED'})`, rightX, metaRightY + 2);
             metaRightY += 14;
 
             // CRITICAL: Reset X cursor to left margin before table rendering.
@@ -768,6 +769,15 @@ export const generatePaymentReceiptPDF = async ({ payment, settings = null }) =>
                 pdfDoc.roundedRect(cardMargin, cardTop, pdfDoc.page.width - (cardMargin * 2), cardBottom - cardTop, 8)
                     .lineWidth(1).strokeColor('#E2E8F0').stroke();
 
+                if (isCancelled) {
+                    // Big stamp across the page. lineBreak: false keeps it on this page.
+                    const cx = pdfDoc.page.width / 2;
+                    pdfDoc.save().rotate(-20, { origin: [cx, 360] }).fillOpacity(0.28).strokeOpacity(0.28);
+                    pdfDoc.roundedRect(cx - 205, 318, 410, 84, 10).lineWidth(5).stroke('#DC2626');
+                    pdfDoc.font('Helvetica-Bold').fontSize(56).fillColor('#DC2626', 0.28);
+                    pdfDoc.text('CANCELLED', cx - pdfDoc.widthOfString('CANCELLED') / 2, 340, { lineBreak: false });
+                    pdfDoc.restore();
+                }
                 pdfDoc.end();
             };
 

@@ -1,7 +1,7 @@
 import express from 'express';
 import {
     createPayment, createVoucher, getPayments, getPaymentById, clearPaymentCheque, updatePaymentChequeStatus,
-    searchLinkableDocuments, getDocumentPaymentSummary, getDocumentPaymentLedger, downloadPaymentReceipt, sendPaymentSms, cancelPayment, updatePayment
+    searchLinkableDocuments, getDocumentPaymentSummary, getDocumentPaymentLedger, downloadPaymentReceipt, sendPaymentSms, previewPaymentSms, cancelPayment, updatePayment
 } from '../controllers/paymentController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { requirePermission } from '../middleware/permissionMiddleware.js';
@@ -21,6 +21,7 @@ router.get('/document-ledger/:documentId', requirePermission('payments.view'), g
 
 router.get('/:id/receipt', requirePermission('payments.view'), downloadPaymentReceipt);
 router.post('/:id/send-sms', requirePermission('payments.view'), sendPaymentSms);
+router.post('/:id/sms-preview', requirePermission('payments.view'), previewPaymentSms);
 router.route('/:id')
     .get(requirePermission('payments.view'), getPaymentById)
     .put(requirePermission('payments.manage'), updatePayment);

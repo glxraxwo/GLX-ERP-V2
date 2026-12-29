@@ -413,11 +413,11 @@ export const sendPublicDocumentSms = async (doc, clientPhone, documentType, host
         const token = doc.publicToken;
         const link = `${hostOrigin}/public/documents/${token}`;
         const docCode = doc.quoteNumber || doc.quotationCode || doc.invoiceNumber || doc._id.toString();
-        const clientName = doc.customerName || doc.customerSnapshot?.name || doc.vehicleOwner || 'Valued Customer';
+        const clientName = doc.customerName || doc.customerSnapshot?.name || doc.vehicleOwner || doc.partyName || 'Valued Customer';
         const docTypeTitle = (documentType === 'estimate' ? 'Estimate' : (documentType === 'invoice' ? 'Invoice' : 'Quotation'));
 
         let message = customMessage || `Dear ${clientName}, here is the link to view your GLX Industries ${docTypeTitle} (${docCode}): ${link}`;
-        if (customMessage && !customMessage.includes('/public/documents/') && !customMessage.includes(token)) {
+        if (customMessage && !options.exactMessage && !customMessage.includes('/public/documents/') && !customMessage.includes(token)) {
             message = `${customMessage.trim()} ${link}`;
         }
 
@@ -734,173 +734,185 @@ export const sendInvoiceCreationSms = async (invoice, hostOrigin = '') => {
 };
 
 /**
- * Automatically send payment receipt SMS to customer with public view link when payment is received
+ * Work out who a payment SMS goes to and what it says. Sends nothing.
+ * kind: 'received' (receipt with link) or 'cancelled' (receipt no longer valid, no link).
+ */
+export const buildPaymentSms = async (payment, hostOrigin = '', kind = 'received') => {
+    let clientPhone = payment.customerPhone || payment.contactNumber || '';
+    let clientName = payment.partyName || '';
+    // SMS goes to the customer's own phone. WhatsApp is only used when no other number exists.
+    let whatsappFallback = '';
+
+    // 1. Resolve phone and name from customerId if needed
+    if (payment.customerId) {
+        if (typeof payment.customerId === 'object' && payment.customerId !== null) {
+            if (!clientPhone) {
+                clientPhone = payment.customerId.primaryContact?.mobile ||
+                              payment.customerId.primaryContact?.phone ||
+                              payment.customerId.phone || '';
+            }
+            whatsappFallback = whatsappFallback || payment.customerId.whatsappNumber || '';
+            if (!clientName || clientName === 'Valued Customer') {
+                clientName = payment.customerId.displayName || payment.customerId.companyName || clientName;
+            }
+        } else {
+            const Customer = mongoose.model('Customer');
+            const cust = await Customer.findById(payment.customerId).lean();
+            if (cust) {
+                if (!clientPhone) {
+                    clientPhone = cust.primaryContact?.mobile ||
+                                  cust.primaryContact?.phone ||
+                                  cust.phone ||
+                                  (cust.contacts && cust.contacts[0]?.mobile) ||
+                                  (cust.contacts && cust.contacts[0]?.phone) || '';
+                }
+                whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
+                if (!clientName || clientName === 'Valued Customer') {
+                    clientName = cust.displayName || cust.companyName || clientName;
+                }
+            }
+        }
+    }
+
+    // 2. Resolve from allocations (Quotation / Estimate / Invoice)
+    let isAdvancePayment = false;
+    let docRefString = '';
+
+    if (payment.allocations && payment.allocations.length > 0) {
+        for (const alloc of payment.allocations) {
+            if (alloc.documentNumber) {
+                docRefString = (docRefString ? docRefString + ', ' : '') + alloc.documentNumber;
+            }
+            if (alloc.documentType === 'quotation' || alloc.documentType === 'estimate') {
+                isAdvancePayment = true;
+                const Quotation = mongoose.model('Quotation');
+                const quote = await Quotation.findById(alloc.documentId).lean();
+                if (quote) {
+                    if (!clientPhone) {
+                        clientPhone = quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
+                    }
+                    whatsappFallback = whatsappFallback || quote.whatsappNum || '';
+                    if (!clientPhone && quote.customerId) {
+                        const Customer = mongoose.model('Customer');
+                        const cust = await Customer.findById(quote.customerId).lean();
+                        if (cust) {
+                            clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
+                            whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
+                        }
+                    }
+                    if (!clientName || clientName === 'Valued Customer') {
+                        clientName = quote.vehicleOwner || quote.customerName || clientName;
+                    }
+                }
+            } else if (alloc.documentType === 'invoice') {
+                const Invoice = mongoose.model('Invoice');
+                const inv = await Invoice.findById(alloc.documentId).lean();
+                if (inv) {
+                    if (!clientPhone) {
+                        const isP = (v) => v && typeof v === 'string' && /^[0-9+() -]{7,15}$/.test(v.trim());
+                        clientPhone = (isP(inv.customerPhone) && inv.customerPhone.trim()) ||
+                                      (isP(inv.customerSnapshot?.mobile) && inv.customerSnapshot.mobile.trim()) ||
+                                      (isP(inv.customerSnapshot?.phone) && inv.customerSnapshot.phone.trim()) ||
+                                      (isP(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
+                        whatsappFallback = whatsappFallback ||
+                                      (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
+                                      (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) || '';
+                    }
+                    if (!clientPhone && inv.customerId) {
+                        const Customer = mongoose.model('Customer');
+                        const cust = await Customer.findById(inv.customerId).lean();
+                        if (cust) {
+                            clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
+                            whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
+                        }
+                    }
+                    if (!clientName || clientName === 'Valued Customer') {
+                        clientName = inv.vehicleOwner || inv.customerSnapshot?.name || clientName;
+                    }
+                    if (inv.balanceDue > 0 && Number(alloc.amount) < inv.grandTotal) {
+                        isAdvancePayment = false;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!clientPhone && whatsappFallback) {
+        clientPhone = whatsappFallback;
+    }
+
+    if (clientPhone && !payment.customerPhone && payment._id) {
+        payment.customerPhone = clientPhone;
+        try {
+            const Payment = mongoose.model('Payment');
+            await Payment.updateOne({ _id: payment._id }, { $set: { customerPhone: clientPhone } });
+        } catch (pUpdateErr) {
+            // silent
+        }
+    }
+
+    if (!clientName) clientName = 'Valued Customer';
+
+    // Check if notes indicate advance
+    if (payment.notes && /advance/i.test(payment.notes)) {
+        isAdvancePayment = true;
+    }
+
+    // Clean hostOrigin & handle comma-separated FRONTEND_URL in .env
+    let origin = hostOrigin || '';
+    if (!origin || origin.includes('localhost:5000') || origin.includes(':5000')) {
+        origin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
+    }
+    if (origin.includes(',')) {
+        origin = origin.split(',')[0].trim();
+    }
+    origin = origin.replace(/\/+$/, '');
+
+    const link = payment.publicToken ? `${origin}/public/documents/${payment.publicToken}` : '';
+    const amount = Number(payment.amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 });
+
+    let methodText = 'Cash';
+    if (payment.method === 'cheque') {
+        const chqDate = payment.chequeDate ? ` dt ${new Date(payment.chequeDate).toLocaleDateString('en-GB')}` : '';
+        methodText = `Cheque (#${payment.chequeNumber || 'N/A'}${chqDate})`;
+    } else if (payment.method === 'bank_transfer') {
+        const refText = payment.transactionReference ? ` (Ref: ${payment.transactionReference})` : '';
+        methodText = `Bank Transfer${refText}`;
+    } else if (payment.method === 'card') {
+        methodText = 'Card';
+    } else if (payment.method === 'online') {
+        methodText = 'Online';
+    }
+
+    const allocText = docRefString ? ` for ${docRefString}` : '';
+    const paymentTypeLabel = isAdvancePayment ? 'Advance Payment' : 'Payment';
+
+    if (kind === 'cancelled') {
+        return {
+            phone: clientPhone,
+            name: clientName,
+            message: `Dear ${clientName}, ${paymentTypeLabel} of Rs. ${amount}${allocText} (Receipt: ${payment.paymentNumber || 'N/A'}) has been CANCELLED. This receipt is no longer valid. - GLX Industries`
+        };
+    }
+
+    // Compact, clean professional SMS message
+    const message = `Dear ${clientName}, ${paymentTypeLabel} of Rs. ${amount} received via ${methodText}${allocText}. Receipt: ${payment.paymentNumber || 'N/A'}.${link ? ' View receipt: ' + link : ''} Thank you!`;
+
+    return { phone: clientPhone, name: clientName, message };
+};
+
+/**
+ * Send the payment receipt SMS to the customer with the public view link
  */
 export const sendPaymentReceiptSms = async (payment, hostOrigin = '') => {
     try {
         if (!payment) return { status: 'failed', error: 'No payment' };
-        let clientPhone = payment.customerPhone || payment.contactNumber || '';
-        let clientName = payment.partyName || '';
-        // SMS goes to the customer's own phone. WhatsApp is only used when no other number exists.
-        let whatsappFallback = '';
-
-        // 1. Resolve phone and name from customerId if needed
-        if (payment.customerId) {
-            if (typeof payment.customerId === 'object' && payment.customerId !== null) {
-                if (!clientPhone) {
-                    clientPhone = payment.customerId.primaryContact?.mobile ||
-                                  payment.customerId.primaryContact?.phone ||
-                                  payment.customerId.phone || '';
-                }
-                whatsappFallback = whatsappFallback || payment.customerId.whatsappNumber || '';
-                if (!clientName || clientName === 'Valued Customer') {
-                    clientName = payment.customerId.displayName || payment.customerId.companyName || clientName;
-                }
-            } else {
-                const Customer = mongoose.model('Customer');
-                const cust = await Customer.findById(payment.customerId).lean();
-                if (cust) {
-                    if (!clientPhone) {
-                        clientPhone = cust.primaryContact?.mobile ||
-                                      cust.primaryContact?.phone ||
-                                      cust.phone ||
-                                      (cust.contacts && cust.contacts[0]?.mobile) ||
-                                      (cust.contacts && cust.contacts[0]?.phone) || '';
-                    }
-                    whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
-                    if (!clientName || clientName === 'Valued Customer') {
-                        clientName = cust.displayName || cust.companyName || clientName;
-                    }
-                }
-            }
-        }
-
-        // 2. Resolve from allocations (Quotation / Estimate / Invoice)
-        let isAdvancePayment = false;
-        let docRefString = '';
-
-        if (payment.allocations && payment.allocations.length > 0) {
-            for (const alloc of payment.allocations) {
-                if (alloc.documentNumber) {
-                    docRefString = (docRefString ? docRefString + ', ' : '') + alloc.documentNumber;
-                }
-                if (alloc.documentType === 'quotation' || alloc.documentType === 'estimate') {
-                    isAdvancePayment = true;
-                    const Quotation = mongoose.model('Quotation');
-                    const quote = await Quotation.findById(alloc.documentId).lean();
-                    if (quote) {
-                        if (!clientPhone) {
-                            clientPhone = quote.customerPhone || quote.contactPerson?.mobile || quote.contactPerson?.phone || '';
-                        }
-                        whatsappFallback = whatsappFallback || quote.whatsappNum || '';
-                        if (!clientPhone && quote.customerId) {
-                            const Customer = mongoose.model('Customer');
-                            const cust = await Customer.findById(quote.customerId).lean();
-                            if (cust) {
-                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
-                                whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
-                            }
-                        }
-                        if (!clientName || clientName === 'Valued Customer') {
-                            clientName = quote.vehicleOwner || quote.customerName || clientName;
-                        }
-                    }
-                } else if (alloc.documentType === 'invoice') {
-                    const Invoice = mongoose.model('Invoice');
-                    const inv = await Invoice.findById(alloc.documentId).lean();
-                    if (inv) {
-                        if (!clientPhone) {
-                            const isP = (v) => v && typeof v === 'string' && /^[0-9+() -]{7,15}$/.test(v.trim());
-                            clientPhone = (isP(inv.customerPhone) && inv.customerPhone.trim()) ||
-                                          (isP(inv.customerSnapshot?.mobile) && inv.customerSnapshot.mobile.trim()) ||
-                                          (isP(inv.customerSnapshot?.phone) && inv.customerSnapshot.phone.trim()) ||
-                                          (isP(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
-                            whatsappFallback = whatsappFallback ||
-                                          (isP(inv.whatsappNum) && inv.whatsappNum.trim()) ||
-                                          (isP(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) || '';
-                        }
-                        if (!clientPhone && inv.customerId) {
-                            const Customer = mongoose.model('Customer');
-                            const cust = await Customer.findById(inv.customerId).lean();
-                            if (cust) {
-                                clientPhone = cust.primaryContact?.mobile || cust.primaryContact?.phone || cust.phone || '';
-                                whatsappFallback = whatsappFallback || cust.whatsappNumber || '';
-                            }
-                        }
-                        if (!clientName || clientName === 'Valued Customer') {
-                            clientName = inv.vehicleOwner || inv.customerSnapshot?.name || clientName;
-                        }
-                        if (inv.balanceDue > 0 && Number(alloc.amount) < inv.grandTotal) {
-                            isAdvancePayment = false;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!clientPhone && whatsappFallback) {
-            clientPhone = whatsappFallback;
-        }
-
-        if (clientPhone && !payment.customerPhone && payment._id) {
-            payment.customerPhone = clientPhone;
-            try {
-                const Payment = mongoose.model('Payment');
-                await Payment.updateOne({ _id: payment._id }, { $set: { customerPhone: clientPhone } });
-            } catch (pUpdateErr) {
-                // silent
-            }
-        }
-
-        if (!clientName) clientName = 'Valued Customer';
-
-        // Check if notes indicate advance
-        if (payment.notes && /advance/i.test(payment.notes)) {
-            isAdvancePayment = true;
-        }
-
-        if (!clientPhone) {
+        const { phone, name, message } = await buildPaymentSms(payment, hostOrigin);
+        if (!phone) {
             console.warn('[SMS Service] No phone number available for payment receipt SMS:', payment.paymentNumber || payment._id);
             return { status: 'failed', error: 'No customer phone number found for this receipt', phone: null };
         }
-
-        // Clean hostOrigin & handle comma-separated FRONTEND_URL in .env
-        let origin = hostOrigin || '';
-        if (!origin || origin.includes('localhost:5000') || origin.includes(':5000')) {
-            origin = process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(',')[0].trim() : 'https://manage.glxgroup.lk';
-        }
-        if (origin.includes(',')) {
-            origin = origin.split(',')[0].trim();
-        }
-        origin = origin.replace(/\/+$/, '');
-
-        const link = payment.publicToken ? `${origin}/public/documents/${payment.publicToken}` : '';
-        const amount = Number(payment.amount || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 });
-
-        let methodText = 'Cash';
-        if (payment.method === 'cheque') {
-            const chqDate = payment.chequeDate ? ` dt ${new Date(payment.chequeDate).toLocaleDateString('en-GB')}` : '';
-            methodText = `Cheque (#${payment.chequeNumber || 'N/A'}${chqDate})`;
-        } else if (payment.method === 'bank_transfer') {
-            const refText = payment.transactionReference ? ` (Ref: ${payment.transactionReference})` : '';
-            methodText = `Bank Transfer${refText}`;
-        } else if (payment.method === 'card') {
-            methodText = 'Card';
-        } else if (payment.method === 'online') {
-            methodText = 'Online';
-        }
-
-        const allocText = docRefString ? ` for ${docRefString}` : '';
-        const paymentTypeLabel = isAdvancePayment ? 'Advance Payment' : 'Payment';
-
-        // Compact, clean professional SMS message
-        const message = `Dear ${clientName}, ${paymentTypeLabel} of Rs. ${amount} received via ${methodText}${allocText}. Receipt: ${payment.paymentNumber || 'N/A'}.${link ? ' View receipt: ' + link : ''} Thank you!`;
-
-        return await dispatchSmsNotification({
-            contactPhone: clientPhone,
-            recipientName: clientName,
-            message
-        });
+        return await dispatchSmsNotification({ contactPhone: phone, recipientName: name, message });
     } catch (error) {
         console.error('[SMS Service] Failed in sendPaymentReceiptSms:', error.message);
         return { status: 'failed', error: error.message };

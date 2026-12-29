@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getApiUrl } from './config';
+import { askPaymentSms } from '../utils/paymentSmsWindow';
 import { isManagerSmsRequest, getManagerPhone, askSendToManager, clearManagerPhoneCache } from '../utils/managerSmsPrompt';
 
 const api = axios.create({
@@ -79,7 +80,7 @@ api.interceptors.request.use(async (config) => {
 
 // Handle API error responses globally
 api.interceptors.response.use(
-    (response) => {
+    async (response) => {
         // Settings saved -> reload the manager number next time it is needed
         if (String(response.config?.method).toLowerCase() === 'put' && /\/settings\/?$/.test(String(response.config?.url || '').split('?')[0])) {
             clearManagerPhoneCache();
@@ -95,6 +96,8 @@ api.interceptors.response.use(
                 }
             }).catch(() => {});
         }
+        // Payment saved or cancelled: ask before any SMS goes to the customer
+        await askPaymentSms(response, api);
         return response;
     },
     (error) => {

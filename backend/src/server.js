@@ -305,6 +305,13 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
     let doc;
     if (documentType === 'invoice') {
         doc = await Invoice.findById(id);
+    } else if (documentType === 'payment') {
+        // Payment receipt or cancellation SMS: the text always comes from the SMS window
+        doc = await (await import('./models/Payment.js')).default.findById(id);
+        if (doc && !customMessage) {
+            res.status(400);
+            throw new Error('SMS text is missing');
+        }
     } else {
         doc = await Quotation.findById(id);
     }
@@ -349,7 +356,7 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
             documentType || (doc.documentType || 'quotation'), 
             hostOrigin, 
             customMessage,
-            { skipManagerDuplicate: true }
+            { skipManagerDuplicate: true, exactMessage: documentType === 'payment' }
         );
         customerDispatched = customerResult?.status === 'sent';
         if (!customerDispatched) {
@@ -383,9 +390,9 @@ app.post('/api/documents/:id/share-sms', protect, asyncHandler(async (req, res) 
         } else {
             const token = doc.publicToken;
             const link = `${hostOrigin}/public/documents/${token}`;
-            const docCode = doc.quoteNumber || doc.quotationCode || doc.invoiceNumber || doc._id.toString();
-            const clientName = doc.customerName || doc.vehicleOwner || 'Valued Customer';
-            const docTypeTitle = (documentType === 'estimate' ? 'Estimate' : (documentType === 'invoice' ? 'Invoice' : 'Quotation'));
+            const docCode = doc.quoteNumber || doc.quotationCode || doc.invoiceNumber || doc.paymentNumber || doc._id.toString();
+            const clientName = doc.customerName || doc.vehicleOwner || doc.partyName || 'Valued Customer';
+            const docTypeTitle = (documentType === 'payment' ? 'Payment' : documentType === 'estimate' ? 'Estimate' : (documentType === 'invoice' ? 'Invoice' : 'Quotation'));
 
             const managerMsg = customMessage
                 ? `[Manager Copy - ${docTypeTitle}] ${customMessage}`

@@ -87,6 +87,7 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
 
     const isVoucher = payment.direction === 'paid' || !!payment.voucherType;
     const docTitle = isVoucher ? 'PAYMENT VOUCHER' : 'PAYMENT RECEIPT';
+    const isCancelled = payment.status === 'cancelled';
     const docCode = payment.paymentNumber || (isVoucher ? 'VOU-001' : 'REC-001');
 
     const handlePrintClick = () => {
@@ -372,6 +373,22 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                         borderRadius: 8
                     }}
                 >
+                    {/* Cancelled: big stamp across the page, on screen, print and PDF */}
+                    {isCancelled && (
+                        <div aria-hidden="true" style={{ position: 'relative', height: 0, zIndex: 5, pointerEvents: 'none' }}>
+                            {/* Placed from this 0-height box: the PDF export makes the page itself position: static */}
+                            {/* and it copies the svg's own style into the picture, so the position is on a div around it */}
+                            <div style={{ position: 'absolute', top: 194, left: '50%', marginLeft: -270, width: 540, height: 300 }}>
+                                <svg width="540" height="300" viewBox="0 0 540 300" style={{ display: 'block' }}>
+                                    <g transform="rotate(-20 270 150)" opacity="0.28">
+                                        <rect x="25" y="100" width="490" height="100" rx="12" fill="none" stroke="#dc2626" strokeWidth="6" />
+                                        <text x="270" y="173" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize="66" fontWeight="800" fill="#dc2626">CANCELLED</text>
+                                    </g>
+                                </svg>
+                            </div>
+                        </div>
+                    )}
+
                     {/* ── 1. COMPANY HEADER ── */}
                     {showLetterheadHeader && (
                         <div style={{ borderBottom: '1.5px solid #444', paddingBottom: 10, marginBottom: 14 }}>
@@ -437,14 +454,14 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                             fontSize: 12.5, 
                             fontWeight: 700, 
                             letterSpacing: '2px', 
-                            color: '#0f172a', 
+                            color: isCancelled ? '#dc2626' : '#0f172a', 
                             textTransform: 'uppercase',
                             lineHeight: 1,
                             fontFamily: DOCUMENT_FONT_FAMILY,
                             display: 'inline-block',
                             paddingTop: 1
                         }}>
-                            {docTitle}
+                            {docTitle}{isCancelled ? ' - CANCELLED' : ''}
                         </span>
                     </div>
 
@@ -489,7 +506,7 @@ const PaymentReceiptPrintView = forwardRef(({ payment, companyInfo, hideToolbar 
                             <div style={{ marginTop: 4, paddingTop: 3, borderTop: '1px dashed #cbd5e1' }}>
                                 <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', columnGap: 4, lineHeight: 1.6, fontSize: 12 }}>
                                     <span style={{ fontWeight: 600, color: '#475569' }}>Method</span>
-                                    <span style={{ color: '#0f172a', fontWeight: 600 }}>&nbsp;&nbsp;{methodLabel} (CONFIRMED)</span>
+                                    <span style={{ color: '#0f172a', fontWeight: 600 }}>&nbsp;&nbsp;{methodLabel} ({isCancelled ? 'CANCELLED' : 'CONFIRMED'})</span>
                                 </div>
                             </div>
                         </div>

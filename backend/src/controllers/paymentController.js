@@ -252,8 +252,8 @@ export const createPayment = asyncHandler(async (req, res) => {
             .populate('receivedBy', 'firstName lastName fullName signature')
             .populate('createdBy', 'firstName lastName fullName signature');
 
-        // Dispatch payment receipt SMS with public view link to customer (defaults to true for received payments)
-        const shouldSendSms = req.body.sendSms !== false && req.body.sendSms !== 'false';
+        // Receipt SMS goes to the customer only when the user said yes (sendSms: true), never by default
+        const shouldSendSms = req.body.sendSms === true || req.body.sendSms === 'true';
         let smsResult = null;
         if (direction === 'received' && shouldSendSms) {
             let hostOrigin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
@@ -1686,4 +1686,23 @@ export const sendPaymentSms = asyncHandler(async (req, res) => {
         });
     }
     res.json({ success: true, message: `Payment receipt SMS sent to ${smsResult.phone}` });
+});
+
+/**
+ * POST /api/payments/:id/sms-preview  { kind: 'received' | 'cancelled' }
+ * Who the payment SMS would go to and its text, for the "Select Recipients & Send SMS" window. Sends nothing.
+ */
+export const previewPaymentSms = asyncHandler(async (req, res) => {
+    const payment = await Payment.findById(req.params.id)
+        .populate('customerId', 'displayName companyName customerCode primaryContact whatsappNumber phone');
+    if (!payment) {
+        res.status(404); throw new Error('Payment not found');
+    }
+    const { buildPaymentSms } = await import('../services/smsService.js');
+    const kind = req.body.kind === 'cancelled' ? 'cancelled' : 'received';
+    const sms = await buildPaymentSms(payment, req.get('origin') || '', kind);
+    res.json({
+        success: true,
+        data: { ...sms, kind, paymentId: payment._id, paymentNumber: payment.paymentNumber, savedPhone: payment.customerId?.primaryContact?.mobile || payment.customerId?.primaryContact?.phone || payment.customerId?.phone || '' }
+    });
 });

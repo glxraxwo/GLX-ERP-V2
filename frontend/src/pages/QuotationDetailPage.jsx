@@ -44,7 +44,6 @@ export default function QuotationDetailPage() {
     const [payBankAccountId, setPayBankAccountId] = useState('');
     const [payReference, setPayReference] = useState('');
     const [payPhone, setPayPhone] = useState('');
-    const [sendPaySms, setSendPaySms] = useState(true);
     const [isSavingPay, setIsSavingPay] = useState(false);
     const [historyKey, setHistoryKey] = useState(0);
 
@@ -103,7 +102,6 @@ export default function QuotationDetailPage() {
         setPayBankAccountId('');
         setPayReference('');
         setPayPhone(q.customerPhone || q.customerId?.primaryContact?.mobile || q.customerId?.primaryContact?.phone || q.whatsappNum || '');
-        setSendPaySms(true);
         setIsPayOpen(true);
     };
 
@@ -127,7 +125,7 @@ export default function QuotationDetailPage() {
                 method: payMethod,
                 bankAccountId: (payMethod === 'cheque' || payMethod === 'bank_transfer') ? payBankAccountId : undefined,
                 paymentDate: todayStr(),
-                sendSms: sendPaySms,
+                sendSms: false, // the SMS window after saving asks and sends
                 allocations: [{
                     documentType: q.documentType || 'quotation',
                     documentId: q._id,
@@ -139,7 +137,7 @@ export default function QuotationDetailPage() {
                 notes: payReference || `Advance payment for ${docLabel} ${docNumber}`,
                 transactionReference: payReference || undefined,
             });
-            toast.success(`Payment of LKR ${pVal.toLocaleString()} recorded${sendPaySms ? ' (SMS receipt sent)' : ''}`);
+            toast.success(`Payment of LKR ${pVal.toLocaleString()} recorded`);
             setIsPayOpen(false);
             await refetch();
             setHistoryKey((k) => k + 1);
@@ -412,10 +410,6 @@ export default function QuotationDetailPage() {
                         <input type="text" value={payPhone} onChange={(e) => setPayPhone(e.target.value)}
                             className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800" />
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" checked={sendPaySms} onChange={(e) => setSendPaySms(e.target.checked)} />
-                        Send SMS receipt to customer
-                    </label>
                     <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-700">
                         <Button type="button" variant="outline" size="sm" onClick={() => setIsPayOpen(false)} disabled={isSavingPay}>Cancel</Button>
                         <Button type="submit" variant="primary" size="sm" className="bg-emerald-600 hover:bg-emerald-700" disabled={isSavingPay}>

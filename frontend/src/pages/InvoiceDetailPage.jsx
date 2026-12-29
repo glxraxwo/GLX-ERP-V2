@@ -68,7 +68,6 @@ export default function InvoiceDetailPage() {
     const [quickPayReference, setQuickPayReference] = useState('');
     const [quickPayNotes, setQuickPayNotes] = useState('');
     const [quickPayCustomerPhone, setQuickPayCustomerPhone] = useState('');
-    const [sendQuickPaySms, setSendQuickPaySms] = useState(true);
     const [isSavingPayment, setIsSavingPayment] = useState(false);
 
     // Revert Modal State
@@ -164,7 +163,7 @@ export default function InvoiceDetailPage() {
                 method: quickPayMethod,
                 bankAccountId: (quickPayMethod === 'cheque' || quickPayMethod === 'bank_transfer') ? quickPayBankAccountId : undefined,
                 paymentDate: todayStr(),
-                sendSms: sendQuickPaySms,
+                sendSms: false, // the SMS window after saving asks and sends
                 allocations: [{
                     documentType: 'invoice',
                     documentId: inv._id,
@@ -178,7 +177,7 @@ export default function InvoiceDetailPage() {
             };
 
             await api.post('/payments', payload);
-            toast.success(payVal >= inv.balanceDue ? `Payment recorded and Invoice marked as Paid!${sendQuickPaySms ? ' (SMS receipt sent)' : ''}` : `Partial Payment of LKR ${payVal.toLocaleString()} recorded!${sendQuickPaySms ? ' (SMS receipt sent)' : ''}`);
+            toast.success(payVal >= inv.balanceDue ? `Payment recorded and Invoice marked as Paid!` : `Partial Payment of LKR ${payVal.toLocaleString()} recorded!`);
             setIsQuickPayOpen(false);
             window.location.reload();
         } catch (err) {
@@ -384,7 +383,6 @@ export default function InvoiceDetailPage() {
                                     (isPhone(inv.customerSnapshot?.whatsappNum) && inv.customerSnapshot.whatsappNum.trim()) ||
                                     (isPhone(inv.customerSnapshot?.contactName) && inv.customerSnapshot.contactName.trim()) || '';
                                 setQuickPayCustomerPhone(phone);
-                                setSendQuickPaySms(true);
                                 setIsQuickPayOpen(true);
                             }} title="Record Payment">
                                 <CheckCircle size={14} className="sm:mr-1" /> <span className="hidden sm:inline">Pay / Record Payment</span>
@@ -839,27 +837,16 @@ export default function InvoiceDetailPage() {
 
                             {/* SMS Receipt notification options */}
                             <div className="p-3 bg-blue-50/60 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800 space-y-2">
-                                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-blue-900 dark:text-blue-200">
+                                <div className="space-y-1 pt-1">
+                                    <label className="text-[11px] font-semibold text-blue-800 dark:text-blue-300">Customer Mobile Number</label>
                                     <input
-                                        type="checkbox"
-                                        checked={sendQuickPaySms}
-                                        onChange={(e) => setSendQuickPaySms(e.target.checked)}
-                                        className="rounded border-blue-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                                        type="tel"
+                                        value={quickPayCustomerPhone}
+                                        onChange={(e) => setQuickPayCustomerPhone(e.target.value)}
+                                        placeholder="e.g. 0771234567"
+                                        className="w-full px-2.5 py-1.5 border border-blue-300 dark:border-blue-700 rounded-lg text-xs bg-white dark:bg-slate-900 text-gray-900 dark:text-white font-mono"
                                     />
-                                    <span>Send SMS Payment Receipt to Customer</span>
-                                </label>
-                                {sendQuickPaySms && (
-                                    <div className="space-y-1 pt-1">
-                                        <label className="text-[11px] font-semibold text-blue-800 dark:text-blue-300">Customer Mobile Number</label>
-                                        <input
-                                            type="tel"
-                                            value={quickPayCustomerPhone}
-                                            onChange={(e) => setQuickPayCustomerPhone(e.target.value)}
-                                            placeholder="e.g. 0771234567"
-                                            className="w-full px-2.5 py-1.5 border border-blue-300 dark:border-blue-700 rounded-lg text-xs bg-white dark:bg-slate-900 text-gray-900 dark:text-white font-mono"
-                                        />
-                                    </div>
-                                )}
+                                </div>
                             </div>
 
                             <div className="flex justify-end gap-2 pt-4 border-t">

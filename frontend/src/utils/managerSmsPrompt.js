@@ -9,19 +9,18 @@
 
 // ── Which requests send an SMS (or record a received payment) ──────────────
 const has = (v) => v === true || v === 'true';
-const positive = (v) => Number(v) > 0;
 
 const RULES = [
     // Payments received (receipts). Vouchers (direction "paid") send no SMS.
-    { method: 'post', path: /^\/payments\/?$/, when: (b) => b?.direction !== 'paid' && b?.sendSms !== false && b?.sendSms !== 'false' },
+    { method: 'post', path: /^\/payments\/?$/, when: (b) => b?.direction !== 'paid' && has(b?.sendSms) },
     { method: 'post', path: /^\/payments\/[^/]+\/send-sms$/ },
     // Invoices
-    { method: 'post', path: /^\/invoices\/?$/, when: (b) => has(b?.sendSms) || positive(b?.advanceAmount) },
+    { method: 'post', path: /^\/invoices\/?$/, when: (b) => has(b?.sendSms) },
     { method: 'put', path: /^\/invoices\/[^/]+$/, when: (b) => has(b?.sendSms) },
     // Quotations / estimates
     { method: 'post', path: /^\/crm\/quotations\/?$/, when: (b) => has(b?.sendSms) },
     { method: 'put', path: /^\/crm\/quotations\/[^/]+$/, when: (b) => has(b?.sendSms) },
-    { method: 'post', path: /^\/crm\/quotations\/[^/]+\/convert-to-(invoice|project)$/, when: (b) => has(b?.sendSms) || positive(b?.advanceAmount) },
+    { method: 'post', path: /^\/crm\/quotations\/[^/]+\/convert-to-(invoice|project)$/, when: (b) => has(b?.sendSms) },
     // GRN (supplier SMS)
     { method: 'post', path: /^\/grns\/?$/, when: (b) => has(b?.sendSms) },
     { method: 'post', path: /^\/grns\/[^/]+\/approve$/, when: (b) => has(b?.sendSms) },
@@ -36,7 +35,7 @@ const RULES = [
     { method: 'post', path: /^\/(audit\/)?sms\/send-manual$/ },
 ];
 
-const normalisePath = (config) => {
+export const normalisePath = (config) => {
     let url = String(config.url || '');
     const base = String(config.baseURL || '');
     if (base && url.startsWith(base)) url = url.slice(base.length);
@@ -47,7 +46,7 @@ const normalisePath = (config) => {
     return url.replace(/\/+$/, '') || '/';
 };
 
-const parseBody = (data) => {
+export const parseBody = (data) => {
     if (!data) return {};
     if (typeof data === 'string') {
         try { return JSON.parse(data); } catch { return {}; }

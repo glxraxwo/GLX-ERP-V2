@@ -138,6 +138,7 @@ import ShiftReportingPage from './pages/reports/ShiftReportingPage';
 import DailyStockStatusReportPage from './pages/reports/DailyStockStatusReportPage';
 
 import ProtectedRoute from './components/ProtectedRoute';
+import PaymentSmsHost from './components/PaymentSmsHost';
 import AppLayout from './components/layout/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -155,6 +156,7 @@ function App() {
           <ProtectedRoute>
             <ErrorBoundary>
               <AppLayout />
+              <PaymentSmsHost />
             </ErrorBoundary>
           </ProtectedRoute>
         }
